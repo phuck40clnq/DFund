@@ -1,0 +1,43 @@
+{
+  "name": "dfund",
+  "version": "0.0.1",
+  "private": true,
+  "description": "DFund — nền tảng quỹ cộng đồng phi tập trung (đồ án môn Công Nghệ Blockchain).",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "devEngines": {
+    "packageManager": {
+      "name": "pnpm",
+      "version": "11.20.0",
+      "onFail": "download"
+    }
+  },
+  "scripts": {
+    "prepare": "husky",
+    "build": "pnpm -r --if-present build",
+    "typecheck": "pnpm -r --if-present typecheck",
+    "lint": "eslint . && pnpm --filter @dfund/web lint",
+    "lint:contracts": "cd contracts && forge fmt --check",
+    "fmt:contracts": "cd contracts && forge fmt",
+    "format": "prettier --write --ignore-unknown apps packages infra .github \"*.{json,yaml,js}\"",
+    "format:check": "prettier --check --ignore-unknown apps packages infra .github \"*.{json,yaml,js}\"",
+    "test": "pnpm -r --if-present test",
+    "test:contracts": "cd contracts && forge test",
+    "check": "pnpm typecheck && pnpm lint && pnpm lint:contracts && pnpm format:check && pnpm test:contracts && pnpm build",
+    "dev:backend": "pnpm --filter @dfund/backend dev",
+    "dev:web": "pnpm --filter @dfund/web dev"
+  },
+  "devDependencies": {
+    "@commitlint/cli": "^21.2.3",
+    "@commitlint/config-conventional": "^21.2.3",
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.11.0",
+    "husky": "^9.1.7",
+    "lint-staged": "^17.5.1",
+    "prettier": "^3.9.9",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.70.1"
+  }
+}

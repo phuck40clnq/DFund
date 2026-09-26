@@ -1,0 +1,23 @@
+name: dfund
+
+# Chỉ dùng cho phát triển local. Thông tin đăng nhập bên dưới không dùng ở đâu khác.
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: dfund
+      POSTGRES_PASSWORD: dfund
+      POSTGRES_DB: dfund
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U dfund -d dfund"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  postgres_data:
