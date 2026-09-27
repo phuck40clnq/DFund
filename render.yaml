@@ -1,0 +1,26 @@
+# Blueprint triển khai backend lên Render (https://render.com/docs/blueprint-spec).
+# Trong dashboard Render: New > Blueprint > chọn repo này > Apply.
+# Database Postgres free không nằm trong blueprint này — tạo riêng trên Neon/Supabase
+# rồi dán connection string vào biến DATABASE_URL bên dưới (đánh dấu sync: false).
+services:
+  - type: web
+    name: dfund-backend
+    runtime: node
+    plan: free
+    rootDir: apps/backend
+    buildCommand: corepack enable && cd ../.. && pnpm install --frozen-lockfile && pnpm --filter @dfund/backend build
+    startCommand: pnpm start:prod
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: HOST
+        value: 0.0.0.0
+      - key: DATABASE_URL
+        sync: false
+      - key: WEB_ORIGIN
+        sync: false
+      - key: RPC_URL
+        value: https://sepolia.base.org
+      - key: FACTORY_ADDRESS
+        sync: false

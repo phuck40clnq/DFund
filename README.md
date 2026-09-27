@@ -22,11 +22,12 @@ Cách giải quyết là đặt **luật chi tiêu vào smart contract**. Quỹ 
 ## Tính năng
 
 **Tài khoản và ví**
-- Đăng nhập bằng Google, ví được tạo sẵn khi đăng ký nên người dùng không cần tự cài ví hay quản lý khóa.
+- Bản demo cục bộ có ba vai trò An/Bình/Chi với ví Anvil được cấp ETH thử nghiệm sẵn; không cần cài ví hoặc tạo tài khoản dịch vụ.
+- Chế độ triển khai mạng công khai có thể dùng Google/Privy nếu được cấu hình riêng.
 - Ví gắn với tài khoản bằng chữ ký xác minh, không ai nhận nhầm địa chỉ của người khác.
 
 **Lập quỹ và mời thành viên**
-- Người tạo đặt tên quỹ, chọn loại token, số phiếu tối thiểu cần để duyệt chi (M trên N thành viên) và thời hạn bỏ phiếu.
+- Người tạo đặt tên quỹ, chọn số phiếu tối thiểu cần để duyệt chi (M trên N thành viên) và thời hạn bỏ phiếu. Phiên bản đồ án chỉ dùng token thử nghiệm `TestUSD`.
 - Mời bạn bè bằng đường liên kết. Người tạo xem lại danh sách thành viên (tên và địa chỉ đầy đủ) trước khi triển khai quỹ lên blockchain bằng một chữ ký.
 
 **Đóng góp**
@@ -70,7 +71,7 @@ DFund là ứng dụng dựa trên blockchain, **không phải hệ thống phi 
 Trình duyệt (React)  ──ký & gửi giao dịch trực tiếp──►  Mạng EVM: FundFactory ─► CommunityFund (mỗi quỹ một contract)
       │                                                          ▲
       └── REST ──►  Backend (Node.js) ──đọc sự kiện──────────────┘
-                        └── PostgreSQL (hồ sơ, lời mời, bản sao dữ liệu chuỗi để truy vấn nhanh)
+                        └── PGlite cục bộ / PostgreSQL server (hồ sơ, lời mời, bản sao dữ liệu chuỗi)
 ```
 
 Điểm mấu chốt: **backend không nằm trên đường đi của giao dịch tiền**. Mọi thao tác đóng góp, đề xuất, bỏ phiếu, thực thi đều do chính thành viên ký và gửi thẳng lên chuỗi. Backend chỉ đọc lại sự kiện để phục vụ danh sách và lịch sử.
@@ -82,7 +83,7 @@ Trình duyệt (React)  ──ký & gửi giao dịch trực tiếp──►  M�
 | Smart contract | Solidity 0.8.30, [Foundry](https://book.getfoundry.sh/), [OpenZeppelin Contracts](https://docs.openzeppelin.com/contracts) v5 |
 | Backend | Node.js, TypeScript, [Fastify](https://fastify.dev/) |
 | Giao diện | React, Vite, TypeScript |
-| Cơ sở dữ liệu | PostgreSQL |
+| Cơ sở dữ liệu | PGlite trong demo cục bộ; PostgreSQL server là cấu hình tùy chọn |
 | Quản lý mã nguồn | Monorepo dùng [pnpm workspaces](https://pnpm.io/workspaces) |
 
 ## Cấu trúc thư mục
@@ -103,7 +104,7 @@ DFund/
 
 ## Cài đặt và chạy thử
 
-**Yêu cầu:** Node.js 24 (xem `.nvmrc`), [pnpm](https://pnpm.io/) 11, [Foundry](https://book.getfoundry.sh/getting-started/installation) 1.8.1, Docker (chỉ cần khi chạy cơ sở dữ liệu).
+**Yêu cầu để demo cục bộ:** Node.js 24 (xem `.nvmrc`), [pnpm](https://pnpm.io/) 11 và [Foundry](https://book.getfoundry.sh/getting-started/installation) 1.8.1 (`anvil`, `forge` trên PATH). Không cần Docker, tài khoản Privy, faucet hoặc ETH thật.
 
 ```bash
 # 1. Lấy mã nguồn cùng các thư viện contract (submodule)
@@ -113,36 +114,96 @@ cd DFund
 # 2. Cài dependencies cho toàn bộ workspace
 pnpm install
 
-# 3. Kiểm tra kiểu TypeScript
-pnpm check # Chạy toàn bộ kiểm tra
+# 3. Kiểm tra toàn bộ mã nguồn (cần forge trên PATH)
+pnpm check
 
-# 4. Chạy kiểm thử smart contract
-pnpm test:contracts
-
-# 5. Chạy backend (http://localhost:3001/health)
-pnpm dev:backend
-
-# 6. Chạy giao diện web (http://localhost:5173)
-pnpm dev:web
-
-# 7. Khi cần cơ sở dữ liệu
-docker compose -f infra/docker-compose.dev.yml up -d
+# 4. Khởi động toàn bộ demo
+pnpm demo
 ```
 
-Nếu đã clone mà thiếu thư viện contract: `git submodule update --init --recursive`.
+Mở **http://127.0.0.1:5173** và chọn một trong ba vai trò An, Bình, Chi. Lần đầu đăng nhập, ký xác minh ví demo bằng nút trên trang. Các tài khoản có sẵn ETH trên Anvil; quỹ và phiếu bầu vẫn là giao dịch trên blockchain cục bộ. Dữ liệu backend nằm trong `.demo/pgdata`, trạng thái blockchain nằm trong `.demo/anvil-state.json`; cả hai được Git bỏ qua và được nạp lại khi mở demo lần sau. Để dừng các dịch vụ, nhấn `Ctrl+C` trong cửa sổ đang chạy `pnpm demo`.
+
+Chờ đến khi terminal hiện `DFund demo is ready`. Nếu chạy lại khi phiên cũ còn mở, lệnh sẽ báo cổng 8545, 3001 hoặc 5173 đang được sử dụng; hãy dừng phiên cũ bằng `Ctrl+C` rồi chạy lại. Không mở cổng RPC 8545 trong trình duyệt; trang web nằm ở cổng 5173.
+
+Chạy `pnpm test:local` khi muốn tự động kiểm thử luồng ba thành viên từ đăng nhập đến giải ngân; lệnh sẽ tự mở và dừng các dịch vụ cần thiết.
+
+Nếu đã clone mà thiếu thư viện contract: `git submodule update --init --recursive`. Script demo tự build và triển khai contract khi chạy lần đầu, sau đó dùng lại địa chỉ contract cục bộ đã lưu trong `deployments/local.json`.
+
+### Kịch bản trình bày ngắn
+
+1. Chọn **An**, tạo quỹ, tạo liên kết mời và sao chép liên kết.
+2. Đăng xuất, chọn **Bình**, mở liên kết trong cùng trình duyệt và xác nhận. Làm tương tự với **Chi** nếu muốn quỹ ba người.
+3. Quay lại **An**, cập nhật danh sách, chọn ngưỡng đa số rồi triển khai quỹ.
+4. Vào quỹ, mint tUSD thử nghiệm, góp tiền và tạo đề xuất chi. Chuyển sang thành viên khác để bỏ phiếu, sau đó thực thi và xem lịch sử. `pnpm --filter @dfund/backend smoke:local` có thể chạy ở cửa sổ khác khi demo đang mở để tự kiểm tra toàn bộ luồng.
+
+Các khóa ví Anvil trong demo là khóa thử nghiệm công khai. Chỉ dùng chế độ này trên máy cá nhân và không chuyển tài sản thật vào các địa chỉ demo.
+
+### Triển khai contract demo
+
+Sau khi có Base Sepolia test ETH trong ví triển khai, chạy `pnpm --filter @dfund/backend create:deployer` để tạo ví trong `.env.deployer` (file này được Git bỏ qua), hoặc tự cung cấp `DEPLOYER_PRIVATE_KEY` trong file đó. Địa chỉ ví công khai dùng để nhận test ETH sẽ được in ra màn hình. Tiếp đó chạy `pnpm test:contracts` rồi `pnpm --filter @dfund/backend deploy:testnet`. Script triển khai `TestUSD` và `FundFactory`, lưu địa chỉ trong `deployments/base-sepolia.json`. Chép `factoryAddress` vào `FACTORY_ADDRESS` của backend rồi khởi động lại backend.
+
+Tài khoản Google cần có ví nhúng và một ít Base Sepolia test ETH để trả phí giao dịch. Trong trang quỹ, thành viên có thể tự mint 100 tUSD thử nghiệm mỗi lần (có phí gas). Các nguồn faucet được [Base liệt kê](https://docs.base.org/base-chain/tools/network-faucets). Không đưa private key vào Git hoặc gửi qua chat.
+
+## Triển khai lên internet (miễn phí)
+
+Bản demo cục bộ (`pnpm demo`) không đổi — mục này chỉ dành cho khi bạn muốn có một link public để người khác truy cập (ví dụ để nộp bài/demo cho giảng viên) thay vì chạy trên máy mình. Toàn bộ có thể làm **miễn phí**, gồm 4 phần triển khai riêng biệt: contract (Base Sepolia), cơ sở dữ liệu (Postgres), backend (Fastify) và web (React). Vì backend/web dùng gói free nên có thể "ngủ" sau ~15 phút không ai truy cập; yêu cầu đầu tiên sau đó sẽ chậm vài chục giây trong lúc khởi động lại — bình thường, không phải lỗi.
+
+### 1. Triển khai contract lên Base Sepolia
+
+Làm theo mục [Triển khai contract demo](#triển-khai-contract-demo) ở trên: `create:deployer` → nạp test ETH → `pnpm test:contracts` → `pnpm --filter @dfund/backend deploy:testnet`. Ghi lại `factoryAddress` in ra cuối cùng (cũng được lưu trong `deployments/base-sepolia.json`), sẽ dùng ở bước 3.
+
+### 2. Tạo Postgres miễn phí (Neon hoặc Supabase)
+
+Backend chỉ dùng PGlite (nhúng, không cần cài gì) khi chạy ở chế độ demo cục bộ; khi triển khai thật cần một Postgres thật qua biến `DATABASE_URL`. Tạo một project miễn phí trên [Neon](https://neon.tech) hoặc [Supabase](https://supabase.com), lấy connection string (dạng `postgres://user:password@host/db?sslmode=require`). Không cần chạy migration thủ công — backend tự tạo bảng khi khởi động (`initializeDatabase()` trong `apps/backend/src/db.ts`).
+
+### 3. Triển khai backend lên Render
+
+Repo có sẵn `render.yaml` ở thư mục gốc (Render Blueprint). Trên [render.com](https://render.com): **New → Blueprint** → chọn repo này → Render tự đọc `render.yaml` và tạo một Web Service free tên `dfund-backend` (build: `pnpm --filter @dfund/backend build`, chạy: `pnpm start:prod`, health check: `/health`). Sau khi tạo xong, vào tab **Environment** điền các biến bị đánh dấu "cần nhập":
+
+| Biến | Giá trị |
+|---|---|
+| `DATABASE_URL` | Connection string lấy ở bước 2 |
+| `FACTORY_ADDRESS` | `factoryAddress` lấy ở bước 1 |
+| `WEB_ORIGIN` | URL frontend sẽ deploy ở bước 4 (điền tạm rồi sửa lại sau khi có URL thật) |
+
+`RPC_URL`, `HOST`, `NODE_ENV` đã được đặt sẵn trong blueprint. Không có Blueprint, bạn vẫn tạo Web Service thủ công với cùng cấu hình build/start/health check ở trên và tự thêm các biến trong bảng.
+
+Không dùng Render, các lựa chọn free tương đương: [Fly.io](https://fly.io), [Railway](https://railway.com) — cùng cần build `pnpm --filter @dfund/backend build` rồi chạy `pnpm --filter @dfund/backend start:prod`.
+
+### 4. Triển khai web lên Vercel
+
+Trên [vercel.com](https://vercel.com): **Add New → Project** → chọn repo này. Vì đây là monorepo pnpm, trong **Project Settings**:
+
+- **Root Directory**: `apps/web`
+- Bật **Include source files outside of the Root Directory** (cần vì `apps/web` nằm trong pnpm workspace, phải cài đặt từ gốc repo)
+- Framework Preset: Vite (Vercel tự nhận diện)
+
+Thêm biến môi trường trong **Settings → Environment Variables** (xem thêm `apps/web/.env.example`):
+
+| Biến | Giá trị |
+|---|---|
+| `VITE_PRIVY_APP_ID` | App ID tạo tại [dashboard.privy.io](https://dashboard.privy.io) (bật đăng nhập Google) |
+| `VITE_API_URL` | URL backend Render ở bước 3, ví dụ `https://dfund-backend.onrender.com` |
+| `VITE_RPC_URL` | `https://sepolia.base.org` (có thể bỏ trống, đây là giá trị mặc định) |
+
+Deploy xong, quay lại Render (bước 3) cập nhật `WEB_ORIGIN` thành đúng URL Vercel vừa có, rồi khởi động lại backend — thiếu bước này thì đăng nhập sẽ bị chặn bởi CORS.
+
+Không dùng Vercel, [Cloudflare Pages](https://pages.cloudflare.com) và [Netlify](https://netlify.com) đều free và cấu hình tương tự (root directory `apps/web`, build command `pnpm --filter @dfund/web build`, output `dist`).
 
 ## Trạng thái hiện tại
 
-Dự án đang phát triển. Đã có:
+Xem [đặc tả sản phẩm](docs/PRODUCT_SPEC.md) và [wireframe](docs/UX_WIREFRAMES.md) để biết luồng, quy tắc và bố cục dự kiến; [TODO](TODO.md) ghi tiến độ triển khai.
+
+Dự án đã có các phần sau trong mã nguồn:
 
 | Phần | Đã có |
 |---|---|
-| Contract | Token thử nghiệm `TestUSD` (6 chữ số thập phân, mint có giới hạn) kèm kiểm thử |
-| Backend | Khung Fastify với endpoint `/health` |
-| Web | Khung React + Vite |
-| Hạ tầng | Docker Compose cho PostgreSQL |
+| Contract | `TestUSD`, `FundFactory`, `CommunityFund`; kiểm thử đóng góp, bỏ phiếu, chi tiền và tình huống biên |
+| Backend | Xác minh chữ ký ví, phiên đăng nhập, bản nháp, lời mời, xác thực giao dịch triển khai và đồng bộ sự kiện |
+| Web | Chọn vai trò demo, tạo quỹ, góp token, đề xuất, bỏ phiếu, thực thi, lịch sử và đối chiếu trên chuỗi |
+| Hạ tầng | Anvil + PGlite cục bộ, PostgreSQL Docker Compose tùy chọn, CI kiểm tra chất lượng mã và contract |
 
-Các contract quỹ và quản trị, tích hợp ví, đồng bộ dữ liệu chuỗi và giao diện đầy đủ là các phần đang được xây dựng theo các tính năng ở trên.
+**Demo cục bộ đã được kiểm thử đầu cuối** bằng ba ví Anvil: đăng nhập ký ví, tạo quỹ và nhận mời, triển khai quỹ, mint/góp token, đề xuất, hai phiếu duyệt, thực thi một lần, đối chiếu số dư người nhận và lịch sử sự kiện đã đồng bộ. Chế độ Base Sepolia/Privy vẫn là cấu hình tùy chọn, chưa được kiểm thử trên mạng thật.
 
 ## Quy trình phát triển
 

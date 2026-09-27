@@ -7,6 +7,10 @@ keystore/
 
 # Dependencies + build
 node_modules/
+.tools/
+.pnpm-store/
+.demo/
+deployments/local.json
 dist/
 build/
 coverage/
