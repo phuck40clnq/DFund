@@ -5,8 +5,11 @@ import { ExplorerLink, Notice, TxProgress } from "../ui";
 import { fetchMemberNames } from "../api";
 import { askConfirm } from "../confirm";
 import { useAutoRefresh } from "../hooks";
+import { changesRules, proposalSummary, statePills } from "../proposalText";
 import {
   fundAbi,
+  Kind,
+  kindLabels,
   localDemo,
   money,
   publicClient,
@@ -25,7 +28,6 @@ import {
 type ProposalInfo = Awaited<ReturnType<typeof readProposal>>;
 type FundInfo = Awaited<ReturnType<typeof readFund>>;
 const date = (seconds: bigint | number) => new Date(Number(seconds) * 1000).toLocaleString("vi-VN");
-const statePills = ["amber", "green", "red", "gray", "green"];
 
 /** Measured against the chain's clock, which the demo can move forward. */
 function remaining(deadline: bigint, now: bigint) {
@@ -106,14 +108,22 @@ export function ProposalPage({ wallet }: { wallet: EvmWallet }) {
     return error ? <Notice message={error} kind="error" /> : <div>Đang tải đề xuất…</div>;
   const threshold = Number(fund.threshold);
   const approvals = value.proposal.approvals;
+  const kind = value.proposal.kind;
+  const summary = proposalSummary(value.proposal, nameOf);
+  const spends = kind === Kind.Spend;
+  const detailRows: [string, string][] = spends
+    ? [
+        ["Số tiền", money(value.proposal.amount)],
+        ["Người nhận", nameOf(value.proposal.recipient)],
+      ]
+    : [["Nội dung", summary]];
   const castVote = (approve: boolean) =>
     run(async () => {
       const ok = await askConfirm({
-        title: approve ? "Đồng ý khoản chi này?" : "Từ chối khoản chi này?",
+        title: approve ? "Đồng ý đề xuất này?" : "Từ chối đề xuất này?",
         rows: [
-          ["Đề xuất", `#${id} · ${value.proposal.description}`],
-          ["Số tiền", money(value.proposal.amount)],
-          ["Người nhận", nameOf(value.proposal.recipient)],
+          ["Đề xuất", `#${id} · ${kindLabels[kind]} · ${value.proposal.description}`],
+          ...detailRows,
           ["Phiếu của bạn", approve ? "✓ Đồng ý" : "✕ Từ chối"],
         ],
         message: "Mỗi thành viên chỉ có một phiếu và không thể đổi sau khi ký.",
@@ -137,7 +147,13 @@ export function ProposalPage({ wallet }: { wallet: EvmWallet }) {
           </span>
         </div>
         <h1>{value.proposal.description}</h1>
-        <div className="detail-amount">{money(value.proposal.amount)}</div>
+        {spends ? (
+          <div className="detail-amount">{money(value.proposal.amount)}</div>
+        ) : (
+          <div className="detail-summary">
+            <span className="pill">{kindLabels[kind]}</span> {summary}
+          </div>
+        )}
         <div
           className="vote-meter"
           role="img"
@@ -151,14 +167,18 @@ export function ProposalPage({ wallet }: { wallet: EvmWallet }) {
           </small>
         </div>
         <div className="review-grid">
-          <span>Người nhận</span>
-          <strong>
-            {nameOf(value.proposal.recipient)}
-            <br />
-            <ExplorerLink type="address" value={value.proposal.recipient}>
-              {value.proposal.recipient}
-            </ExplorerLink>
-          </strong>
+          {kind !== Kind.SetThreshold && (
+            <>
+              <span>{spends ? "Người nhận" : "Thành viên"}</span>
+              <strong>
+                {nameOf(value.proposal.recipient)}
+                <br />
+                <ExplorerLink type="address" value={value.proposal.recipient}>
+                  {value.proposal.recipient}
+                </ExplorerLink>
+              </strong>
+            </>
+          )}
           <span>Người đề xuất</span>
           <strong>{nameOf(value.proposal.proposer)}</strong>
           <span>Hạn bỏ phiếu</span>
@@ -185,45 +205,59 @@ export function ProposalPage({ wallet }: { wallet: EvmWallet }) {
         {value.state === 0 && vote !== 0 && (
           <Notice message="Bạn đã bỏ phiếu. Trang tự cập nhật khi các thành viên khác bỏ phiếu." />
         )}
+        {value.state === 5 && (
+          <Notice message="Luật quỹ (thành viên hoặc ngưỡng duyệt) đã đổi sau khi đề xuất này được tạo, nên phiếu cũ không còn giá trị. Hãy tạo đề xuất mới nếu vẫn cần." />
+        )}
         {value.state === 1 && (
           <div className="vote-actions">
             <Notice
               message={
                 vote !== 1
                   ? "Đề xuất đã đủ phiếu. Chỉ thành viên đã bỏ phiếu đồng ý mới có thể thực thi."
-                  : fund.balance < value.proposal.amount
+                  : spends && fund.balance < value.proposal.amount
                     ? `Quỹ chỉ còn ${money(fund.balance)}, chưa đủ để chi. Góp thêm vào quỹ rồi thử lại.`
-                    : "Đề xuất đã đủ phiếu. Bạn đã đồng ý nên có thể thực thi một lần."
+                    : changesRules(kind)
+                      ? "Đề xuất đã đủ phiếu. Khi thực thi, mọi đề xuất khác đang mở sẽ bị thay thế."
+                      : "Đề xuất đã đủ phiếu. Bạn đã đồng ý nên có thể thực thi một lần."
               }
             />
             <button
               className="primary"
-              disabled={busy || vote !== 1 || fund.balance < value.proposal.amount}
+              disabled={busy || vote !== 1 || (spends && fund.balance < value.proposal.amount)}
               onClick={() =>
                 run(async () => {
                   const ok = await askConfirm({
-                    title: "Thực thi khoản chi",
-                    rows: [
-                      ["Quỹ", fund.name],
-                      ["Số tiền", money(value.proposal.amount)],
-                      [
-                        "Người nhận",
-                        `${nameOf(value.proposal.recipient)} · ${value.proposal.recipient}`,
-                      ],
-                      ["Số dư quỹ sau khi chi", money(fund.balance - value.proposal.amount)],
-                    ],
-                    message: "Token chuyển thẳng từ quỹ tới người nhận và không thể hoàn tác.",
-                    confirmLabel: "Ký và chi tiền",
+                    title: spends ? "Thực thi khoản chi" : `Thực thi: ${kindLabels[kind]}`,
+                    rows: spends
+                      ? [
+                          ["Quỹ", fund.name],
+                          ["Số tiền", money(value.proposal.amount)],
+                          [
+                            "Người nhận",
+                            `${nameOf(value.proposal.recipient)} · ${value.proposal.recipient}`,
+                          ],
+                          ["Số dư quỹ sau khi chi", money(fund.balance - value.proposal.amount)],
+                        ]
+                      : [
+                          ["Quỹ", fund.name],
+                          ["Nội dung", summary],
+                        ],
+                    message: spends
+                      ? "Token chuyển thẳng từ quỹ tới người nhận và không thể hoàn tác."
+                      : "Luật quỹ đổi ngay trên blockchain và mọi đề xuất khác đang mở sẽ bị thay thế.",
+                    confirmLabel: spends ? "Ký và chi tiền" : "Ký và thực thi",
                   });
                   if (!ok) return;
-                  await transact("Thực thi khoản chi", "execute", [id]);
+                  await transact("Thực thi đề xuất", "execute", [id]);
                   setStatus(
-                    `Đã chi ${money(value.proposal.amount)} tới ${nameOf(value.proposal.recipient)}.`,
+                    spends
+                      ? `Đã chi ${money(value.proposal.amount)} tới ${nameOf(value.proposal.recipient)}.`
+                      : `Đã thực thi: ${summary}.`,
                   );
                 })
               }
             >
-              Thực thi khoản chi
+              {spends ? "Thực thi khoản chi" : "Thực thi đề xuất"}
             </button>
           </div>
         )}

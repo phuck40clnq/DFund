@@ -1,6 +1,9 @@
 import type { FastifyRequest } from "fastify";
 import { getAddress, type Address } from "viem";
 import { db } from "./db.js";
+import { publicClient } from "./chain.js";
+import { reconcileMembers } from "./membership.js";
+import { fundAbi } from "@dfund/shared";
 import { ClientError, addressOf, hash, type Body } from "./validation.js";
 
 export * from "./validation.js";
@@ -27,10 +30,34 @@ export async function requireAddress(request: FastifyRequest): Promise<Address> 
 export async function requireFundMember(request: FastifyRequest, rawAddress: unknown) {
   const user = await requireAddress(request);
   const fund = addressOf(rawAddress);
-  const membership = await db.query(
-    "SELECT 1 FROM drafts d JOIN draft_members m ON m.draft_id = d.id WHERE d.fund_address = $1 AND m.address = $2",
-    [fund.toLowerCase(), user.toLowerCase()],
-  );
-  if (!membership.rows.length) throw new ClientError("Bạn không thuộc quỹ này", 403);
+  const isListed = async () =>
+    (
+      await db.query(
+        "SELECT 1 FROM drafts d JOIN draft_members m ON m.draft_id = d.id WHERE d.fund_address = $1 AND m.address = $2",
+        [fund.toLowerCase(), user.toLowerCase()],
+      )
+    ).rows.length > 0;
+  if (!(await isListed())) {
+    // Someone added by a vote may not be indexed yet; the contract decides, not the server's copy.
+    const known = await db.query("SELECT 1 FROM drafts WHERE fund_address = $1", [
+      fund.toLowerCase(),
+    ]);
+    const onChain =
+      known.rows.length > 0 &&
+      (await publicClient
+        .readContract({ address: fund, abi: fundAbi, functionName: "isMember", args: [user] })
+        .catch(() => false));
+    if (!onChain) throw new ClientError("Bạn không thuộc quỹ này", 403);
+    await reconcileMembers(fund);
+  } else {
+    // A member removed or who left on-chain must lose access at once, not at the next sync.
+    const stillMember = await publicClient
+      .readContract({ address: fund, abi: fundAbi, functionName: "isMember", args: [user] })
+      .catch(() => true);
+    if (!stillMember) {
+      await reconcileMembers(fund).catch(() => undefined);
+      throw new ClientError("Bạn không thuộc quỹ này", 403);
+    }
+  }
   return { user, fund };
 }

@@ -1246,3 +1246,31 @@ textarea {
   outline: 3px solid rgba(239, 125, 79, 0.45);
   outline-offset: 2px;
 }
+
+.detail-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 1.1rem;
+  font-weight: 600;
+  margin: 8px 0 16px;
+}
+
+.button-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.danger-zone {
+  margin-top: 24px;
+  padding: 16px;
+  border: 1px solid var(--red, #d64545);
+  border-radius: 12px;
+}
+
+.danger-zone h3 {
+  margin: 0 0 6px;
+}

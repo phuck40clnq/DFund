@@ -175,7 +175,7 @@ contract CommunityFundTest is Test {
         vm.expectRevert(CommunityFund.NotMember.selector);
         fund.contribute(10e6);
         vm.expectRevert(CommunityFund.NotMember.selector);
-        fund.createProposal(recipient, 1e6, "Unauthorized");
+        fund.createProposal(CommunityFund.Kind.Spend, recipient, 1e6, "Unauthorized");
         vm.stopPrank();
 
         uint256 id = _propose(1e6);
@@ -191,7 +191,7 @@ contract CommunityFundTest is Test {
     function test_ProposalSpamCannotBlockLaterSpending() public {
         vm.startPrank(bob);
         for (uint256 i; i < 600; ++i) {
-            fund.createProposal(bob, 1e6, "Repeated ask");
+            fund.createProposal(CommunityFund.Kind.Spend, bob, 1e6, "Repeated ask");
         }
         vm.stopPrank();
         uint256 id = _propose(40e6);
@@ -208,13 +208,13 @@ contract CommunityFundTest is Test {
     function test_InvalidProposalInputsDoNotCreateProposal() public {
         vm.startPrank(alice);
         vm.expectRevert(CommunityFund.InvalidRecipient.selector);
-        fund.createProposal(address(0), 1e6, "Bad recipient");
+        fund.createProposal(CommunityFund.Kind.Spend, address(0), 1e6, "Bad recipient");
         vm.expectRevert(CommunityFund.InvalidRecipient.selector);
-        fund.createProposal(address(fund), 1e6, "Bad recipient");
+        fund.createProposal(CommunityFund.Kind.Spend, address(fund), 1e6, "Bad recipient");
         vm.expectRevert(CommunityFund.InvalidAmount.selector);
-        fund.createProposal(recipient, 0, "Bad amount");
+        fund.createProposal(CommunityFund.Kind.Spend, recipient, 0, "Bad amount");
         vm.expectRevert(CommunityFund.InvalidDescription.selector);
-        fund.createProposal(recipient, 1e6, "");
+        fund.createProposal(CommunityFund.Kind.Spend, recipient, 1e6, "");
         vm.stopPrank();
         assertEq(fund.proposalCount(), 0);
     }
@@ -244,8 +244,178 @@ contract CommunityFundTest is Test {
         assertEq(token.balanceOf(address(fund)), 100e6 + amount);
     }
 
+    function test_AddMemberByVote() public {
+        uint256 id = _governance(CommunityFund.Kind.AddMember, outsider, 0);
+        _approve(id, alice, bob);
+        vm.prank(alice);
+        fund.execute(id);
+        assertTrue(fund.isMember(outsider));
+        assertEq(fund.members().length, 4);
+        assertEq(fund.epoch(), 1);
+        // The new member is a full member: they can propose and vote from now on.
+        vm.prank(outsider);
+        uint256 next = fund.createProposal(CommunityFund.Kind.Spend, recipient, 1e6, "New member asks");
+        vm.prank(outsider);
+        fund.vote(next, true);
+        // The threshold is untouched by a join; only an explicit vote changes it.
+        assertEq(fund.threshold(), 2);
+    }
+
+    function test_InvalidGovernanceProposalsAreRejected() public {
+        vm.startPrank(alice);
+        vm.expectRevert(CommunityFund.InvalidMemberChange.selector);
+        fund.createProposal(CommunityFund.Kind.AddMember, bob, 0, "Already member");
+        vm.expectRevert(CommunityFund.InvalidMemberChange.selector);
+        fund.createProposal(CommunityFund.Kind.AddMember, address(0), 0, "Zero");
+        vm.expectRevert(CommunityFund.InvalidMemberChange.selector);
+        fund.createProposal(CommunityFund.Kind.RemoveMember, outsider, 0, "Not a member");
+        vm.expectRevert(CommunityFund.InvalidThreshold.selector);
+        fund.createProposal(CommunityFund.Kind.SetThreshold, address(0), 1, "Not a majority");
+        vm.expectRevert(CommunityFund.InvalidThreshold.selector);
+        fund.createProposal(CommunityFund.Kind.SetThreshold, address(0), 4, "More than members");
+        vm.expectRevert(CommunityFund.InvalidThreshold.selector);
+        fund.createProposal(CommunityFund.Kind.SetThreshold, address(0), 2, "Unchanged");
+        vm.stopPrank();
+    }
+
+    function test_SetThresholdByVote() public {
+        uint256 id = _governance(CommunityFund.Kind.SetThreshold, address(0), 3);
+        _approve(id, alice, bob);
+        vm.prank(alice);
+        fund.execute(id);
+        assertEq(fund.threshold(), 3);
+        assertEq(fund.epoch(), 1);
+    }
+
+    function test_RemovedMemberGetsTheirShareAndLosesAccess() public {
+        token.mint(bob, 100e6);
+        vm.startPrank(bob);
+        token.approve(address(fund), 100e6);
+        fund.contribute(100e6);
+        vm.stopPrank();
+        // Spend 100 of 200 first: bob's share is now half of what he put in.
+        uint256 spend = _propose(100e6);
+        _approve(spend, alice, carol);
+        vm.prank(alice);
+        fund.execute(spend);
+        assertEq(fund.shareOf(bob), 50e6);
+
+        uint256 id = _governance(CommunityFund.Kind.RemoveMember, bob, 0);
+        _approve(id, alice, carol);
+        vm.prank(alice);
+        fund.execute(id);
+        assertFalse(fund.isMember(bob));
+        assertEq(token.balanceOf(bob), 50e6);
+        assertEq(token.balanceOf(address(fund)), 50e6);
+        assertEq(fund.contributions(bob), 0);
+        assertEq(fund.totalContributions(), 100e6);
+        assertEq(fund.members().length, 2);
+        vm.prank(bob);
+        vm.expectRevert(CommunityFund.NotMember.selector);
+        fund.vote(0, true);
+        // Two members left: the threshold must stay a strict majority (2 of 2).
+        assertEq(fund.threshold(), 2);
+    }
+
+    function test_LeaveReturnsShareAndKeepsMajority() public {
+        vm.prank(carol);
+        fund.leave();
+        assertFalse(fund.isMember(carol));
+        assertEq(fund.members().length, 2);
+        assertEq(fund.threshold(), 2);
+        // Only two members left, so nobody else can leave and strand the fund.
+        vm.prank(alice);
+        vm.expectRevert(CommunityFund.InvalidMemberChange.selector);
+        fund.leave();
+        // Alice contributed everything and keeps her full share when a contributor-less member leaves.
+        assertEq(token.balanceOf(carol), 0);
+        assertEq(token.balanceOf(address(fund)), 100e6);
+    }
+
+    function test_ContributorLeavingWithdrawsProportionalShare() public {
+        vm.prank(alice);
+        fund.leave();
+        assertEq(token.balanceOf(alice), 100e6);
+        assertEq(token.balanceOf(address(fund)), 0);
+        assertEq(fund.totalContributions(), 0);
+        assertEq(fund.shareOf(bob), 0);
+    }
+
+    function test_MembershipChangeSupersedesOpenProposals() public {
+        uint256 spend = _propose(10e6);
+        uint256 id = _governance(CommunityFund.Kind.AddMember, outsider, 0);
+        vm.prank(alice);
+        fund.vote(spend, true);
+        _approve(id, alice, bob);
+        vm.prank(alice);
+        fund.execute(id);
+        assertEq(uint8(fund.state(spend)), uint8(CommunityFund.State.Superseded));
+        vm.prank(bob);
+        vm.expectRevert(CommunityFund.NotActive.selector);
+        fund.vote(spend, true);
+        vm.prank(alice);
+        vm.expectRevert(CommunityFund.NotApproved.selector);
+        fund.execute(spend);
+    }
+
+    function test_LeavingSupersedesApprovedSpend() public {
+        uint256 spend = _propose(10e6);
+        _approve(spend, alice, bob);
+        vm.prank(carol);
+        fund.leave();
+        vm.prank(alice);
+        vm.expectRevert(CommunityFund.NotApproved.selector);
+        fund.execute(spend);
+    }
+
+    function test_ThresholdFollowsShrinkingMembership() public {
+        uint256 id = _governance(CommunityFund.Kind.SetThreshold, address(0), 3);
+        _approve(id, alice, bob);
+        vm.prank(alice);
+        fund.execute(id);
+        // Vote threshold 3 of 3; after one leaves it is clamped to 2 of 2.
+        vm.prank(carol);
+        fund.leave();
+        assertEq(fund.threshold(), 2);
+    }
+
+    function testFuzz_RefundNeverExceedsBalance(uint96 aliceAmount, uint96 bobAmount, uint96 spent) public {
+        uint256 a = bound(uint256(aliceAmount), 1, 1_000e6);
+        uint256 b = bound(uint256(bobAmount), 1, 1_000e6);
+        token.mint(alice, a);
+        token.mint(bob, b);
+        vm.startPrank(alice);
+        token.approve(address(fund), a);
+        fund.contribute(a);
+        vm.stopPrank();
+        vm.startPrank(bob);
+        token.approve(address(fund), b);
+        fund.contribute(b);
+        vm.stopPrank();
+        uint256 balance = token.balanceOf(address(fund));
+        uint256 gone = bound(uint256(spent), 0, balance);
+        if (gone != 0) {
+            vm.prank(address(fund));
+            token.transfer(recipient, gone);
+        }
+        uint256 sum = fund.shareOf(alice) + fund.shareOf(bob) + fund.shareOf(carol);
+        assertLe(sum, token.balanceOf(address(fund)));
+    }
+
+    function _governance(CommunityFund.Kind kind, address target, uint256 value) internal returns (uint256 id) {
+        vm.prank(alice);
+        id = fund.createProposal(kind, target, value, "Change the rules");
+    }
+
+    function _approve(uint256 id, address first, address second) internal {
+        vm.prank(first);
+        fund.vote(id, true);
+        vm.prank(second);
+        fund.vote(id, true);
+    }
+
     function _propose(uint256 amount) internal returns (uint256 id) {
         vm.prank(alice);
-        id = fund.createProposal(recipient, amount, "Pay for trip");
+        id = fund.createProposal(CommunityFund.Kind.Spend, recipient, amount, "Pay for trip");
     }
 }

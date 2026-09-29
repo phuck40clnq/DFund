@@ -18,7 +18,8 @@ const deployment = JSON.parse(readFileSync(resolve(root, "deployments/local.json
 };
 const transport = http("http://127.0.0.1:8545");
 const publicClient = createPublicClient({ chain: foundry, transport });
-const accounts = [0, 1, 2].map((addressIndex) =>
+// Accounts 0-2 form the fund; account 3 is a friend who joins later by a vote.
+const accounts = [0, 1, 2, 3].map((addressIndex) =>
   mnemonicToAccount("test test test test test test test test test test test junk", {
     addressIndex,
   }),
@@ -78,7 +79,7 @@ for (let i = 0; i < accounts.length; i++) {
   await api(
     "/auth/verify",
     "POST",
-    { address: accountAt(i).address, signature, displayName: ["An", "Bình", "Chi"][i] },
+    { address: accountAt(i).address, signature, displayName: ["An", "Bình", "Chi", "Dũng"][i] },
     i,
   );
 }
@@ -98,7 +99,7 @@ const factoryAbi = parseAbi([
 ]);
 const receipt = await send(0, deployment.factoryAddress, factoryAbi, "createFund", [
   name,
-  accounts.map((account) => account.address),
+  accounts.slice(0, 3).map((account) => account.address),
   2n,
   86400n,
 ]);
@@ -124,7 +125,11 @@ const tokenAbi = parseAbi([
 ]);
 const fundAbi = parseAbi([
   "function contribute(uint256)",
-  "function createProposal(address,uint256,string) returns (uint256)",
+  "function createProposal(uint8,address,uint256,string) returns (uint256)",
+  "function leave()",
+  "function isMember(address) view returns (bool)",
+  "function members() view returns (address[])",
+  "function threshold() view returns (uint256)",
   "function vote(uint256,bool)",
   "function execute(uint256)",
   "function state(uint256) view returns (uint8)",
@@ -139,6 +144,7 @@ await send(0, deployment.tokenAddress, tokenAbi, "mint", [accountAt(0).address, 
 await send(0, deployment.tokenAddress, tokenAbi, "approve", [fund, 100n * 10n ** 6n]);
 await send(0, fund, fundAbi, "contribute", [100n * 10n ** 6n]);
 await send(0, fund, fundAbi, "createProposal", [
+  0,
   accountAt(2).address,
   40n * 10n ** 6n,
   "Chi phí chuyến đi",
@@ -167,7 +173,7 @@ const state = await publicClient.readContract({
   args: [0n],
 });
 // The unsuccessful branch: two rejections out of three make approval impossible.
-await send(1, fund, fundAbi, "createProposal", [accountAt(1).address, 1n, "Đề xuất bị bác"]);
+await send(1, fund, fundAbi, "createProposal", [0, accountAt(1).address, 1n, "Đề xuất bị bác"]);
 await send(0, fund, fundAbi, "vote", [1n, false]);
 await send(2, fund, fundAbi, "vote", [1n, false]);
 const rejected = await publicClient.readContract({
@@ -205,13 +211,57 @@ const recipientBalance = await publicClient.readContract({
 });
 if (state !== 4 || recipientBalance - recipientBefore !== 40n * 10n ** 6n)
   throw new Error("Local fund state or recipient balance mismatch");
+// Governance: the members vote a friend in, the friend contributes, then leaves with their share.
+const newcomer = accountAt(3).address;
+const memberCount = () =>
+  publicClient
+    .readContract({ address: fund, abi: fundAbi, functionName: "members" })
+    .then((list) => list.length);
+await send(0, fund, fundAbi, "createProposal", [1, newcomer, 0n, "Mời Dũng vào quỹ"]);
+await send(0, fund, fundAbi, "vote", [2n, true]);
+await send(2, fund, fundAbi, "vote", [2n, true]);
+await send(0, fund, fundAbi, "execute", [2n]);
+if ((await memberCount()) !== 4) throw new Error("Member was not added by the vote");
+// The server follows the chain: the new member gets access without any invite.
+const joined = await api<{ members: { displayName: string }[] }>(
+  `/funds/${fund}/members`,
+  "GET",
+  undefined,
+  3,
+);
+if (joined.members.length !== 4) throw new Error("Server did not learn about the new member");
+await send(3, deployment.tokenAddress, tokenAbi, "mint", [newcomer, 60n * 10n ** 6n]);
+await send(3, deployment.tokenAddress, tokenAbi, "approve", [fund, 60n * 10n ** 6n]);
+await send(3, fund, fundAbi, "contribute", [60n * 10n ** 6n]);
+const beforeLeaving = await publicClient.readContract({
+  address: deployment.tokenAddress,
+  abi: tokenAbi,
+  functionName: "balanceOf",
+  args: [newcomer],
+});
+await send(3, fund, fundAbi, "leave", []);
+const afterLeaving = await publicClient.readContract({
+  address: deployment.tokenAddress,
+  abi: tokenAbi,
+  functionName: "balanceOf",
+  args: [newcomer],
+});
+// 60 of a 160 contribution pool that holds 120 tUSD (100 - 40 spent + 60) is worth 45 tUSD.
+if (afterLeaving - beforeLeaving !== 45n * 10n ** 6n)
+  throw new Error(`Unexpected exit refund: ${afterLeaving - beforeLeaving}`);
+if ((await memberCount()) !== 3) throw new Error("Member did not leave");
+const removedAccess = await fetch(`http://127.0.0.1:3001/funds/${fund}/history`, {
+  headers: { Cookie: cookies[3] ?? "" },
+});
+if (removedAccess.status !== 403)
+  throw new Error(`A member who left still has access (${removedAccess.status})`);
 // History syncs on demand, so every event must be visible on the first request.
 const history = await api<{
   events: { event_name: string; block_time: string | null }[];
   stale: boolean;
 }>(`/funds/${fund}/history`);
 const executed = history.events.some((event) => event.event_name === "ProposalExecuted");
-if (!executed || history.events.length < 8)
+if (!executed || history.events.length < 14)
   throw new Error(
     `Indexed history incomplete: ${history.events.length} events (stale: ${history.stale})`,
   );
