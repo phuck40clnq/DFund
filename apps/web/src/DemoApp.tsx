@@ -3,13 +3,7 @@ import { api, type User } from "./api";
 import { createDemoWallet, demoNames, shortAddress } from "./chain";
 import { VerifyWallet } from "./components/VerifyWallet";
 import { Workspace } from "./Workspace";
-
-const ROLE_KEY = "dfund-demo-role";
-
-function storedRole() {
-  const raw = Number(localStorage.getItem(ROLE_KEY));
-  return Number.isInteger(raw) && raw >= 0 && raw < demoNames.length ? raw : 0;
-}
+import { saveRole, storedRole } from "./demoRole";
 
 function RoleSwitcher({
   selected,
@@ -59,7 +53,7 @@ export function DemoApp() {
   const wallet = createDemoWallet(selected);
   useEffect(() => {
     let cancelled = false;
-    localStorage.setItem(ROLE_KEY, String(selected));
+    saveRole(selected);
     api<{ user: User | null }>("/me")
       .then((data) => {
         if (!cancelled) setSession({ role: selected, user: data.user });
@@ -80,7 +74,8 @@ export function DemoApp() {
         key={selected}
         wallet={wallet}
         onVerified={(verified) => setSession({ role: selected, user: verified })}
-        initialName={demoNames[selected].split(" · ")[0]}
+        initialName={demoNames[selected]?.split(" · ")[0]}
+        autoSubmit
       />
     );
   return (

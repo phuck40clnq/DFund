@@ -2,21 +2,71 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Notice } from "../ui";
 import { api, json, type Draft } from "../api";
-import { shortAddress } from "../chain";
+import { getAddress } from "viem";
+import { fundAbi, money, publicClient, readFund, shortAddress } from "../chain";
 
 type Fund = Draft & { fund_address: string };
+
+/** Balance and open proposals come from the contract, not from the backend's copy. */
+function FundStats({ address }: { address: string }) {
+  const [stats, setStats] = useState<{ balance: bigint; open: number; members: number } | null>(
+    null,
+  );
+  useEffect(() => {
+    let cancelled = false;
+    const fund = getAddress(address);
+    readFund(fund)
+      .then(async (info) => {
+        const start = info.proposalCount > 30n ? info.proposalCount - 30n : 0n;
+        const states = await Promise.all(
+          Array.from({ length: Number(info.proposalCount - start) }, (_, index) =>
+            publicClient.readContract({
+              address: fund,
+              abi: fundAbi,
+              functionName: "state",
+              args: [start + BigInt(index)],
+            }),
+          ),
+        );
+        if (!cancelled)
+          setStats({
+            balance: info.balance,
+            open: states.filter((state) => state === 0).length,
+            members: info.members.length,
+          });
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [address]);
+  if (!stats) return <div className="fund-balance muted">Đang đọc số dư…</div>;
+  return (
+    <>
+      <div className="fund-balance">{money(stats.balance)}</div>
+      {stats.open > 0 && <span className="pill amber">{stats.open} đề xuất chờ phiếu</span>}
+    </>
+  );
+}
 
 export function Home() {
   const [funds, setFunds] = useState<Fund[]>([]);
   const [drafts, setDrafts] = useState<Draft[]>([]);
   const [error, setError] = useState("");
+  const [query, setQuery] = useState("");
+  const [loading, setLoading] = useState(true);
+  const search = query.trim().toLocaleLowerCase("vi");
+  const visibleFunds = search
+    ? funds.filter((fund) => fund.name.toLocaleLowerCase("vi").includes(search))
+    : funds;
   useEffect(() => {
     Promise.all([api<{ funds: Fund[] }>("/funds"), api<{ drafts: Draft[] }>("/drafts")])
       .then(([fundResult, draftResult]) => {
         setFunds(fundResult.funds);
         setDrafts(draftResult.drafts.filter((draft) => !draft.fund_address));
       })
-      .catch((cause: Error) => setError(cause.message));
+      .catch((cause: Error) => setError(cause.message))
+      .finally(() => setLoading(false));
   }, []);
   return (
     <>
@@ -47,12 +97,32 @@ export function Home() {
         </section>
       )}
       <section className="section">
-        <h2>Quỹ đang tham gia</h2>
-        {funds.length ? (
+        <div className="section-title">
+          <h2>Quỹ đang tham gia</h2>
+          {funds.length > 3 && (
+            <input
+              className="search"
+              type="search"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="Tìm quỹ theo tên…"
+              aria-label="Tìm quỹ theo tên"
+            />
+          )}
+        </div>
+        {loading ? (
           <div className="cards">
-            {funds.map((fund) => (
+            {[0, 1, 2].map((index) => (
+              <div className="fund-card skeleton" key={index} aria-hidden="true" />
+            ))}
+          </div>
+        ) : visibleFunds.length ? (
+          <div className="cards">
+            {visibleFunds.map((fund) => (
               <Link className="fund-card" to={`/fund/${fund.fund_address}`} key={fund.id}>
-                <span className="pill green">Đang hoạt động</span>
+                <div className="fund-card-top">
+                  <FundStats address={fund.fund_address} />
+                </div>
                 <h3>{fund.name}</h3>
                 <p>{fund.description}</p>
                 <div className="fund-meta">
@@ -63,6 +133,8 @@ export function Home() {
               </Link>
             ))}
           </div>
+        ) : funds.length ? (
+          <p className="muted">Không có quỹ nào khớp “{query}”.</p>
         ) : (
           <div className="empty">
             <div className="empty-icon">◎</div>

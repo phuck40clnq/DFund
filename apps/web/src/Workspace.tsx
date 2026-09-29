@@ -3,6 +3,7 @@ import { Link, Route, Routes } from "react-router-dom";
 import { type User } from "./api";
 import { type EvmWallet } from "./chain";
 import { Layout } from "./components/Layout";
+import { ConfirmHost } from "./ui";
 import { Home, CreateDraft } from "./pages/Home";
 import { DraftPage, InvitePage } from "./pages/Draft";
 import { FundPage, ProposalPage } from "./pages/Fund";
@@ -37,6 +38,7 @@ export function Workspace({
           }
         />
       </Routes>
+      <ConfirmHost />
     </Layout>
   );
 }

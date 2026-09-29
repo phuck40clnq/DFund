@@ -1,24 +1,32 @@
 import {
   BaseError,
   ContractFunctionRevertedError,
+  UserRejectedRequestError,
   createPublicClient,
   createWalletClient,
   decodeEventLog,
   encodeFunctionData,
-  formatUnits,
   getAddress,
   http,
   isAddress,
-  parseAbi,
-  parseUnits,
   custom,
   type Abi,
   type Address,
   type Hex,
 } from "viem";
-import { baseSepolia } from "viem/chains";
-import { foundry } from "viem/chains";
+import { baseSepolia, foundry } from "viem/chains";
 import { mnemonicToAccount } from "viem/accounts";
+import {
+  contractErrorAbi,
+  factoryAbi,
+  formatToken,
+  fundAbi,
+  parseTokenAmount,
+  proposalStateLabels,
+  tokenAbi,
+} from "@dfund/shared";
+
+export { factoryAbi, fundAbi, tokenAbi, shortAddress } from "@dfund/shared";
 
 export const localDemo = import.meta.env.VITE_DEMO_LOCAL === "1";
 export const chain = localDemo ? foundry : baseSepolia;
@@ -29,7 +37,25 @@ export const publicClient = createPublicClient({
     import.meta.env.VITE_RPC_URL ??
       (localDemo ? "http://127.0.0.1:8545" : "https://sepolia.base.org"),
   ),
+  // Anvil mines instantly; the 4 s default receipt polling would make every demo click feel slow.
+  pollingInterval: localDemo ? 300 : 2_000,
 });
+
+/**
+ * Demo only: moves Anvil's clock past `deadline` and mines a block, so an expired proposal can be
+ * shown in class without waiting days. Public networks reject these RPC methods.
+ */
+export async function skipPastDeadline(deadline: bigint) {
+  if (!localDemo) throw new Error("Chỉ dùng được trên Anvil cục bộ");
+  const block = await publicClient.getBlock({ blockTag: "latest" });
+  const seconds = Number(deadline - block.timestamp) + 1;
+  const rpc = publicClient.request as (args: {
+    method: string;
+    params: unknown[];
+  }) => Promise<unknown>;
+  if (seconds > 0) await rpc({ method: "evm_increaseTime", params: [seconds] });
+  await rpc({ method: "evm_mine", params: [] });
+}
 
 const demoMnemonic = "test test test test test test test test test test test junk";
 export const demoNames = ["An · Người tạo quỹ", "Bình · Thành viên", "Chi · Thành viên"];
@@ -47,63 +73,6 @@ export function createDemoWallet(index: number): EvmWallet {
   };
 }
 
-export const factoryAbi = parseAbi([
-  "function token() view returns (address)",
-  "function createFund(string name,address[] members,uint256 threshold,uint256 votingDuration) returns (address)",
-  "event FundCreated(address indexed fund,address indexed creator,string name)",
-]);
-export const tokenAbi = parseAbi([
-  "function balanceOf(address) view returns (uint256)",
-  "function allowance(address,address) view returns (uint256)",
-  "function approve(address,uint256) returns (bool)",
-  "function mint(address,uint256)",
-]);
-export const fundAbi = parseAbi([
-  "function name() view returns (string)",
-  "function token() view returns (address)",
-  "function members() view returns (address[])",
-  "function threshold() view returns (uint256)",
-  "function votingDuration() view returns (uint256)",
-  "function contributions(address) view returns (uint256)",
-  "function proposalCount() view returns (uint256)",
-  "function getProposal(uint256) view returns ((address proposer,address recipient,uint256 amount,uint64 deadline,uint32 approvals,uint32 rejections,bool executed,string description))",
-  "function state(uint256) view returns (uint8)",
-  "function votes(uint256,address) view returns (uint8)",
-  "function contribute(uint256)",
-  "function createProposal(address,uint256,string) returns (uint256)",
-  "function vote(uint256,bool)",
-  "function execute(uint256)",
-  "event Contribution(address indexed member,uint256 amount)",
-  "event ProposalCreated(uint256 indexed id,address indexed proposer,address indexed recipient,uint256 amount,uint64 deadline,string description)",
-  "event VoteCast(uint256 indexed id,address indexed member,bool approve)",
-  "event ProposalExecuted(uint256 indexed id,address indexed executor,address indexed recipient,uint256 amount)",
-]);
-
-// Custom errors that can revert a call through fundAbi/tokenAbi, gathered here so
-// simulateContract can decode them by name regardless of which contract in the call
-// chain (e.g. contribute() calling into TestUSD) actually threw.
-const knownErrors = parseAbi([
-  "error InvalidConfig()",
-  "error NotMember()",
-  "error InvalidAmount()",
-  "error InvalidRecipient()",
-  "error InvalidDescription()",
-  "error UnknownProposal()",
-  "error NotActive()",
-  "error NotApproved()",
-  "error NotApprover()",
-  "error AlreadyVoted()",
-  "error InsufficientFundBalance()",
-  "error TooManyProposals()",
-  "error MintAmountExceedsCap(uint256 requested, uint256 cap)",
-  "error ERC20InsufficientBalance(address sender, uint256 balance, uint256 needed)",
-  "error ERC20InvalidSender(address sender)",
-  "error ERC20InvalidReceiver(address receiver)",
-  "error ERC20InsufficientAllowance(address spender, uint256 allowance, uint256 needed)",
-  "error ERC20InvalidApprover(address approver)",
-  "error ERC20InvalidSpender(address spender)",
-]);
-
 const errorMessages: Record<string, string> = {
   InvalidConfig: "Cấu hình quỹ không hợp lệ.",
   NotMember: "Bạn không phải thành viên của quỹ này.",
@@ -116,7 +85,6 @@ const errorMessages: Record<string, string> = {
   NotApprover: "Chỉ thành viên đã bỏ phiếu đồng ý mới có thể thực thi đề xuất này.",
   AlreadyVoted: "Bạn đã bỏ phiếu cho đề xuất này rồi.",
   InsufficientFundBalance: "Quỹ chưa đủ số dư để chi khoản này.",
-  TooManyProposals: "Quỹ đã đạt giới hạn số đề xuất tối đa.",
   MintAmountExceedsCap: "Số tiền mint vượt quá giới hạn mỗi lần.",
   ERC20InsufficientBalance: "Số dư token không đủ cho giao dịch này.",
   ERC20InsufficientAllowance: "Chưa cấp đủ quyền sử dụng token cho quỹ.",
@@ -145,18 +113,19 @@ export type EvmWallet = {
   localAccount?: ReturnType<typeof mnemonicToAccount>;
 };
 
-export function shortAddress(value: string) {
-  return `${value.slice(0, 6)}…${value.slice(-4)}`;
-}
-export function money(value: bigint) {
-  return `${formatUnits(value, 6)} tUSD`;
-}
-export function amount(value: string) {
-  return parseUnits(value, 6);
-}
+export const money = formatToken;
+export const amount = parseTokenAmount;
 export function validAddress(value: string): value is Address {
   return isAddress(value);
 }
+
+/** Where a transaction is, so the UI can show the spec's sign → sent → confirming → done steps. */
+export type TxStage =
+  | { step: "checking" }
+  | { step: "signing" }
+  | { step: "confirming"; hash: Hex }
+  | { step: "done"; hash: Hex }
+  | { step: "failed"; message: string; hash?: Hex };
 
 export async function send(
   wallet: EvmWallet,
@@ -164,42 +133,62 @@ export async function send(
   abi: Abi,
   functionName: string,
   args: readonly unknown[],
+  onStage?: (stage: TxStage) => void,
 ) {
   const account = wallet.localAccount ?? getAddress(wallet.address);
+  onStage?.({ step: "checking" });
   try {
     await publicClient.simulateContract({
       address: to,
-      abi: [...abi, ...knownErrors],
+      abi: [...abi, ...contractErrorAbi],
       functionName,
       args,
       account,
     });
   } catch (cause) {
-    throw new Error(explainRevert(cause), { cause });
+    const message = explainRevert(cause);
+    onStage?.({ step: "failed", message });
+    throw new Error(message, { cause });
   }
-  if (wallet.localAccount) {
-    const client = createWalletClient({
-      account: wallet.localAccount,
-      chain,
-      transport: http(import.meta.env.VITE_RPC_URL ?? "http://127.0.0.1:8545"),
-    });
-    const data = encodeFunctionData({ abi, functionName, args });
-    const hash = await client.sendTransaction({ to, data });
-    const receipt = await publicClient.waitForTransactionReceipt({ hash });
-    if (receipt.status !== "success") throw new Error("Giao dịch thất bại trên blockchain cục bộ");
-    return { hash, receipt };
-  }
-  if (wallet.chainId !== `eip155:${chain.id}`) await wallet.switchChain(chain.id);
-  const provider = await wallet.getEthereumProvider();
-  const client = createWalletClient({
-    account: getAddress(wallet.address),
-    chain,
-    transport: custom(provider as Parameters<typeof custom>[0]),
-  });
   const data = encodeFunctionData({ abi, functionName, args });
-  const hash = await client.sendTransaction({ to, data });
+  onStage?.({ step: "signing" });
+  let hash: Hex;
+  try {
+    if (wallet.localAccount) {
+      const client = createWalletClient({
+        account: wallet.localAccount,
+        chain,
+        transport: http(import.meta.env.VITE_RPC_URL ?? "http://127.0.0.1:8545"),
+      });
+      hash = await client.sendTransaction({ to, data });
+    } else {
+      if (wallet.chainId !== `eip155:${chain.id}`) await wallet.switchChain(chain.id);
+      const provider = await wallet.getEthereumProvider();
+      const client = createWalletClient({
+        account: getAddress(wallet.address),
+        chain,
+        transport: custom(provider as Parameters<typeof custom>[0]),
+      });
+      hash = await client.sendTransaction({ to, data });
+    }
+  } catch (cause) {
+    const rejected =
+      cause instanceof BaseError &&
+      cause.walk((error) => error instanceof UserRejectedRequestError);
+    const message = rejected
+      ? "Bạn đã từ chối ký giao dịch. Không có gì được gửi lên blockchain."
+      : explainRevert(cause);
+    onStage?.({ step: "failed", message });
+    throw new Error(message, { cause });
+  }
+  onStage?.({ step: "confirming", hash });
   const receipt = await publicClient.waitForTransactionReceipt({ hash });
-  if (receipt.status !== "success") throw new Error("Giao dịch thất bại trên blockchain");
+  if (receipt.status !== "success") {
+    const message = "Giao dịch bị hoàn tác (revert) trên blockchain";
+    onStage?.({ step: "failed", message, hash });
+    throw new Error(message);
+  }
+  onStage?.({ step: "done", hash });
   return { hash, receipt };
 }
 
@@ -249,4 +238,34 @@ export async function readProposal(address: Address, id: bigint) {
   return { proposal, state: Number(state) };
 }
 
-export const stateLabels = ["Đang bỏ phiếu", "Đã duyệt, chờ chi", "Bị bác", "Hết hạn", "Đã chi"];
+export const stateLabels = proposalStateLabels;
+
+/** Reads each member's running contribution total straight from the contract. */
+export async function readContributions(address: Address, members: readonly Address[]) {
+  const values = await Promise.all(
+    members.map((member) =>
+      publicClient.readContract({
+        address,
+        abi: fundAbi,
+        functionName: "contributions",
+        args: [member],
+      }),
+    ),
+  );
+  return new Map(members.map((member, index) => [member.toLowerCase(), values[index] ?? 0n]));
+}
+
+/** 0 = chưa bỏ phiếu, 1 = đồng ý, 2 = từ chối, matching `CommunityFund.votes`. */
+export async function readVotes(address: Address, id: bigint, members: readonly Address[]) {
+  const values = await Promise.all(
+    members.map((member) =>
+      publicClient.readContract({
+        address,
+        abi: fundAbi,
+        functionName: "votes",
+        args: [id, member],
+      }),
+    ),
+  );
+  return members.map((member, index) => ({ member, vote: Number(values[index] ?? 0) }));
+}

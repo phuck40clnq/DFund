@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { getAddress } from "viem";
 import { api, json, type User } from "../api";
 import { type EvmWallet } from "../chain";
@@ -8,11 +8,21 @@ export function VerifyWallet({
   wallet,
   onVerified,
   initialName = "",
+  autoSubmit = false,
 }: {
   wallet: EvmWallet;
   onVerified: (user: User) => void;
   initialName?: string;
+  /** Demo wallets sign without a prompt, so skip the extra click when switching roles. */
+  autoSubmit?: boolean;
 }) {
+  const form = useRef<HTMLFormElement>(null);
+  const submitted = useRef(false);
+  useEffect(() => {
+    if (!autoSubmit || submitted.current || initialName.length < 2) return;
+    submitted.current = true;
+    form.current?.requestSubmit();
+  }, [autoSubmit, initialName]);
   const [name, setName] = useState(initialName);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -40,7 +50,7 @@ export function VerifyWallet({
   }
   return (
     <main className="center-page">
-      <form className="card auth-card" onSubmit={submit}>
+      <form className="card auth-card" onSubmit={submit} ref={form}>
         <span className="eyebrow">BƯỚC CUỐI ĐỂ BẮT ĐẦU</span>
         <h1>Xác minh ví của bạn</h1>
         <p>Chữ ký này chỉ xác nhận địa chỉ ví, không chuyển token hoặc trả gas.</p>

@@ -1,8 +1,11 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { getAddress, type Address } from "viem";
-import { ExplorerLink, Notice } from "../ui";
-import { api, type Draft } from "../api";
+import { formatDuration } from "@dfund/shared";
+import { CopyButton, ExplorerLink, Notice, TxProgress } from "../ui";
+import { askConfirm } from "../confirm";
+import { useAutoRefresh } from "../hooks";
+import { api, fetchMemberNames, type Draft } from "../api";
 import {
   amount,
   explorer,
@@ -10,6 +13,7 @@ import {
   localDemo,
   money,
   publicClient,
+  readContributions,
   readFund,
   readProposal,
   send,
@@ -18,6 +22,7 @@ import {
   tokenAbi,
   validAddress,
   type EvmWallet,
+  type TxStage,
 } from "../chain";
 import { ProposalPage } from "./Proposal";
 
@@ -25,6 +30,7 @@ type FundInfo = Awaited<ReturnType<typeof readFund>>;
 type ProposalInfo = Awaited<ReturnType<typeof readProposal>>;
 type FundCard = Draft & { fund_address: string };
 const date = (seconds: bigint | number) => new Date(Number(seconds) * 1000).toLocaleString("vi-VN");
+const OTHER_RECIPIENT = "other";
 
 export function FundPage({ wallet }: { wallet: EvmWallet }) {
   const { address: rawAddress } = useParams();
@@ -32,9 +38,12 @@ export function FundPage({ wallet }: { wallet: EvmWallet }) {
   const address = rawAddress && validAddress(rawAddress) ? getAddress(rawAddress) : null;
   const [fund, setFund] = useState<FundInfo | null>(null);
   const [metadata, setMetadata] = useState<FundCard | null>(null);
+  const [names, setNames] = useState<Map<string, string>>(new Map());
+  const [contributions, setContributions] = useState<Map<string, bigint>>(new Map());
   const [proposals, setProposals] = useState<{ id: bigint; value: ProposalInfo }[]>([]);
   const [deposit, setDeposit] = useState("");
-  const [recipient, setRecipient] = useState("");
+  const [recipientChoice, setRecipientChoice] = useState("");
+  const [customRecipient, setCustomRecipient] = useState("");
   const [proposalAmount, setProposalAmount] = useState("");
   const [description, setDescription] = useState("");
   const [walletBalance, setWalletBalance] = useState(0n);
@@ -42,13 +51,19 @@ export function FundPage({ wallet }: { wallet: EvmWallet }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [status, setStatus] = useState("");
-  const [txHash, setTxHash] = useState("");
+  const [tx, setTx] = useState<{ label: string; stage: TxStage } | null>(null);
+  const txFailed = useRef(false);
+  const track = (label: string) => (stage: TxStage) => {
+    if (stage.step === "failed") txFailed.current = true;
+    setTx({ label, stage });
+  };
+  const [readAt, setReadAt] = useState<Date | null>(null);
   const tab = searchParams.get("tab") ?? "overview";
   const refresh = useCallback(async () => {
     if (!address) return;
     const info = await readFund(address);
     setFund(info);
-    const [balance, gas, list] = await Promise.all([
+    const [balance, gas, list, memberNames, totals] = await Promise.all([
       publicClient.readContract({
         address: info.token,
         abi: tokenAbi,
@@ -57,9 +72,13 @@ export function FundPage({ wallet }: { wallet: EvmWallet }) {
       }),
       publicClient.getBalance({ address: getAddress(wallet.address) }),
       api<{ funds: FundCard[] }>("/funds"),
+      fetchMemberNames(address).catch(() => new Map<string, string>()),
+      readContributions(address, info.members),
     ]);
     setWalletBalance(balance);
     setGasBalance(gas);
+    setNames(memberNames);
+    setContributions(totals);
     setMetadata(
       list.funds.find((item) => item.fund_address.toLowerCase() === address.toLowerCase()) ?? null,
     );
@@ -69,23 +88,28 @@ export function FundPage({ wallet }: { wallet: EvmWallet }) {
       (_, index) => start + BigInt(index),
     );
     const values = await Promise.all(ids.map((id) => readProposal(address, id)));
-    setProposals(ids.map((id, index) => ({ id, value: values[index] })).reverse());
+    setProposals(ids.map((id, index) => ({ id, value: values[index]! })).reverse());
+    setReadAt(new Date());
   }, [address, wallet.address]);
   useEffect(() => {
     queueMicrotask(() => {
       refresh().catch((cause: Error) => setError(cause.message));
     });
   }, [refresh]);
+  useAutoRefresh(refresh, busy, localDemo ? 5000 : 15000);
   async function action(work: () => Promise<void>) {
     setBusy(true);
     setError("");
     setStatus("");
-    setTxHash("");
+    setTx(null);
+    txFailed.current = false;
     try {
       await work();
       await refresh();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Giao dịch thất bại");
+      // A failed transaction already explains itself inside the progress panel.
+      if (!txFailed.current)
+        setError(cause instanceof Error ? cause.message : "Giao dịch thất bại");
     } finally {
       setBusy(false);
     }
@@ -98,6 +122,18 @@ export function FundPage({ wallet }: { wallet: EvmWallet }) {
       <div>Đang đọc dữ liệu quỹ trên blockchain…</div>
     );
   const currentFund = fund;
+  const nameOf = (member: string) =>
+    names.get(member.toLowerCase()) ??
+    (member.toLowerCase() === wallet.address.toLowerCase() ? "Bạn" : shortAddress(member));
+  const myContribution = contributions.get(wallet.address.toLowerCase()) ?? 0n;
+  const pendingCount = proposals.filter(({ value }) => value.state === 0).length;
+  const serverMembers = [...names.keys()].sort();
+  const chainMembers = fund.members.map((member) => member.toLowerCase()).sort();
+  const membersMatch =
+    serverMembers.length === 0 ||
+    (serverMembers.length === chainMembers.length &&
+      serverMembers.every((member, index) => member === chainMembers[index]));
+  const recipient = recipientChoice === OTHER_RECIPIENT ? customRecipient.trim() : recipientChoice;
   return (
     <>
       <div className="page-heading fund-heading">
@@ -113,7 +149,7 @@ export function FundPage({ wallet }: { wallet: EvmWallet }) {
           <div className="address-inline">
             <span className="address-chip" title={address}>
               Contract {shortAddress(address)}
-              <button onClick={() => navigator.clipboard.writeText(address)}>Sao chép</button>
+              <CopyButton value={address} className="" />
             </span>
             {explorer && (
               <ExplorerLink type="address" value={address}>
@@ -126,14 +162,14 @@ export function FundPage({ wallet }: { wallet: EvmWallet }) {
           className="secondary"
           onClick={() => refresh().catch((cause: Error) => setError(cause.message))}
         >
-          ↻ Làm mới
+          ↻ Đọc lại từ blockchain
         </button>
       </div>
       <div className="stats">
         <div className="stat primary-stat">
           <span>Số dư quỹ trên chuỗi</span>
           <strong>{money(fund.balance)}</strong>
-          <small>Test USD</small>
+          <small>Bạn đã góp {money(myContribution)}</small>
         </div>
         <div className="stat">
           <span>Quy tắc chi</span>
@@ -145,7 +181,7 @@ export function FundPage({ wallet }: { wallet: EvmWallet }) {
         <div className="stat">
           <span>Đề xuất</span>
           <strong>{fund.proposalCount.toString()}</strong>
-          <small>tổng cộng</small>
+          <small>{pendingCount} đang bỏ phiếu</small>
         </div>
       </div>
       <div className="tabs" role="tablist" aria-label="Thông tin quỹ">
@@ -161,7 +197,7 @@ export function FundPage({ wallet }: { wallet: EvmWallet }) {
             role="tab"
             aria-selected={tab === value}
             className={tab === value ? "selected" : ""}
-            onClick={() => setSearchParams({ tab: value })}
+            onClick={() => setSearchParams({ tab: value! })}
           >
             {label}
           </button>
@@ -169,11 +205,7 @@ export function FundPage({ wallet }: { wallet: EvmWallet }) {
       </div>
       {status && <Notice message={status} kind="success" />}
       {error && <Notice message={error} kind="error" />}
-      {txHash && (
-        <ExplorerLink type="tx" value={txHash}>
-          {localDemo ? "Sao chép hash giao dịch" : "Xem giao dịch trên explorer"}
-        </ExplorerLink>
-      )}
+      <TxProgress stage={tx?.stage ?? null} label={tx?.label} />
       {tab === "overview" && (
         <div className="two-columns">
           <section className="card form-card">
@@ -185,39 +217,65 @@ export function FundPage({ wallet }: { wallet: EvmWallet }) {
             <label>
               Số tiền tUSD
               <input
-                type="number"
-                min="0.000001"
-                step="0.000001"
+                inputMode="decimal"
                 value={deposit}
                 onChange={(event) => setDeposit(event.target.value)}
                 placeholder="100"
               />
             </label>
+            <small className="field-help">
+              Lần đầu góp cần 2 giao dịch: cấp quyền cho quỹ dùng token (approve), rồi chuyển token
+              vào quỹ.
+            </small>
             <button
               className="primary"
               disabled={busy || !deposit || gasBalance === 0n}
               onClick={() =>
                 action(async () => {
                   const value = amount(deposit);
-                  if (value <= 0n || value > walletBalance) throw new Error("Số dư tUSD không đủ");
+                  if (value > walletBalance)
+                    throw new Error(
+                      `Ví chỉ có ${money(walletBalance)}. Bấm "Nhận 100 tUSD thử nghiệm" để có thêm.`,
+                    );
                   const allowance = await publicClient.readContract({
                     address: currentFund.token,
                     abi: tokenAbi,
                     functionName: "allowance",
                     args: [getAddress(wallet.address), address],
                   });
-                  if (allowance < value) {
-                    setStatus("Đang chờ cấp quyền dùng token…");
-                    const approval = await send(wallet, currentFund.token, tokenAbi, "approve", [
-                      address,
-                      value,
-                    ]);
-                    setTxHash(approval.hash);
+                  const needsApproval = allowance < value;
+                  const ok = await askConfirm({
+                    title: `Góp ${money(value)} vào quỹ`,
+                    rows: [
+                      ["Quỹ", currentFund.name],
+                      ["Số tiền", money(value)],
+                      ["Ví còn lại", money(walletBalance - value)],
+                      ["Số giao dịch", needsApproval ? "2 (cấp quyền + góp)" : "1"],
+                    ],
+                    message:
+                      "Token chuyển vào contract của quỹ và chỉ ra khỏi quỹ khi một đề xuất đủ phiếu.",
+                    confirmLabel: needsApproval ? "Cấp quyền và góp" : "Ký và góp",
+                  });
+                  if (!ok) return;
+                  if (needsApproval) {
+                    await send(
+                      wallet,
+                      currentFund.token,
+                      tokenAbi,
+                      "approve",
+                      [address, value],
+                      track("Bước 1/2 · Cấp quyền dùng token"),
+                    );
                   }
-                  setStatus("Đang chờ xác nhận góp tiền…");
-                  const result = await send(wallet, address, fundAbi, "contribute", [value]);
-                  setTxHash(result.hash);
-                  setStatus("Đã góp tiền thành công.");
+                  await send(
+                    wallet,
+                    address,
+                    fundAbi,
+                    "contribute",
+                    [value],
+                    track(needsApproval ? "Bước 2/2 · Góp vào quỹ" : "Góp vào quỹ"),
+                  );
+                  setStatus(`Đã góp ${money(value)} vào quỹ.`);
                   setDeposit("");
                 })
               }
@@ -230,11 +288,14 @@ export function FundPage({ wallet }: { wallet: EvmWallet }) {
                 disabled={busy}
                 onClick={() =>
                   action(async () => {
-                    const result = await send(wallet, currentFund.token, tokenAbi, "mint", [
-                      getAddress(wallet.address),
-                      100n * 10n ** 6n,
-                    ]);
-                    setTxHash(result.hash);
+                    await send(
+                      wallet,
+                      currentFund.token,
+                      tokenAbi,
+                      "mint",
+                      [getAddress(wallet.address), 100n * 10n ** 6n],
+                      track("Nhận tUSD thử nghiệm"),
+                    );
                     setStatus("Đã nhận 100 tUSD thử nghiệm.");
                   })
                 }
@@ -256,19 +317,9 @@ export function FundPage({ wallet }: { wallet: EvmWallet }) {
             <h2>Đề xuất gần đây</h2>
             {proposals.length ? (
               proposals.slice(0, 4).map(({ id, value }) => (
-                <Link
-                  className="proposal-row"
-                  key={id.toString()}
-                  to={`/fund/${address}/proposal/${id}`}
-                >
-                  <div>
-                    <strong>{value.proposal.description}</strong>
-                    <small>
-                      {money(value.proposal.amount)} · {shortAddress(value.proposal.recipient)}
-                    </small>
-                  </div>
-                  <span className="pill">{stateLabels[value.state]}</span>
-                </Link>
+                <ProposalRow key={id.toString()} fund={address} id={id} value={value}>
+                  {money(value.proposal.amount)} → {nameOf(value.proposal.recipient)}
+                </ProposalRow>
               ))
             ) : (
               <p>Chưa có đề xuất nào. Hãy tạo khoản chi đầu tiên.</p>
@@ -284,19 +335,34 @@ export function FundPage({ wallet }: { wallet: EvmWallet }) {
           <section className="card form-card">
             <h2>Tạo đề xuất chi</h2>
             <label>
-              Địa chỉ người nhận
-              <input
-                value={recipient}
-                onChange={(event) => setRecipient(event.target.value)}
-                placeholder="0x…"
-              />
+              Người nhận
+              <select
+                value={recipientChoice}
+                onChange={(event) => setRecipientChoice(event.target.value)}
+              >
+                <option value="">Chọn người nhận…</option>
+                {fund.members.map((member) => (
+                  <option key={member} value={member}>
+                    {nameOf(member)} · {shortAddress(member)}
+                  </option>
+                ))}
+                <option value={OTHER_RECIPIENT}>Địa chỉ khác…</option>
+              </select>
             </label>
+            {recipientChoice === OTHER_RECIPIENT && (
+              <label>
+                Địa chỉ ví người nhận
+                <input
+                  value={customRecipient}
+                  onChange={(event) => setCustomRecipient(event.target.value)}
+                  placeholder="0x…"
+                />
+              </label>
+            )}
             <label>
               Số tiền tUSD
               <input
-                type="number"
-                min="0.000001"
-                step="0.000001"
+                inputMode="decimal"
                 value={proposalAmount}
                 onChange={(event) => setProposalAmount(event.target.value)}
               />
@@ -312,27 +378,45 @@ export function FundPage({ wallet }: { wallet: EvmWallet }) {
               />
             </label>
             <Notice
-              message={`Mọi thành viên sẽ có ${Number(fund.votingDuration) / 86400} ngày để bỏ phiếu. Bạn không tự nhận một phiếu khi tạo.`}
+              message={`Mọi thành viên sẽ có ${formatDuration(Number(fund.votingDuration))} để bỏ phiếu. Bạn không tự nhận một phiếu khi tạo.`}
             />
             <button
               className="primary"
               disabled={busy}
               onClick={() =>
                 action(async () => {
-                  if (!validAddress(recipient)) throw new Error("Địa chỉ người nhận không hợp lệ");
+                  if (!validAddress(recipient))
+                    throw new Error("Hãy chọn hoặc nhập người nhận hợp lệ");
+                  if (recipient.toLowerCase() === address.toLowerCase())
+                    throw new Error("Người nhận không thể là chính địa chỉ quỹ");
                   if (!description.trim()) throw new Error("Cần mô tả khoản chi");
                   if (new TextEncoder().encode(description.trim()).length > 280)
                     throw new Error("Mô tả phải dài tối đa 280 byte UTF-8");
                   const value = amount(proposalAmount);
-                  if (value <= 0n) throw new Error("Số tiền phải lớn hơn 0");
-                  const result = await send(wallet, address, fundAbi, "createProposal", [
-                    getAddress(recipient),
-                    value,
-                    description.trim(),
-                  ]);
-                  setTxHash(result.hash);
-                  setStatus("Đã tạo đề xuất.");
-                  setRecipient("");
+                  const ok = await askConfirm({
+                    title: "Tạo đề xuất chi",
+                    rows: [
+                      ["Quỹ", currentFund.name],
+                      ["Số tiền", money(value)],
+                      ["Người nhận", `${nameOf(recipient)} · ${getAddress(recipient)}`],
+                      ["Mô tả", description.trim()],
+                      ["Hạn bỏ phiếu", formatDuration(Number(currentFund.votingDuration))],
+                    ],
+                    message: `Cần ${currentFund.threshold} phiếu đồng ý. Bạn không tự được tính một phiếu khi tạo.`,
+                    confirmLabel: "Ký và tạo đề xuất",
+                  });
+                  if (!ok) return;
+                  await send(
+                    wallet,
+                    address,
+                    fundAbi,
+                    "createProposal",
+                    [getAddress(recipient), value, description.trim()],
+                    track("Tạo đề xuất"),
+                  );
+                  setStatus("Đã tạo đề xuất. Mở đề xuất để bỏ phiếu.");
+                  setRecipientChoice("");
+                  setCustomRecipient("");
                   setProposalAmount("");
                   setDescription("");
                 })
@@ -345,21 +429,10 @@ export function FundPage({ wallet }: { wallet: EvmWallet }) {
             <h2>Tất cả đề xuất</h2>
             {proposals.length ? (
               proposals.map(({ id, value }) => (
-                <Link
-                  className="proposal-row"
-                  key={id.toString()}
-                  to={`/fund/${address}/proposal/${id}`}
-                >
-                  <div>
-                    <strong>
-                      #{id.toString()} · {value.proposal.description}
-                    </strong>
-                    <small>
-                      {money(value.proposal.amount)} · hạn {date(value.proposal.deadline)}
-                    </small>
-                  </div>
-                  <span className="pill">{stateLabels[value.state]}</span>
-                </Link>
+                <ProposalRow key={id.toString()} fund={address} id={id} value={value} numbered>
+                  {money(value.proposal.amount)} → {nameOf(value.proposal.recipient)} · hạn{" "}
+                  {date(value.proposal.deadline)}
+                </ProposalRow>
               ))
             ) : (
               <p>Chưa có đề xuất.</p>
@@ -370,22 +443,23 @@ export function FundPage({ wallet }: { wallet: EvmWallet }) {
       {tab === "members" && (
         <section className="card form-card">
           <h2>Thành viên và quy tắc</h2>
-          <p>Danh sách thành viên cố định sau khi tạo quỹ. Mỗi địa chỉ có một phiếu.</p>
+          <p>
+            Danh sách thành viên cố định sau khi tạo quỹ. Mỗi địa chỉ có một phiếu. Số tiền đã góp
+            được đọc từ contract.
+          </p>
           <div className="member-list">
-            {fund.members.map((member, index) => (
+            {fund.members.map((member) => (
               <div className="member-row" key={member}>
-                <strong>
-                  {index + 1}. {shortAddress(member)}
-                </strong>
                 <div>
-                  <button
-                    className="text-button"
-                    onClick={() => navigator.clipboard.writeText(member)}
-                  >
-                    Sao chép
-                  </button>
+                  <strong>{nameOf(member)}</strong>
+                  <small title={member}>{member}</small>
+                </div>
+                <div>
+                  <span className="pill">
+                    Đã góp {money(contributions.get(member.toLowerCase()) ?? 0n)}
+                  </span>
                   <ExplorerLink type="address" value={member}>
-                    Explorer
+                    {shortAddress(member)}
                   </ExplorerLink>
                 </div>
               </div>
@@ -397,7 +471,7 @@ export function FundPage({ wallet }: { wallet: EvmWallet }) {
               {fund.threshold.toString()} / {fund.members.length}
             </strong>
             <span>Thời hạn</span>
-            <strong>{Number(fund.votingDuration) / 86400} ngày</strong>
+            <strong>{formatDuration(Number(fund.votingDuration))}</strong>
             <span>Token</span>
             <strong>
               <ExplorerLink type="address" value={fund.token}>
@@ -407,39 +481,60 @@ export function FundPage({ wallet }: { wallet: EvmWallet }) {
           </div>
         </section>
       )}
-      {tab === "history" && <History address={address} />}
+      {tab === "history" && <History address={address} nameOf={nameOf} />}
       {tab === "verify" && (
         <section className="card form-card">
           <span className="eyebrow">XÁC MINH TRÊN CHUỖI</span>
           <h2>Đối chiếu dữ liệu quỹ</h2>
           <p>
-            Các giá trị bên phải được đọc trực tiếp từ contract trên{" "}
-            {localDemo ? "Anvil cục bộ" : "Base Sepolia"}.
+            Cột bên phải được đọc trực tiếp từ contract trên{" "}
+            {localDemo ? "Anvil cục bộ" : "Base Sepolia"}
+            {readAt && ` lúc ${readAt.toLocaleTimeString("vi-VN")}`}; cảnh báo ⚠ xuất hiện khi dữ
+            liệu máy chủ khác với chuỗi.
           </p>
           <div className="review-grid">
             <span>Tên quỹ</span>
             <strong>
-              {fund.name} {metadata && metadata.name !== fund.name && "⚠ Khác dữ liệu máy chủ"}
+              {fund.name}{" "}
+              {metadata && metadata.name !== fund.name && <Mismatch server={metadata.name} />}
             </strong>
             <span>Thành viên</span>
-            <strong>{fund.members.length}</strong>
+            <strong>
+              {fund.members.length}{" "}
+              {!membersMatch && <Mismatch server={`${serverMembers.length} địa chỉ khác`} />}
+            </strong>
             <span>Ngưỡng duyệt</span>
             <strong>
               {fund.threshold.toString()}{" "}
-              {metadata &&
-                metadata.threshold !== Number(fund.threshold) &&
-                "⚠ Khác dữ liệu máy chủ"}
+              {metadata && metadata.threshold !== Number(fund.threshold) && (
+                <Mismatch server={String(metadata.threshold)} />
+              )}
+            </strong>
+            <span>Thời hạn bỏ phiếu</span>
+            <strong>
+              {formatDuration(Number(fund.votingDuration))}{" "}
+              {metadata && metadata.voting_duration !== Number(fund.votingDuration) && (
+                <Mismatch server={formatDuration(metadata.voting_duration)} />
+              )}
             </strong>
             <span>Số dư</span>
             <strong>{money(fund.balance)}</strong>
+            <span>Token</span>
+            <strong title={fund.token}>{shortAddress(fund.token)}</strong>
             <span>Địa chỉ contract</span>
             <strong>
               <span className="address-chip" title={address}>
                 {shortAddress(address)}
-                <button onClick={() => navigator.clipboard.writeText(address)}>Sao chép</button>
+                <CopyButton value={address} className="" />
               </span>
             </strong>
           </div>
+          <button
+            className="secondary"
+            onClick={() => refresh().catch((cause: Error) => setError(cause.message))}
+          >
+            ↻ Đọc lại từ blockchain
+          </button>{" "}
           {explorer && (
             <ExplorerLink type="address" value={address}>
               Kiểm tra trên explorer
@@ -451,34 +546,95 @@ export function FundPage({ wallet }: { wallet: EvmWallet }) {
   );
 }
 
-function History({ address }: { address: Address }) {
-  type Event = {
-    event_name: string;
-    transaction_hash: string;
-    block_number: string;
-    args: Record<string, string | boolean>;
-  };
-  const [items, setItems] = useState<Event[]>([]);
+function Mismatch({ server }: { server: string }) {
+  return <span className="mismatch">⚠ Máy chủ ghi: {server}</span>;
+}
+
+function ProposalRow({
+  fund,
+  id,
+  value,
+  numbered,
+  children,
+}: {
+  fund: Address;
+  id: bigint;
+  value: ProposalInfo;
+  numbered?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <Link className="proposal-row" to={`/fund/${fund}/proposal/${id}`}>
+      <div>
+        <strong>
+          {numbered && `#${id.toString()} · `}
+          {value.proposal.description}
+        </strong>
+        <small>{children}</small>
+      </div>
+      <span className={`pill ${["", "green", "red", "gray", "green"][value.state] ?? ""}`}>
+        {stateLabels[value.state]}
+      </span>
+    </Link>
+  );
+}
+
+type HistoryEvent = {
+  event_name: string;
+  transaction_hash: string;
+  log_index: number;
+  block_number: string;
+  block_time: string | null;
+  args: Record<string, string | boolean>;
+};
+const historyLabels: Record<string, string> = {
+  Contribution: "Đóng góp",
+  ProposalCreated: "Tạo đề xuất",
+  VoteCast: "Bỏ phiếu",
+  ProposalExecuted: "Chi tiền",
+};
+
+function describe(item: HistoryEvent, nameOf: (address: string) => string) {
+  const args = item.args;
+  const id = args.id !== undefined ? `#${String(args.id)}` : "";
+  const value = typeof args.amount === "string" ? money(BigInt(args.amount)) : "";
+  switch (item.event_name) {
+    case "Contribution":
+      return `${nameOf(String(args.member))} góp ${value}`;
+    case "ProposalCreated":
+      return `${nameOf(String(args.proposer))} đề xuất ${id}: chi ${value} cho ${nameOf(String(args.recipient))}`;
+    case "VoteCast":
+      return `${nameOf(String(args.member))} ${args.approve ? "đồng ý" : "từ chối"} đề xuất ${id}`;
+    case "ProposalExecuted":
+      return `${nameOf(String(args.executor))} thực thi ${id}: ${value} tới ${nameOf(String(args.recipient))}`;
+    default:
+      return item.event_name;
+  }
+}
+
+function History({ address, nameOf }: { address: Address; nameOf: (address: string) => string }) {
+  const [items, setItems] = useState<HistoryEvent[]>([]);
   const [syncedTo, setSyncedTo] = useState<string | null>(null);
+  const [stale, setStale] = useState(false);
+  const [filter, setFilter] = useState("all");
   const [error, setError] = useState("");
   const refresh = useCallback(async () => {
-    const result = await api<{ events: Event[]; syncedToBlock: string | null }>(
-      `/funds/${address}/history`,
-    );
+    const result = await api<{
+      events: HistoryEvent[];
+      syncedToBlock: string | null;
+      stale?: boolean;
+    }>(`/funds/${address}/history`);
     setItems(result.events);
     setSyncedTo(result.syncedToBlock);
+    setStale(Boolean(result.stale));
   }, [address]);
+  useAutoRefresh(refresh, false, localDemo ? 5000 : 15000);
   useEffect(() => {
     queueMicrotask(() => {
       refresh().catch((cause: Error) => setError(cause.message));
     });
   }, [refresh]);
-  const labels: Record<string, string> = {
-    Contribution: "Đóng góp",
-    ProposalCreated: "Tạo đề xuất",
-    VoteCast: "Bỏ phiếu",
-    ProposalExecuted: "Chi tiền",
-  };
+  const visible = filter === "all" ? items : items.filter((item) => item.event_name === filter);
   return (
     <section className="card form-card">
       <div className="section-title">
@@ -491,30 +647,49 @@ function History({ address }: { address: Address }) {
         </button>
       </div>
       <p>
-        Dữ liệu được đồng bộ tới block {syncedTo ?? "đang chờ"};{" "}
+        Đồng bộ tới block {syncedTo ?? "đang chờ"}
+        {stale && " (nút blockchain phản hồi chậm, dữ liệu có thể chưa mới nhất)"};{" "}
         {localDemo
           ? "hash giao dịch có thể đối chiếu với nút Anvil."
           : "mở giao dịch để kiểm tra trực tiếp."}
       </p>
+      <div className="filter-row" role="group" aria-label="Lọc hoạt động">
+        {[["all", "Tất cả"], ...Object.entries(historyLabels)].map(([value, label]) => (
+          <button
+            key={value}
+            className={`chip ${filter === value ? "selected" : ""}`}
+            aria-pressed={filter === value}
+            onClick={() => setFilter(value!)}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
       {error && <Notice message={error} kind="error" />}
-      {items.length ? (
-        items.map((item, index) => (
-          <div className="history-row" key={`${item.transaction_hash}-${index}`}>
+      {visible.length ? (
+        visible.map((item) => (
+          <div className="history-row" key={`${item.transaction_hash}-${item.log_index}`}>
             <span className="history-dot" />
             <div>
-              <strong>{labels[item.event_name] ?? item.event_name}</strong>
+              <strong>{historyLabels[item.event_name] ?? item.event_name}</strong>
+              <span className="history-text">{describe(item, nameOf)}</span>
               <small>
-                Block #{item.block_number}
-                {item.args.amount ? ` · ${money(BigInt(item.args.amount))}` : ""}
+                {item.block_time
+                  ? new Date(item.block_time).toLocaleString("vi-VN")
+                  : "Chưa rõ thời điểm"}{" "}
+                · Block #{item.block_number}
               </small>
             </div>
             <ExplorerLink type="tx" value={item.transaction_hash}>
-              {localDemo ? "Sao chép hash" : "Xem giao dịch"}
+              {localDemo ? undefined : "Xem giao dịch"}
             </ExplorerLink>
           </div>
         ))
       ) : (
-        <p>Chưa có hoạt động nào hoặc đang đồng bộ lịch sử.</p>
+        <p>
+          {items.length ? "Không có hoạt động thuộc loại này." : "Chưa có hoạt động nào."}{" "}
+          <Link to={`/fund/${address}`}>Về tổng quan quỹ</Link>
+        </p>
       )}
     </section>
   );

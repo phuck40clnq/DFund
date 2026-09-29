@@ -265,6 +265,261 @@
   color: #986714;
   background: #fff5da;
 }
+.pill.red {
+  color: #b0402a;
+  background: #fdeeea;
+}
+.pill.gray {
+  color: #7a6653;
+  background: #f4ede4;
+}
+.mismatch {
+  display: inline-block;
+  margin-left: 6px;
+  color: #b0402a;
+  font-size: 12px;
+}
+.field-help {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+  margin: -8px 0 14px;
+}
+.filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 4px 0 8px;
+}
+.chip {
+  border: 1px solid var(--line);
+  background: #fff;
+  color: var(--muted);
+  border-radius: 100px;
+  padding: 6px 12px;
+  font-size: 12px;
+  font-weight: 700;
+}
+.chip.selected {
+  border-color: var(--primary);
+  background: var(--primary-tint);
+  color: var(--primary-dark);
+}
+.copy-inline {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px 6px;
+  font-size: 13px;
+}
+.copy-label {
+  font-family: "SFMono-Regular", Consolas, monospace;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.copy-inline .text-button {
+  font-size: 12px;
+  white-space: nowrap;
+}
+.member-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 320px;
+  justify-content: flex-end;
+}
+.invite-link {
+  flex: 1;
+  min-width: 0;
+  max-width: 330px;
+  padding: 7px 10px;
+  font-size: 12px;
+  font-family: "SFMono-Regular", Consolas, monospace;
+  background: var(--cream);
+}
+.search {
+  width: min(280px, 100%);
+  padding: 9px 13px;
+}
+.muted {
+  color: var(--muted);
+}
+.fund-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 26px;
+}
+.fund-balance {
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--primary-dark);
+}
+.fund-balance.muted {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.skeleton {
+  background: linear-gradient(90deg, #fff 0%, #fbf3e8 50%, #fff 100%);
+  background-size: 200% 100%;
+  animation: shimmer 1.2s infinite linear;
+}
+@keyframes shimmer {
+  to {
+    background-position: -200% 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .skeleton {
+    animation: none;
+  }
+}
+.contents {
+  display: contents;
+}
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(61, 43, 32, 0.38);
+}
+.modal {
+  width: min(560px, 100%);
+  max-height: calc(100vh - 32px);
+  overflow: auto;
+  padding: 28px;
+}
+.modal h2 {
+  margin: 10px 0 6px;
+  font-size: 22px;
+  color: var(--ink);
+}
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 8px;
+}
+.primary.danger {
+  background: linear-gradient(135deg, #e0654a, #b0402a);
+  box-shadow: 0 10px 20px rgba(176, 64, 42, 0.25);
+}
+.tx-progress {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 14px 16px;
+  margin: 16px 0;
+  background: #fffaf3;
+  font-size: 13px;
+}
+.tx-progress.failed {
+  border-color: #f3c7bc;
+  background: #fdf3f0;
+}
+.tx-label {
+  display: block;
+  margin-bottom: 10px;
+  color: var(--ink);
+}
+.tx-progress ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  list-style: none;
+  padding: 0;
+  margin: 0 0 6px;
+  color: var(--muted);
+}
+.tx-progress li {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.tx-progress li.active {
+  color: var(--primary-dark);
+  font-weight: 700;
+}
+.tx-progress li.done {
+  color: #206b48;
+}
+.tx-dot {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 11px;
+  font-weight: 800;
+  background: #f4ede4;
+}
+.tx-progress li.active .tx-dot {
+  background: var(--primary);
+  color: #fff;
+  animation: pulse 1s infinite alternate;
+}
+.tx-progress li.done .tx-dot {
+  background: #e6f6ec;
+}
+@keyframes pulse {
+  to {
+    box-shadow: 0 0 0 5px var(--primary-tint);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tx-progress li.active .tx-dot {
+    animation: none;
+  }
+}
+.tx-error {
+  color: #b0402a;
+  margin: 8px 0 4px;
+  font-weight: 700;
+}
+.vote-meter {
+  margin: -8px 0 18px;
+}
+.vote-meter-bar {
+  height: 10px;
+  border-radius: 10px;
+  background: #f4ede4;
+  overflow: hidden;
+  margin-bottom: 6px;
+}
+.vote-meter-bar span {
+  display: block;
+  height: 100%;
+  border-radius: 10px;
+  background: linear-gradient(90deg, #7ccf9c, #2f8f5b);
+  transition: width 0.3s;
+}
+.vote-meter small {
+  color: var(--muted);
+}
+.demo-tools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
+  padding: 10px 14px;
+  border: 1px dashed #e9cea9;
+  border-radius: 12px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.history-text {
+  display: block;
+  margin-top: 4px;
+  font-size: 14px;
+  color: var(--ink);
+}
 .empty {
   border: 1px dashed #e9cea9;
   background: #fff;
@@ -579,6 +834,7 @@ textarea {
 }
 .proposal-detail {
   padding: 34px;
+  margin-bottom: 20px;
 }
 .proposal-detail h1 {
   font-size: 32px;
@@ -862,7 +1118,20 @@ textarea {
     gap: 20px;
   }
   .page-heading h1 {
-    font-size: 34px;
+    font-size: 28px;
+    overflow-wrap: anywhere;
+  }
+  .proposal-detail h1 {
+    font-size: 25px;
+  }
+  .detail-amount {
+    font-size: 30px;
+  }
+  .modal {
+    padding: 20px;
+  }
+  .modal-actions > button {
+    flex: 1;
   }
   .page-heading > .primary {
     width: 100%;
@@ -940,4 +1209,40 @@ textarea {
   .vote-actions .secondary {
     flex: 1;
   }
+  /* Five tabs do not fit at phone width; wrap them so "Lịch sử" and "Xác minh" stay visible. */
+  .tabs {
+    flex-wrap: wrap;
+    gap: 0;
+  }
+  .tabs button {
+    padding: 11px 12px;
+    font-size: 14px;
+  }
+  .history-row {
+    flex-wrap: wrap;
+    align-items: start;
+  }
+  .history-row .history-dot {
+    margin-top: 6px;
+  }
+  .history-row > .copy-inline,
+  .history-row > a {
+    flex-basis: 100%;
+    padding-left: 24px;
+  }
+  .member-actions {
+    justify-content: flex-start;
+    flex-wrap: wrap;
+  }
+  .invite-link {
+    max-width: none;
+    flex-basis: 100%;
+  }
+  .fund-heading > .secondary {
+    width: 100%;
+  }
+}
+:focus-visible {
+  outline: 3px solid rgba(239, 125, 79, 0.45);
+  outline-offset: 2px;
 }

@@ -41,3 +41,13 @@ export async function api<T>(path: string, options: RequestInit = {}): Promise<T
 }
 
 export const json = (value: unknown) => JSON.stringify(value);
+
+/** Display names keyed by lowercase address. Names are off-chain labels only. */
+export async function fetchMemberNames(fund: string): Promise<Map<string, string>> {
+  const result = await api<{ members: { address: string; displayName: string }[] }>(
+    `/funds/${fund}/members`,
+  );
+  return new Map(
+    result.members.map((member) => [member.address.toLowerCase(), member.displayName]),
+  );
+}
