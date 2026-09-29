@@ -145,13 +145,58 @@ await send(0, fund, fundAbi, "createProposal", [
 ]);
 await send(0, fund, fundAbi, "vote", [0n, true]);
 await send(1, fund, fundAbi, "vote", [0n, true]);
-await send(2, fund, fundAbi, "execute", [0n]);
+// Only members who voted to approve may execute; Chi abstained, so the call must revert.
+let outsiderExecuted = true;
+try {
+  await publicClient.simulateContract({
+    account: accountAt(2),
+    address: fund,
+    abi: [...fundAbi, ...parseAbi(["error NotApprover()"])],
+    functionName: "execute",
+    args: [0n],
+  });
+} catch {
+  outsiderExecuted = false;
+}
+if (outsiderExecuted) throw new Error("A member who did not approve was able to execute");
+await send(1, fund, fundAbi, "execute", [0n]);
 const state = await publicClient.readContract({
   address: fund,
   abi: fundAbi,
   functionName: "state",
   args: [0n],
 });
+// The unsuccessful branch: two rejections out of three make approval impossible.
+await send(1, fund, fundAbi, "createProposal", [accountAt(1).address, 1n, "Đề xuất bị bác"]);
+await send(0, fund, fundAbi, "vote", [1n, false]);
+await send(2, fund, fundAbi, "vote", [1n, false]);
+const rejected = await publicClient.readContract({
+  address: fund,
+  abi: fundAbi,
+  functionName: "state",
+  args: [1n],
+});
+if (rejected !== 2) throw new Error(`Expected proposal 1 to be rejected, got state ${rejected}`);
+const { members } = await api<{ members: { displayName: string }[] }>(
+  `/funds/${fund}/members`,
+  "GET",
+  undefined,
+  2,
+);
+if (
+  members
+    .map((member) => member.displayName)
+    .sort()
+    .join() !== "An,Bình,Chi"
+)
+  throw new Error("Member names were not returned for the fund");
+const outsider = await fetch(`http://127.0.0.1:3001/funds/${fund}/history`);
+if (outsider.status !== 401) throw new Error(`Anonymous history returned ${outsider.status}`);
+const badId = await api<unknown>("/drafts/not-a-uuid").then(
+  () => "ok",
+  (error: Error) => error.message,
+);
+if (!badId.includes("Không tìm thấy")) throw new Error(`Malformed draft id returned: ${badId}`);
 const recipientBalance = await publicClient.readContract({
   address: deployment.tokenAddress,
   abi: tokenAbi,
@@ -160,12 +205,16 @@ const recipientBalance = await publicClient.readContract({
 });
 if (state !== 4 || recipientBalance - recipientBefore !== 40n * 10n ** 6n)
   throw new Error("Local fund state or recipient balance mismatch");
-let eventCount = 0;
-for (let attempt = 0; attempt < 10; attempt++) {
-  const history = await api<{ events: { event_name: string }[] }>(`/funds/${fund}/history`);
-  eventCount = history.events.length;
-  if (history.events.some((event) => event.event_name === "ProposalExecuted")) break;
-  await new Promise((resolveWait) => setTimeout(resolveWait, 5000));
-}
-if (eventCount < 5) throw new Error(`Indexed history incomplete: ${eventCount} events`);
+// History syncs on demand, so every event must be visible on the first request.
+const history = await api<{
+  events: { event_name: string; block_time: string | null }[];
+  stale: boolean;
+}>(`/funds/${fund}/history`);
+const executed = history.events.some((event) => event.event_name === "ProposalExecuted");
+if (!executed || history.events.length < 8)
+  throw new Error(
+    `Indexed history incomplete: ${history.events.length} events (stale: ${history.stale})`,
+  );
+if (history.events.some((event) => !event.block_time))
+  throw new Error("Indexed events are missing block timestamps");
 console.log(`Local end-to-end smoke passed. Fund: ${fund}`);

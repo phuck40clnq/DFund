@@ -1,31 +1,11 @@
-import { createHash } from "node:crypto";
 import type { FastifyRequest } from "fastify";
-import { getAddress, isAddress, type Address } from "viem";
+import { getAddress, type Address } from "viem";
 import { db } from "./db.js";
+import { ClientError, addressOf, hash, type Body } from "./validation.js";
 
-export type Body = Record<string, unknown>;
+export * from "./validation.js";
 export const bodyOf = (request: FastifyRequest) => (request.body ?? {}) as Body;
-export const hash = (value: string) => createHash("sha256").update(value).digest("hex");
 export const cookieName = "dfund_session";
-
-export function addressOf(value: unknown): Address {
-  if (typeof value !== "string" || !isAddress(value)) throw new Error("Địa chỉ ví không hợp lệ");
-  return getAddress(value);
-}
-
-export function textOf(value: unknown, min: number, max: number, label: string): string {
-  if (typeof value !== "string" || value.trim().length < min || value.trim().length > max) {
-    throw new Error(`${label} phải có từ ${min} đến ${max} ký tự`);
-  }
-  return value.trim();
-}
-
-export function numberOf(value: unknown, min: number, max: number, label: string): number {
-  if (typeof value !== "number" || !Number.isInteger(value) || value < min || value > max) {
-    throw new Error(`${label} phải trong khoảng ${min}–${max}`);
-  }
-  return value;
-}
 
 export async function currentAddress(request: FastifyRequest): Promise<Address | null> {
   const session = request.cookies[cookieName];
@@ -39,6 +19,18 @@ export async function currentAddress(request: FastifyRequest): Promise<Address |
 
 export async function requireAddress(request: FastifyRequest): Promise<Address> {
   const address = await currentAddress(request);
-  if (!address) throw new Error("Bạn cần đăng nhập và xác minh ví");
+  if (!address) throw new ClientError("Bạn cần đăng nhập và xác minh ví", 401);
   return address;
+}
+
+/** Resolves the fund only when the caller is one of its members. */
+export async function requireFundMember(request: FastifyRequest, rawAddress: unknown) {
+  const user = await requireAddress(request);
+  const fund = addressOf(rawAddress);
+  const membership = await db.query(
+    "SELECT 1 FROM drafts d JOIN draft_members m ON m.draft_id = d.id WHERE d.fund_address = $1 AND m.address = $2",
+    [fund.toLowerCase(), user.toLowerCase()],
+  );
+  if (!membership.rows.length) throw new ClientError("Bạn không thuộc quỹ này", 403);
+  return { user, fund };
 }

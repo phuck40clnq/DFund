@@ -1,13 +1,6 @@
-import {
-  createPublicClient,
-  decodeEventLog,
-  getAddress,
-  http,
-  parseAbi,
-  type Address,
-  type Hex,
-} from "viem";
+import { createPublicClient, decodeEventLog, getAddress, http, type Address, type Hex } from "viem";
 import { baseSepolia, foundry } from "viem/chains";
+import { factoryAbi, fundAbi } from "@dfund/shared";
 
 export const chain = process.env.DEMO_LOCAL === "1" ? foundry : baseSepolia;
 
@@ -18,18 +11,6 @@ export const publicClient = createPublicClient({
       (process.env.DEMO_LOCAL === "1" ? "http://127.0.0.1:8545" : "https://sepolia.base.org"),
   ),
 });
-export const factoryAbi = parseAbi([
-  "event FundCreated(address indexed fund, address indexed creator, string name)",
-  "function token() view returns (address)",
-]);
-export const fundAbi = parseAbi([
-  "function name() view returns (string)",
-  "function token() view returns (address)",
-  "function members() view returns (address[])",
-  "function threshold() view returns (uint256)",
-  "function votingDuration() view returns (uint256)",
-]);
-
 export function factoryAddress(): Address {
   if (!process.env.FACTORY_ADDRESS) throw new Error("FACTORY_ADDRESS is required");
   return getAddress(process.env.FACTORY_ADDRESS);

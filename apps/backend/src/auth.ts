@@ -1,16 +1,32 @@
 import { randomBytes } from "node:crypto";
 import type { FastifyInstance } from "fastify";
-import { verifyMessage, type Hex } from "viem";
+import { verifyMessage } from "viem";
 import { db } from "./db.js";
-import { addressOf, bodyOf, cookieName, currentAddress, hash, textOf } from "./helpers.js";
+import {
+  ClientError,
+  addressOf,
+  bodyOf,
+  cookieName,
+  createRateLimiter,
+  currentAddress,
+  hash,
+  hexOf,
+  textOf,
+} from "./helpers.js";
 
 const loginMessage = (address: string, nonce: string) =>
   `DFund đăng nhập\nVí: ${address}\nMã xác minh: ${nonce}\nMạng: ${process.env.DEMO_LOCAL === "1" ? "Demo cục bộ (31337)" : "Base Sepolia (84532)"}`;
 
+// 20 login attempts per minute per client is far above normal use but stops table flooding.
+const allowLogin = createRateLimiter(20, 60_000);
+
 export function registerAuthRoutes(app: FastifyInstance) {
   app.post("/auth/challenge", async (request) => {
+    if (!allowLogin(request.ip))
+      throw new ClientError("Quá nhiều lần thử đăng nhập. Vui lòng chờ một phút.", 429);
     const address = addressOf(bodyOf(request).address);
     const nonce = randomBytes(16).toString("hex");
+    await db.query("DELETE FROM challenges WHERE expires_at <= now()");
     await db.query(
       "INSERT INTO challenges(address, nonce, expires_at) VALUES($1,$2,now() + interval '5 minutes') ON CONFLICT(address) DO UPDATE SET nonce = $2, expires_at = now() + interval '5 minutes'",
       [address.toLowerCase(), nonce],
@@ -21,13 +37,13 @@ export function registerAuthRoutes(app: FastifyInstance) {
   app.post("/auth/verify", async (request, reply) => {
     const body = bodyOf(request);
     const address = addressOf(body.address);
-    const signature = textOf(body.signature, 132, 132, "Chữ ký") as Hex;
+    const signature = hexOf(body.signature, 65, "Chữ ký");
     const displayName = textOf(body.displayName, 2, 60, "Tên hiển thị");
     const challenge = await db.query<{ nonce: string }>(
       "DELETE FROM challenges WHERE address = $1 AND expires_at > now() RETURNING nonce",
       [address.toLowerCase()],
     );
-    if (!challenge.rows[0]) throw new Error("Hết hạn xác minh. Vui lòng thử lại.");
+    if (!challenge.rows[0]) throw new ClientError("Hết hạn xác minh. Vui lòng thử lại.");
     if (
       !(await verifyMessage({
         address,
@@ -35,12 +51,18 @@ export function registerAuthRoutes(app: FastifyInstance) {
         signature,
       }))
     ) {
-      throw new Error("Chữ ký không hợp lệ");
+      throw new ClientError("Chữ ký không hợp lệ", 401);
     }
     await db.query(
       "INSERT INTO users(address, display_name) VALUES($1,$2) ON CONFLICT(address) DO UPDATE SET display_name = $2",
       [address.toLowerCase(), displayName],
     );
+    // Keep invite rows in sync so member lists show the latest name.
+    await db.query("UPDATE draft_members SET display_name = $2 WHERE address = $1", [
+      address.toLowerCase(),
+      displayName,
+    ]);
+    await db.query("DELETE FROM sessions WHERE expires_at <= now()");
     const session = randomBytes(32).toString("hex");
     await db.query(
       "INSERT INTO sessions(token_hash, address, expires_at) VALUES($1,$2,now() + interval '7 days')",

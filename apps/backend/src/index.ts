@@ -4,29 +4,42 @@ import Fastify from "fastify";
 import { registerAuthRoutes } from "./auth.js";
 import { registerDraftRoutes } from "./drafts.js";
 import { db, initializeDatabase } from "./db.js";
+import { ClientError } from "./helpers.js";
 import { registerHistoryRoutes, syncAllFunds } from "./indexer.js";
 import { chain } from "./chain.js";
 
+const local = process.env.DEMO_LOCAL === "1";
+const webOrigin = process.env.WEB_ORIGIN ?? "http://localhost:5173";
 const app = Fastify({
-  logger: { level: process.env.DEMO_LOCAL === "1" ? "warn" : "info" },
+  logger: { level: local ? "warn" : "info" },
   bodyLimit: 32_768,
+  trustProxy: !local,
 });
-await app.register(cors, {
-  origin: process.env.WEB_ORIGIN ?? "http://localhost:5173",
-  credentials: true,
-});
+await app.register(cors, { origin: webOrigin, credentials: true });
 await app.register(cookie);
 await initializeDatabase();
 
+// The session cookie is SameSite=None in production, so a state-changing request must also
+// prove it came from the web app. Browsers always send Origin on cross-site POST/PATCH/DELETE.
+app.addHook("onRequest", async (request) => {
+  if (["GET", "HEAD", "OPTIONS"].includes(request.method)) return;
+  const origin = request.headers.origin;
+  if (origin && origin !== webOrigin)
+    throw new ClientError("Yêu cầu không đến từ ứng dụng DFund", 403);
+});
+
 app.setErrorHandler((error, _request, reply) => {
+  if (error instanceof ClientError) {
+    return reply.code(error.statusCode).send({ error: error.message });
+  }
+  const status =
+    typeof error === "object" && error && "statusCode" in error ? Number(error.statusCode) : 500;
+  if (status >= 400 && status < 500) {
+    // Fastify's own validation failures, such as a malformed JSON body.
+    return reply.code(status).send({ error: "Yêu cầu không hợp lệ" });
+  }
   app.log.error(error);
-  const message = error instanceof Error ? error.message : "Máy chủ gặp lỗi. Vui lòng thử lại.";
-  const clientError = /không hợp lệ|phải |cần đăng nhập|Không |Chưa |Đã |Hết |Thiếu |Lời mời/.test(
-    message,
-  );
-  reply
-    .code(clientError ? 400 : 500)
-    .send({ error: clientError ? message : "Máy chủ gặp lỗi. Vui lòng thử lại." });
+  return reply.code(500).send({ error: "Máy chủ gặp lỗi. Vui lòng thử lại." });
 });
 app.get("/health", async () => {
   await db.query("SELECT 1");
@@ -35,26 +48,13 @@ app.get("/health", async () => {
 app.get("/config", async () => ({
   chainId: chain.id,
   factoryAddress: process.env.FACTORY_ADDRESS ?? null,
-  explorer: process.env.DEMO_LOCAL === "1" ? null : "https://sepolia.basescan.org",
+  explorer: local ? null : "https://sepolia.basescan.org",
 }));
 registerAuthRoutes(app);
 registerDraftRoutes(app);
 registerHistoryRoutes(app);
 
 await app.listen({ port: Number(process.env.PORT ?? 3001), host: process.env.HOST ?? "127.0.0.1" });
-let syncing = false;
-async function sync() {
-  if (syncing) return;
-  syncing = true;
-  try {
-    await syncAllFunds(app);
-  } catch (error) {
-    app.log.error({ error }, "Không thể đồng bộ sự kiện blockchain");
-  } finally {
-    syncing = false;
-  }
-}
-void sync();
-setInterval(() => {
-  void sync();
-}, 30_000).unref();
+void syncAllFunds(app);
+// Anvil mines instantly, so poll often in the demo; public RPCs get a gentler interval.
+setInterval(() => void syncAllFunds(app), local ? 3_000 : 30_000).unref();

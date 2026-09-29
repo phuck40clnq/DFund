@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { createPublicClient, createWalletClient, http, type Abi, type Hex } from "viem";
+import { createPublicClient, createWalletClient, http, keccak256, type Abi, type Hex } from "viem";
 import { mnemonicToAccount } from "viem/accounts";
 import { foundry } from "viem/chains";
 
@@ -10,17 +10,6 @@ const transport = http("http://127.0.0.1:8545");
 const publicClient = createPublicClient({ chain: foundry, transport });
 const account = mnemonicToAccount("test test test test test test test test test test test junk");
 const walletClient = createWalletClient({ account, chain: foundry, transport });
-if (existsSync(output)) {
-  const previous = JSON.parse(readFileSync(output, "utf8")) as { factoryAddress: `0x${string}` };
-  const code = await publicClient.getCode({ address: previous.factoryAddress });
-  if (code && code !== "0x") {
-    console.log(`Using existing local FundFactory: ${previous.factoryAddress}`);
-    process.exit(0);
-  }
-  throw new Error(
-    "Local deployment and Anvil state do not match. Restore .demo/anvil-state.json or reset the local demo data.",
-  );
-}
 type Artifact = { abi: Abi; bytecode: { object: Hex } };
 const artifact = (name: string) =>
   JSON.parse(
@@ -28,6 +17,25 @@ const artifact = (name: string) =>
   ) as Artifact;
 const token = artifact("TestUSD");
 const factory = artifact("FundFactory");
+// The factory's creation code embeds CommunityFund's, so this hash changes with either contract.
+const sourceHash = keccak256(`${token.bytecode.object}${factory.bytecode.object.slice(2)}` as Hex);
+if (existsSync(output)) {
+  const previous = JSON.parse(readFileSync(output, "utf8")) as {
+    factoryAddress: `0x${string}`;
+    sourceHash?: Hex;
+  };
+  const code = await publicClient.getCode({ address: previous.factoryAddress });
+  if (!code || code === "0x")
+    throw new Error(
+      "Local deployment and Anvil state do not match. Run pnpm demo:reset, then pnpm demo.",
+    );
+  if (previous.sourceHash !== sourceHash)
+    throw new Error(
+      "Contracts changed since the local demo was deployed, so existing funds run the old rules. Run pnpm demo:reset, then pnpm demo.",
+    );
+  console.log(`Using existing local FundFactory: ${previous.factoryAddress}`);
+  process.exit(0);
+}
 const tokenHash = await walletClient.deployContract({
   abi: token.abi,
   bytecode: token.bytecode.object,
@@ -51,6 +59,7 @@ writeFileSync(
       chainId: foundry.id,
       tokenAddress: tokenReceipt.contractAddress,
       factoryAddress: factoryReceipt.contractAddress,
+      sourceHash,
       tokenHash,
       factoryHash,
     },

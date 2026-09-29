@@ -1,15 +1,10 @@
 import type { FastifyInstance } from "fastify";
-import { decodeEventLog, getAddress, parseAbi, type Hex } from "viem";
+import { decodeEventLog, getAddress, type Hex } from "viem";
+import { fundEventAbi } from "@dfund/shared";
 import { publicClient } from "./chain.js";
 import { db, transaction } from "./db.js";
-import { requireAddress } from "./helpers.js";
+import { requireFundMember } from "./helpers.js";
 
-const eventAbi = parseAbi([
-  "event Contribution(address indexed member,uint256 amount)",
-  "event ProposalCreated(uint256 indexed id,address indexed proposer,address indexed recipient,uint256 amount,uint64 deadline,string description)",
-  "event VoteCast(uint256 indexed id,address indexed member,bool approve)",
-  "event ProposalExecuted(uint256 indexed id,address indexed executor,address indexed recipient,uint256 amount)",
-]);
 const encodeArgs = (value: unknown) =>
   JSON.stringify(value, (_key, item: unknown) =>
     typeof item === "bigint" ? item.toString() : item,
@@ -20,40 +15,60 @@ async function syncFund(fund: { fund_address: string; transaction_hash: string }
   const deployment = await publicClient.getTransactionReceipt({
     hash: fund.transaction_hash as Hex,
   });
-  const latest = await publicClient.getBlockNumber();
+  // viem caches the block number for a few seconds by default, which would hide the newest blocks.
+  const latest = await publicClient.getBlockNumber({ cacheTime: 0 });
   const cursor = await db.query<{ last_block: string }>(
     "SELECT last_block FROM fund_event_cursor WHERE fund_address = $1",
     [address.toLowerCase()],
   );
   const previous = cursor.rows[0] ? BigInt(cursor.rows[0].last_block) : deployment.blockNumber - 1n;
+  // Re-read the last 12 blocks so a shallow reorg on a public network is corrected.
   let start = previous > 12n ? previous - 12n : deployment.blockNumber;
   if (start < deployment.blockNumber) start = deployment.blockNumber;
+  const blockTimes = new Map<bigint, string>();
+  const blockTime = async (blockNumber: bigint) => {
+    let time = blockTimes.get(blockNumber);
+    if (!time) {
+      const block = await publicClient.getBlock({ blockNumber });
+      time = new Date(Number(block.timestamp) * 1000).toISOString();
+      blockTimes.set(blockNumber, time);
+    }
+    return time;
+  };
   for (let from = start; from <= latest; from += 1000n) {
     const to = from + 999n > latest ? latest : from + 999n;
     const logs = await publicClient.getLogs({ address, fromBlock: from, toBlock: to });
+    const rows: {
+      log: (typeof logs)[number];
+      event: ReturnType<typeof decodeEventLog<typeof fundEventAbi>>;
+      time: string;
+    }[] = [];
+    for (const log of logs) {
+      if (!log.topics.length) continue;
+      try {
+        const event = decodeEventLog({
+          abi: fundEventAbi,
+          data: log.data,
+          topics: [...log.topics] as [Hex, ...Hex[]],
+        });
+        rows.push({ log, event, time: await blockTime(log.blockNumber) });
+      } catch {
+        continue;
+      }
+    }
     await transaction(async (client) => {
       await client.query(
         "DELETE FROM fund_events WHERE fund_address = $1 AND block_number BETWEEN $2 AND $3",
         [address.toLowerCase(), from.toString(), to.toString()],
       );
-      for (const log of logs) {
-        if (!log.topics.length) continue;
-        let event;
-        try {
-          event = decodeEventLog({
-            abi: eventAbi,
-            data: log.data,
-            topics: [...log.topics] as [Hex, ...Hex[]],
-          });
-        } catch {
-          continue;
-        }
+      for (const { log, event, time } of rows) {
         await client.query(
-          "INSERT INTO fund_events(fund_address, block_number, block_hash, transaction_hash, log_index, event_name, args) VALUES($1,$2,$3,$4,$5,$6,$7)",
+          "INSERT INTO fund_events(fund_address, block_number, block_hash, block_time, transaction_hash, log_index, event_name, args) VALUES($1,$2,$3,$4,$5,$6,$7,$8)",
           [
             address.toLowerCase(),
             log.blockNumber.toString(),
             log.blockHash,
+            time,
             log.transactionHash,
             log.logIndex,
             event.eventName,
@@ -69,35 +84,83 @@ async function syncFund(fund: { fund_address: string; transaction_hash: string }
   }
 }
 
+// One in-flight sync per fund, shared by the timer and on-demand history requests.
+const running = new Map<string, Promise<void>>();
+function syncOnce(fund: { fund_address: string; transaction_hash: string }) {
+  const key = fund.fund_address.toLowerCase();
+  let task = running.get(key);
+  if (!task) {
+    task = syncFund(fund).finally(() => running.delete(key));
+    running.set(key, task);
+  }
+  return task;
+}
+
+// An in-flight sync may have read the chain head before the caller's latest transaction, so
+// an on-demand read waits for one that starts afterwards. Concurrent callers share that one.
+const queued = new Map<string, Promise<void>>();
+function syncFromNow(fund: { fund_address: string; transaction_hash: string }) {
+  const key = fund.fund_address.toLowerCase();
+  const current = running.get(key);
+  if (!current) return syncOnce(fund);
+  let next = queued.get(key);
+  if (!next) {
+    next = current
+      .catch(() => undefined)
+      .then(() => {
+        queued.delete(key);
+        return syncOnce(fund);
+      });
+    queued.set(key, next);
+  }
+  return next;
+}
+
 export async function syncAllFunds(app: FastifyInstance) {
-  const result = await db.query<{ fund_address: string; transaction_hash: string }>(
-    "SELECT fund_address, transaction_hash FROM drafts WHERE fund_address IS NOT NULL AND transaction_hash IS NOT NULL",
-  );
-  for (const fund of result.rows) {
-    try {
-      await syncFund(fund);
-    } catch (error) {
-      app.log.error({ error, fund: fund.fund_address }, "Fund event sync failed");
+  try {
+    const result = await db.query<{ fund_address: string; transaction_hash: string }>(
+      "SELECT fund_address, transaction_hash FROM drafts WHERE fund_address IS NOT NULL AND transaction_hash IS NOT NULL",
+    );
+    for (const fund of result.rows) {
+      try {
+        await syncOnce(fund);
+      } catch (error) {
+        app.log.error({ error, fund: fund.fund_address }, "Fund event sync failed");
+      }
     }
+  } catch (error) {
+    app.log.error({ error }, "Không thể đồng bộ sự kiện blockchain");
   }
 }
 
 export function registerHistoryRoutes(app: FastifyInstance) {
   app.get<{ Params: { address: string } }>("/funds/:address/history", async (request) => {
-    const user = await requireAddress(request);
-    const address = getAddress(request.params.address).toLowerCase();
-    const membership = await db.query(
-      "SELECT 1 FROM drafts d JOIN draft_members m ON m.draft_id = d.id WHERE d.fund_address = $1 AND m.address = $2",
-      [address, user.toLowerCase()],
+    const { fund } = await requireFundMember(request, request.params.address);
+    const address = fund.toLowerCase();
+    const deployed = await db.query<{ fund_address: string; transaction_hash: string }>(
+      "SELECT fund_address, transaction_hash FROM drafts WHERE fund_address = $1 AND transaction_hash IS NOT NULL",
+      [address],
     );
-    if (!membership.rows.length) throw new Error("Không thuộc quỹ này");
+    let stale = false;
+    if (deployed.rows[0]) {
+      // Serve fresh data when the node answers quickly; fall back to what is indexed otherwise.
+      const sync = syncFromNow(deployed.rows[0]).then(
+        () => true,
+        (error: unknown) => {
+          app.log.warn({ error, fund: address }, "On-demand sync failed");
+          return false;
+        },
+      );
+      const timeout = new Promise<false>((resolve) => setTimeout(() => resolve(false), 4000));
+      stale = !(await Promise.race([sync, timeout]));
+    }
     const [events, cursor] = await Promise.all([
       db.query(
-        "SELECT block_number, transaction_hash, log_index, event_name, args FROM fund_events WHERE fund_address = $1 ORDER BY block_number DESC, log_index DESC LIMIT 200",
+        "SELECT block_number, block_time, transaction_hash, log_index, event_name, args FROM fund_events WHERE fund_address = $1 ORDER BY block_number DESC, log_index DESC LIMIT 200",
         [address],
       ),
       db.query("SELECT last_block FROM fund_event_cursor WHERE fund_address = $1", [address]),
     ]);
-    return { events: events.rows, syncedToBlock: cursor.rows[0]?.last_block ?? null };
+    return { events: events.rows, syncedToBlock: cursor.rows[0]?.last_block ?? null, stale };
   });
 }

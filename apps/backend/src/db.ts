@@ -67,6 +67,7 @@ export async function initializeDatabase() {
       args jsonb NOT NULL, PRIMARY KEY(fund_address, transaction_hash, log_index)
     );
     CREATE INDEX IF NOT EXISTS fund_events_by_block ON fund_events(fund_address, block_number DESC, log_index DESC);
+    ALTER TABLE fund_events ADD COLUMN IF NOT EXISTS block_time timestamptz;
   `;
   if (embedded) await embedded.exec(schema);
   else if (pool) await pool.query(schema);
