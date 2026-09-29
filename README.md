@@ -197,6 +197,14 @@ Không dùng Vercel, [Cloudflare Pages](https://pages.cloudflare.com) và [Netli
 
 ## Trạng thái hiện tại
 
+**Bản demo cục bộ đã hoàn chỉnh** và chạy hoàn toàn miễn phí (Anvil + PGlite, không cần tài khoản hay tiền thật). Kết quả kiểm tra gần nhất (29/09/2026, Foundry 1.8.1):
+
+- `pnpm check` (typecheck, lint, định dạng, unit test, build): đạt.
+- Test contract Foundry: 17/17 đạt, gồm fuzz và kịch bản spam đề xuất.
+- `pnpm test:local` (đầu cuối ba ví: đăng nhập → tạo quỹ → góp → đề xuất → bỏ phiếu → chi tiền → đồng bộ lịch sử): đạt.
+
+Phần triển khai công khai (Base Sepolia, Render, Vercel, Neon, Privy) chỉ là tùy chọn và **chưa được kiểm thử đầu cuối**.
+
 Xem [đặc tả sản phẩm](docs/PRODUCT_SPEC.md) và [wireframe](docs/UX_WIREFRAMES.md) để biết luồng, quy tắc và bố cục dự kiến; [TODO](TODO.md) ghi tiến độ triển khai.
 
 Dự án đã có các phần sau trong mã nguồn:

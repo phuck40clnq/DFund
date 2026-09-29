@@ -40,7 +40,8 @@ Cập nhật: 27/09/2026. Phạm vi demo đã đổi theo yêu cầu: **chạy h
 
 ## Việc còn lại trước buổi trình bày
 
-- [ ] Chạy `pnpm demo:reset` một lần trên máy trình bày, vì các quỹ tạo trước ngày 27/09 dùng contract cũ.
+- [x] 29/09/2026: cài Foundry 1.8.1 trên máy phát triển, `pnpm check`, 17/17 test contract và `pnpm test:local` đều đạt; đã `pnpm demo:reset` để dữ liệu sạch.
+- [ ] Nếu trình bày trên máy khác, chạy `pnpm demo:reset` một lần ở máy đó.
 - [ ] Tập dượt luồng bằng thao tác trên trình duyệt với hai hoặc ba thành viên, kiểm tra trên điện thoại hoặc chế độ giả lập mobile và xác nhận nhịp trình bày phù hợp thời gian của nhóm. Kiểm thử tự động đã qua; thao tác trực tiếp của người trình bày cần được thực hiện trên máy sẽ mang đi demo.
 - [ ] Nếu mang demo sang máy khác: cài Node.js 24, pnpm 11, Foundry 1.8.1; chạy `pnpm install` và `pnpm demo` trước buổi trình bày để kiểm tra môi trường máy đó.
 
