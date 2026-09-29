@@ -36,3 +36,30 @@ jobs:
       - run: pnpm check
 
       - run: pnpm test:local
+
+  # Drives the real UI in headless Chrome (governance, audit page, mobile). Slow and
+  # browser-dependent, so it reports without blocking merges.
+  ui:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - uses: foundry-rs/foundry-toolchain@v1
+        with:
+          version: v1.8.1
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+
+      - run: corepack enable
+
+      - run: pnpm install --frozen-lockfile
+
+      - run: pnpm test:ui
+        env:
+          CHROME_PATH: /usr/bin/google-chrome

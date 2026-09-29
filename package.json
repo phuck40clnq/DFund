@@ -19,6 +19,8 @@
     "demo:reset": "node scripts/demo-reset.mjs",
     "demo:stop": "node scripts/demo-stop.mjs",
     "test:local": "node scripts/demo.mjs --smoke",
+    "test:ui": "node scripts/ui-test.mjs",
+    "verify:fund": "pnpm --filter @dfund/backend verify:fund",
     "prepare": "husky",
     "build": "pnpm -r --if-present build",
     "typecheck": "pnpm -r --if-present typecheck",
