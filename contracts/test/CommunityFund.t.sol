@@ -257,8 +257,17 @@ contract CommunityFundTest is Test {
         uint256 next = fund.createProposal(CommunityFund.Kind.Spend, recipient, 1e6, "New member asks");
         vm.prank(outsider);
         fund.vote(next, true);
-        // The threshold is untouched by a join; only an explicit vote changes it.
-        assertEq(fund.threshold(), 2);
+        // 2 of 4 is not a majority, so the join lifts the threshold to 3 of 4.
+        assertEq(fund.threshold(), 3);
+    }
+
+    function test_JoiningKeepsAStrictMajority() public {
+        // Two disjoint pairs must never both be able to approve conflicting proposals.
+        uint256 id = _governance(CommunityFund.Kind.AddMember, outsider, 0);
+        _approve(id, alice, bob);
+        vm.prank(alice);
+        fund.execute(id);
+        assertGt(fund.threshold(), fund.members().length / 2);
     }
 
     function test_InvalidGovernanceProposalsAreRejected() public {
