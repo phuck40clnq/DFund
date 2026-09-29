@@ -1,0 +1,71 @@
+# Rà soát bảo mật smart contract
+
+Phạm vi: `src/CommunityFund.sol`, `src/FundFactory.sol`, `src/TestUSD.sol`. Toàn bộ công cụ dưới đây miễn phí, chạy cục bộ.
+
+## Đã kiểm tra những gì
+
+| Cách kiểm tra | Kết quả |
+|---|---|
+| Test đơn vị Foundry (`test/CommunityFund.t.sol`, `test/TestUSD.t.sol`): 28 test, gồm fuzz 256 mẫu | Đạt |
+| Test bất biến Foundry (`test/CommunityFund.invariant.t.sol`): 128 lượt × 64 bước ngẫu nhiên, 6 địa chỉ, 4 loại đề xuất, tùy ý vote/execute/leave/tua thời gian | Đạt cả 7 bất biến |
+| Slither 0.11.6 (phân tích tĩnh, 102 detector) | 3 kết quả, đều đã phân loại bên dưới |
+| Rà soát thủ công: reentrancy, làm tròn, DoS vòng lặp, kẹp ngưỡng, epoch, giả định về token | Không có lỗi thật ở thời điểm rà soát đầu; lỗi ngưỡng khi thêm thành viên được tìm ra sau đó, xem bên dưới |
+
+### 7 bất biến được kiểm tra sau mỗi chuỗi thao tác ngẫu nhiên
+
+1. Số thành viên luôn trong khoảng [2, `MAX_MEMBERS`].
+2. Ngưỡng duyệt luôn là đa số tuyệt đối của số thành viên hiện tại và không vượt quá số thành viên.
+3. `isMember` khớp đúng với `members()`: không trùng lặp, không sót.
+4. `totalContributions` bằng tổng `contributions` của các thành viên hiện tại; người đã rời có `contributions = 0`.
+5. Tổng `shareOf` của mọi thành viên không vượt quá số dư token của quỹ.
+6. Không đề xuất nào được thực thi hai lần, và đề xuất đã thực thi luôn ở trạng thái `Executed`.
+7. `epoch` không bao giờ giảm.
+
+## Cách chạy lại (miễn phí)
+
+```bash
+# Test đơn vị + bất biến (cần Foundry 1.8.1)
+cd contracts
+forge test
+
+# Chỉ bất biến, xem số lần gọi từng hàm
+forge test --match-contract Invariant -vv
+
+# Slither
+python -m pip install slither-analyzer solc-select
+python -m solc_select install 0.8.30
+python -m solc_select use 0.8.30
+python -m slither . --filter-paths "lib|test" --exclude-dependencies
+```
+
+Số lượt và độ sâu của test bất biến chỉnh ở mục `[invariant]` trong `foundry.toml`. Muốn quét kỹ hơn, chạy `FOUNDRY_INVARIANT_RUNS=1000 forge test --match-contract Invariant`.
+
+## Kết quả và cách xử lý
+
+**Lỗi thật được tìm thấy sau đó và đã sửa:** thêm thành viên bằng bỏ phiếu không nâng ngưỡng, nên quỹ 2/3 thêm một người thành 2/4 (50%, không còn là đa số tuyệt đối: hai nhóm rời nhau có thể cùng duyệt hai đề xuất mâu thuẫn). Lỗi lộ ra khi chạy thử giao diện bằng trình duyệt và bị bài kiểm chứng độc lập (`majority-exec`) báo. `execute` cho `AddMember` giờ tự nâng ngưỡng lên `count/2 + 1` khi cần và phát `ThresholdChanged`. Có test hồi quy (`test_JoiningKeepsAStrictMajority`); handler của test bất biến được bổ sung bước `governanceRound` để chạy trọn một đề xuất đổi luật, và đã xác nhận bất biến 2 hỏng khi bỏ bản sửa. Các phát hiện của Slither:
+
+| Phát hiện | Đánh giá | Xử lý |
+|---|---|---|
+| `uninitialized-local`: `creatorIncluded` trong `FundFactory.createFund` | Vô hại, biến bool mặc định `false` | Đã khởi tạo tường minh `= false` cho rõ ràng |
+| `timestamp`: `CommunityFund.state()` so sánh `block.timestamp >= deadline` | Chấp nhận. Hạn bỏ phiếu tính bằng giờ đến ngày (tối thiểu 1 giờ), nên validator chỉnh vài giây không ảnh hưởng kết quả | Giữ nguyên |
+| `timestamp`: `getProposal` so sánh `id >= _proposals.length` | Báo nhầm, đây là so sánh chỉ mục, không phụ thuộc thời gian | Giữ nguyên |
+
+## Phân tích thủ công
+
+- **Reentrancy:** `contribute`, `execute`, `leave` đều có `nonReentrant`. Trong `execute` cờ `executed = true` và mọi thay đổi trạng thái được ghi trước khi chuyển token; trong `_removeMember`, `isMember`, `contributions`, `totalContributions` và danh sách thành viên được cập nhật trước `safeTransfer`. Token chuẩn ERC-20 không có hook nên cũng không có đường gọi lại.
+- **Làm tròn `shareOf`:** phép chia số nguyên làm tròn xuống, nên tổng phần của mọi người không bao giờ vượt số dư (bất biến 5). Phần lẻ (tối đa vài đơn vị nhỏ nhất của token) ở lại quỹ, có lợi cho quỹ, không có lợi cho người rời.
+- **Chống chiếm tiền khi loại thành viên:** người bị loại hoặc tự rời luôn nhận đúng `shareOf` trong cùng giao dịch, nên đa số không thể loại một người để giữ tiền của họ. Đây là chủ ý thiết kế.
+- **DoS vòng lặp:** chỉ có vòng lặp trên `_members`, tối đa 20 phần tử (`MAX_MEMBERS`), gas cố định nhỏ. Danh sách đề xuất không bị duyệt qua vòng lặp nào (chỉ truy cập theo chỉ mục), nên spam đề xuất không làm kẹt quỹ (đã có test riêng với 600 đề xuất).
+- **Kẹp ngưỡng:** sau khi thành viên rời, ngưỡng được kéo về `[count/2 + 1, count]`, nên luôn là đa số tuyệt đối và không bao giờ vượt số thành viên, quỹ không bị khóa vĩnh viễn (bất biến 2).
+- **Epoch và trạng thái "Bị thay thế":** mọi thay đổi thành viên hoặc ngưỡng tăng `epoch`; đề xuất tạo ở epoch cũ chuyển sang `Superseded`, không bỏ phiếu hay thực thi được. Nhờ vậy phiếu bầu theo luật cũ không bị dùng cho luật mới, và thành viên mới hay đã rời không thể bị tính nhầm vào phiếu cũ.
+- **Kiểm tra lại lúc thực thi:** `execute` gọi lại `_validate`, nên đề xuất thêm/loại thành viên hoặc đổi ngưỡng luôn hợp lệ với trạng thái hiện tại.
+- **Không có vai trò đặc quyền:** không có owner, không nâng cấp được, factory không có quyền gì với quỹ đã tạo.
+
+## Giả định và giới hạn
+
+- **Chỉ hỗ trợ token ERC-20 chuẩn không phí chuyển, không rebase** như `TestUSD`. Token có phí khi chuyển, rebase hoặc có hook (ERC-777) làm sổ sách `contributions` lệch với số dư thật và có thể phá bất biến 5; không dùng với `CommunityFund`.
+- **Đa số thông đồng chi được toàn bộ quỹ** (trừ phần của những người rời quỹ trước đó). Hệ thống bảo vệ trước người ngoài và thiểu số, không bảo vệ trước đa số cấu kết. Thiểu số luôn có `leave()` để rút phần của mình trước khi bị chi hết.
+- **`leave()` luôn dùng được** (trừ khi chỉ còn 2 thành viên, để quỹ không rơi xuống dưới mức tối thiểu). Không ai bị giữ lại trong quỹ trái ý muốn.
+- **Người rời quỹ nhận phần theo tỷ lệ số tiền đã góp trên số dư hiện tại**, không phải số tiền gốc đã góp. Nếu quỹ đã chi bớt, phần nhận lại nhỏ hơn số đã góp.
+- **Khoản chi đã duyệt có thể bị thay thế** nếu luật quỹ đổi trước khi được thực thi, và phải bỏ phiếu lại.
+- **Chưa có kiểm toán độc lập.** Báo cáo này là tự rà soát bằng công cụ miễn phí, không thay thế kiểm toán chuyên nghiệp. TestUSD chỉ là token thử nghiệm, ai cũng mint được.

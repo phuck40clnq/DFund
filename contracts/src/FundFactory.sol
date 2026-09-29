@@ -20,7 +20,7 @@ contract FundFactory {
         external
         returns (address fund)
     {
-        bool creatorIncluded;
+        bool creatorIncluded = false;
         for (uint256 i; i < members.length; ++i) {
             if (members[i] == msg.sender) creatorIncluded = true;
         }

@@ -219,6 +219,12 @@ contract CommunityFund is ReentrancyGuard {
             _members.push(target);
             ++epoch;
             emit MemberAdded(target);
+            // A bigger group needs a bigger absolute majority, or two disjoint halves could both approve.
+            uint256 count = _members.length;
+            if (threshold <= count / 2) {
+                threshold = count / 2 + 1;
+                emit ThresholdChanged(threshold);
+            }
         } else if (kind == Kind.RemoveMember) {
             _removeMember(target, false);
         } else {
