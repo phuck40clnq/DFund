@@ -18,7 +18,8 @@ const loginMessage = (address: string, nonce: string) =>
   `DFund đăng nhập\nVí: ${address}\nMã xác minh: ${nonce}\nMạng: ${process.env.DEMO_LOCAL === "1" ? "Demo cục bộ (31337)" : "Base Sepolia (84532)"}`;
 
 // 20 login attempts per minute per client is far above normal use but stops table flooding.
-const allowLogin = createRateLimiter(20, 60_000);
+// The local demo re-signs in on every role switch, so a presenter must not be locked out.
+const allowLogin = createRateLimiter(process.env.DEMO_LOCAL === "1" ? 300 : 20, 60_000);
 
 export function registerAuthRoutes(app: FastifyInstance) {
   app.post("/auth/challenge", async (request) => {
