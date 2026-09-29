@@ -12,9 +12,11 @@
     "deploy:testnet": "tsx scripts/deploy.ts",
     "deploy:local": "tsx scripts/deploy-local.ts",
     "smoke:local": "tsx scripts/smoke-local.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test src/*.test.ts"
   },
   "dependencies": {
+    "@dfund/shared": "workspace:*",
     "@electric-sql/pglite": "^0.5.8",
     "@fastify/cookie": "^11.1.2",
     "@fastify/cors": "^11.3.0",
