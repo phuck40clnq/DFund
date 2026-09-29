@@ -22,6 +22,7 @@ import {
   formatToken,
   fundAbi,
   parseTokenAmount,
+  proposalKindLabels,
   proposalStateLabels,
   tokenAbi,
 } from "@dfund/shared";
@@ -80,11 +81,16 @@ const errorMessages: Record<string, string> = {
   InvalidRecipient: "Địa chỉ người nhận không hợp lệ (không thể là chính địa chỉ quỹ).",
   InvalidDescription: "Mô tả phải dài 1–280 byte.",
   UnknownProposal: "Không tìm thấy đề xuất này.",
-  NotActive: "Đề xuất không còn ở trạng thái đang bỏ phiếu.",
-  NotApproved: "Đề xuất chưa đủ phiếu duyệt, hoặc đã bị bác/hết hạn.",
+  NotActive:
+    "Đề xuất không còn ở trạng thái đang bỏ phiếu (đã đủ phiếu, hết hạn hoặc bị thay thế).",
+  NotApproved: "Đề xuất chưa đủ phiếu duyệt, hoặc đã bị bác, hết hạn hay bị thay thế.",
   NotApprover: "Chỉ thành viên đã bỏ phiếu đồng ý mới có thể thực thi đề xuất này.",
   AlreadyVoted: "Bạn đã bỏ phiếu cho đề xuất này rồi.",
   InsufficientFundBalance: "Quỹ chưa đủ số dư để chi khoản này.",
+  InvalidMemberChange:
+    "Thay đổi thành viên không hợp lệ (đã là thành viên, không phải thành viên, hoặc quỹ sẽ còn dưới 2 người / vượt 20 người).",
+  InvalidThreshold:
+    "Ngưỡng duyệt phải là đa số của số thành viên hiện tại và khác ngưỡng đang dùng.",
   MintAmountExceedsCap: "Số tiền mint vượt quá giới hạn mỗi lần.",
   ERC20InsufficientBalance: "Số dư token không đủ cho giao dịch này.",
   ERC20InsufficientAllowance: "Chưa cấp đủ quyền sử dụng token cho quỹ.",
@@ -227,7 +233,8 @@ export async function readFund(address: Address) {
     functionName: "balanceOf",
     args: [address],
   });
-  return { name, members, threshold, votingDuration, token, proposalCount, balance };
+  const epoch = await publicClient.readContract({ address, abi: fundAbi, functionName: "epoch" });
+  return { name, members, threshold, votingDuration, token, proposalCount, balance, epoch };
 }
 
 export async function readProposal(address: Address, id: bigint) {
@@ -239,6 +246,10 @@ export async function readProposal(address: Address, id: bigint) {
 }
 
 export const stateLabels = proposalStateLabels;
+export const kindLabels = proposalKindLabels;
+
+/** Matches `CommunityFund.Kind`. */
+export const Kind = { Spend: 0, AddMember: 1, RemoveMember: 2, SetThreshold: 3 } as const;
 
 /** Reads each member's running contribution total straight from the contract. */
 export async function readContributions(address: Address, members: readonly Address[]) {
@@ -268,4 +279,14 @@ export async function readVotes(address: Address, id: bigint, members: readonly 
     ),
   );
   return members.map((member, index) => ({ member, vote: Number(values[index] ?? 0) }));
+}
+
+/** What `member` would get back if they left or were removed right now. */
+export function readShare(address: Address, member: Address) {
+  return publicClient.readContract({
+    address,
+    abi: fundAbi,
+    functionName: "shareOf",
+    args: [member],
+  });
 }

@@ -10,7 +10,16 @@ export const proposalStateLabels = [
   "Đã duyệt, chờ chi",
   "Bị bác",
   "Hết hạn",
-  "Đã chi",
+  "Đã thực thi",
+  "Bị thay thế",
+] as const;
+
+/** Indexed by the `Kind` enum of CommunityFund. */
+export const proposalKindLabels = [
+  "Chi tiền",
+  "Thêm thành viên",
+  "Loại thành viên",
+  "Đổi ngưỡng duyệt",
 ] as const;
 
 export function shortAddress(value: string): string {

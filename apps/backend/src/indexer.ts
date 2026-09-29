@@ -4,6 +4,7 @@ import { fundEventAbi } from "@dfund/shared";
 import { publicClient } from "./chain.js";
 import { db, transaction } from "./db.js";
 import { requireFundMember } from "./helpers.js";
+import { reconcileMembers } from "./membership.js";
 
 const encodeArgs = (value: unknown) =>
   JSON.stringify(value, (_key, item: unknown) =>
@@ -82,6 +83,7 @@ async function syncFund(fund: { fund_address: string; transaction_hash: string }
       );
     });
   }
+  await reconcileMembers(address);
 }
 
 // One in-flight sync per fund, shared by the timer and on-demand history requests.
