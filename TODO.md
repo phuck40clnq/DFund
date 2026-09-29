@@ -21,8 +21,26 @@ Cập nhật: 27/09/2026. Phạm vi demo đã đổi theo yêu cầu: **chạy h
 - [x] Tối ưu UI/UX bản demo cục bộ theo phản hồi: bỏ màn hình "chọn vai trò" to đập vào mắt mỗi lần mở app — giờ vào thẳng như thành viên An (nhớ lựa chọn qua `localStorage`), đổi vai trò qua nút gọn "Đổi vai trò ▾" ở header. Cắt bớt các dòng chú thích lặp lại/thừa ("không có giá trị tiền thật", "chỉ dùng tUSD thử nghiệm" lặp ở nhiều nơi). Đã chụp ảnh kiểm tra bằng Chrome headless qua CDP, xác nhận luồng vào ví → workspace → đổi vai trò → xem quỹ hiển thị đúng.
 - [x] Sửa lỗi thông báo giao dịch on-chain hiển thị dump kỹ thuật thô (vd `custom error 0x9c8d2cd2`, "Request Arguments", "Version: viem@...") thay vì tiếng Việt dễ hiểu. `send()` trong `chain.ts` giờ gọi `simulateContract` trước khi ký thật, bắt các custom error của contract (kể cả lỗi ERC20 lồng bên trong như thiếu allowance/số dư) và dịch sang thông báo tiếng Việt ngắn gọn qua bảng `errorMessages`. Đã kiểm chứng bằng kịch bản CDP tái hiện đúng lỗi người dùng gặp (chọn nhầm địa chỉ quỹ làm người nhận đề xuất) — thông báo hiển thị đúng, không có giao dịch nào bị gửi lên chuỗi khi mô phỏng thất bại.
 
+- [x] Rà soát toàn bộ và sửa (27/09/2026):
+  - Smoke test cho người chưa đồng ý thực thi, trái luật `NotApprover`; nay kiểm tra việc bị chặn, cho người đã đồng ý thực thi và thêm nhánh đề xuất bị bác.
+  - Bỏ `MAX_PROPOSALS`: giới hạn trọn đời 500 cho phép một thành viên làm kẹt quỹ. Test mới chứng minh 600 đề xuất spam không chặn được khoản chi sau đó.
+  - `pnpm demo` luôn build contract và báo khi contract đã deploy khác mã nguồn (`pnpm demo:reset` để làm sạch). Chờ `/health` và cổng web thay vì `sleep` cố định. Anvil lưu state mỗi giây và được chờ lưu trước khi dừng, tránh mất giao dịch cuối.
+  - Thêm `.gitattributes` (LF) để `pnpm check` không đỏ trên Windows; `apps/web` có `typecheck`; `pnpm check` chạy thêm unit test.
+  - Ngưỡng phiếu tự nâng lên đa số khi có thêm thành viên (trước đây quỹ từ 4 người không triển khai được nếu không chọn lại ngưỡng).
+  - Backend: mã lỗi HTTP đúng (400/401/403/404/429), chặn request khác nguồn, giới hạn tần suất đăng nhập, đồng bộ lịch sử ngay khi xem và lưu thời điểm block.
+  - Web: tên thành viên, số tiền từng người góp, chọn người nhận từ danh sách thành viên, phiếu của từng thành viên, lịch sử có người thực hiện/thời gian/bộ lọc, tab Xác minh so danh sách thành viên và thời hạn.
+  - `packages/shared` chứa ABI và quy tắc dùng chung; xóa asset thừa từ template.
+
+- [x] Rà soát UI bằng Chrome headless (desktop 1366px, mobile 390px), chạy trọn kịch bản 3 vai trò qua giao diện (27/09/2026):
+  - Sửa lỗi lịch sử đôi khi trống: viem cache số block ~4 giây và request có thể chờ nhầm lần đồng bộ cũ.
+  - Hộp xác nhận riêng thay `window.confirm`, hiện số tiền/người nhận/tên quỹ/hậu quả trước mọi giao dịch; khung tiến trình 4 bước (kiểm tra → ký → chờ xác nhận → hoàn tất) kèm hash; báo rõ khi người dùng từ chối ký.
+  - Tự làm mới dữ liệu quỹ, đề xuất, lịch sử và bản nháp; nút tua thời gian (chỉ Anvil) để demo trạng thái Hết hạn; nút "Mở với vai trò Bình/Chi" cho liên kết mời; ví demo tự ký xác minh khi đổi vai trò.
+  - Sao chép có phương án dự phòng (mở demo qua IP LAN), nhãn sao chép gọn, tab và lịch sử không vỡ trên mobile, trang chủ có số dư/đề xuất chờ/tìm kiếm, thanh tiến độ phiếu, thời gian còn lại theo đồng hồ chuỗi.
+  - `pnpm demo:stop` dừng phiên demo còn giữ cổng; `demo:reset` tự dừng trước khi xóa dữ liệu.
+
 ## Việc còn lại trước buổi trình bày
 
+- [ ] Chạy `pnpm demo:reset` một lần trên máy trình bày, vì các quỹ tạo trước ngày 27/09 dùng contract cũ.
 - [ ] Tập dượt luồng bằng thao tác trên trình duyệt với hai hoặc ba thành viên, kiểm tra trên điện thoại hoặc chế độ giả lập mobile và xác nhận nhịp trình bày phù hợp thời gian của nhóm. Kiểm thử tự động đã qua; thao tác trực tiếp của người trình bày cần được thực hiện trên máy sẽ mang đi demo.
 - [ ] Nếu mang demo sang máy khác: cài Node.js 24, pnpm 11, Foundry 1.8.1; chạy `pnpm install` và `pnpm demo` trước buổi trình bày để kiểm tra môi trường máy đó.
 

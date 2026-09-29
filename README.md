@@ -37,7 +37,7 @@ Cách giải quyết là đặt **luật chi tiêu vào smart contract**. Quỹ 
 - Bất kỳ thành viên nào cũng có thể đề xuất một khoản chi gồm người nhận, số tiền và mô tả.
 - Mỗi thành viên có **một phiếu**, đồng ý hoặc từ chối, không đổi được sau khi bỏ.
 - Đề xuất được duyệt ngay khi đủ phiếu đồng ý, và bị bác ngay khi không thể đủ nữa. Quá hạn bỏ phiếu mà chưa đủ thì hết hiệu lực.
-- Đề xuất đã duyệt được **thực thi đúng một lần**, tiền chuyển thẳng từ quỹ tới người nhận.
+- Đề xuất đã duyệt được **thực thi đúng một lần** bởi một thành viên đã bỏ phiếu đồng ý; tiền chuyển thẳng từ quỹ tới người nhận.
 
 **Minh bạch**
 - Lịch sử đóng góp, đề xuất, phiếu bầu và các lần chi đều có liên kết tới giao dịch trên blockchain explorer.
@@ -97,7 +97,7 @@ DFund/
 │   ├── backend/          API (Fastify)
 │   └── web/              Ứng dụng web (React + Vite)
 ├── packages/
-│   └── shared/           Mã TypeScript dùng chung giữa backend và web
+│   └── shared/           ABI, định dạng token và quy tắc ngưỡng dùng chung giữa backend và web
 └── infra/
     └── docker-compose.dev.yml    PostgreSQL cho môi trường phát triển
 ```
@@ -121,20 +121,25 @@ pnpm check
 pnpm demo
 ```
 
-Mở **http://127.0.0.1:5173** và chọn một trong ba vai trò An, Bình, Chi. Lần đầu đăng nhập, ký xác minh ví demo bằng nút trên trang. Các tài khoản có sẵn ETH trên Anvil; quỹ và phiếu bầu vẫn là giao dịch trên blockchain cục bộ. Dữ liệu backend nằm trong `.demo/pgdata`, trạng thái blockchain nằm trong `.demo/anvil-state.json`; cả hai được Git bỏ qua và được nạp lại khi mở demo lần sau. Để dừng các dịch vụ, nhấn `Ctrl+C` trong cửa sổ đang chạy `pnpm demo`.
+Mở **http://127.0.0.1:5173**. Ứng dụng vào thẳng vai trò **An**; đổi sang Bình hoặc Chi bằng nút **Đổi vai trò ▾** trên thanh đầu trang. Lần đầu dùng mỗi vai trò, ký xác minh ví demo bằng nút trên trang. Các tài khoản có sẵn ETH trên Anvil; quỹ và phiếu bầu vẫn là giao dịch trên blockchain cục bộ. Dữ liệu backend nằm trong `.demo/pgdata`, trạng thái blockchain nằm trong `.demo/anvil-state.json`; cả hai được Git bỏ qua và được nạp lại khi mở demo lần sau. Để dừng các dịch vụ, nhấn `Ctrl+C` trong cửa sổ đang chạy `pnpm demo`.
 
-Chờ đến khi terminal hiện `DFund demo is ready`. Nếu chạy lại khi phiên cũ còn mở, lệnh sẽ báo cổng 8545, 3001 hoặc 5173 đang được sử dụng; hãy dừng phiên cũ bằng `Ctrl+C` rồi chạy lại. Không mở cổng RPC 8545 trong trình duyệt; trang web nằm ở cổng 5173.
+Chờ đến khi terminal hiện `DFund demo is ready`. Nếu lệnh báo cổng 8545, 3001 hoặc 5173 đang được sử dụng (thường do một phiên demo cũ vẫn chạy ở cửa sổ khác hoặc chưa tắt hẳn), chạy `pnpm demo:stop` rồi `pnpm demo` lại. `demo:stop` chỉ dừng tiến trình anvil/node đang giữ các cổng đó. Không mở cổng RPC 8545 trong trình duyệt; trang web nằm ở cổng 5173.
 
 Chạy `pnpm test:local` khi muốn tự động kiểm thử luồng ba thành viên từ đăng nhập đến giải ngân; lệnh sẽ tự mở và dừng các dịch vụ cần thiết.
 
-Nếu đã clone mà thiếu thư viện contract: `git submodule update --init --recursive`. Script demo tự build và triển khai contract khi chạy lần đầu, sau đó dùng lại địa chỉ contract cục bộ đã lưu trong `deployments/local.json`.
+Nếu đã clone mà thiếu thư viện contract: `git submodule update --init --recursive`. Mỗi lần chạy, script demo build lại contract (tăng dần, gần như tức thì khi không đổi gì), triển khai ở lần đầu, sau đó dùng lại địa chỉ đã lưu trong `deployments/local.json`.
+
+**Khi sửa contract:** các quỹ đã tạo trên Anvil vẫn chạy luật cũ. `pnpm demo` sẽ phát hiện điều này và dừng lại kèm hướng dẫn; chạy `pnpm demo:reset` để xóa dữ liệu demo cục bộ (chuỗi Anvil, PGlite, địa chỉ contract) rồi `pnpm demo` lại. Nên reset một lần trước buổi trình bày để bắt đầu từ trạng thái sạch.
 
 ### Kịch bản trình bày ngắn
 
-1. Chọn **An**, tạo quỹ, tạo liên kết mời và sao chép liên kết.
-2. Đăng xuất, chọn **Bình**, mở liên kết trong cùng trình duyệt và xác nhận. Làm tương tự với **Chi** nếu muốn quỹ ba người.
-3. Quay lại **An**, cập nhật danh sách, chọn ngưỡng đa số rồi triển khai quỹ.
-4. Vào quỹ, mint tUSD thử nghiệm, góp tiền và tạo đề xuất chi. Chuyển sang thành viên khác để bỏ phiếu, sau đó thực thi và xem lịch sử. `pnpm --filter @dfund/backend smoke:local` có thể chạy ở cửa sổ khác khi demo đang mở để tự kiểm tra toàn bộ luồng.
+1. Ở vai trò **An**, tạo quỹ, bấm **Tạo liên kết mời** hai lần (mỗi người được mời cần một liên kết riêng).
+2. Bên cạnh liên kết đầu, bấm **Mở với vai trò Bình** rồi **Xác nhận tham gia**, sau đó **Quay lại vai trò An**. Làm tương tự với **Chi** ở liên kết thứ hai. (Trên máy thật, người được mời chỉ cần mở liên kết.)
+3. Ở trang bản nháp, danh sách tự cập nhật; kiểm tra ngưỡng đa số rồi **Ký và triển khai quỹ**. Hộp xác nhận hiện đầy đủ địa chỉ từng thành viên.
+4. Vào quỹ, nhận 100 tUSD thử nghiệm, góp tiền (theo dõi 2 giao dịch approve → góp trong khung tiến trình), tạo đề xuất chi. **Đổi vai trò ▾** để bỏ phiếu; trang đề xuất tự cập nhật phiếu của người khác. Chỉ người đã bỏ phiếu đồng ý mới thực thi được. Xem **Lịch sử** và **Xác minh**.
+5. Nhánh không thành công: tạo đề xuất thứ hai và cho hai người từ chối (**Bị bác**), hoặc bấm **⏩ Tua tới sau hạn bỏ phiếu** ở trang đề xuất để thấy trạng thái **Hết hạn** ngay (công cụ này chỉ có trên Anvil cục bộ).
+
+`pnpm --filter @dfund/backend smoke:local` có thể chạy ở cửa sổ khác khi demo đang mở để tự kiểm tra toàn bộ luồng, gồm cả nhánh bị bác.
 
 Các khóa ví Anvil trong demo là khóa thử nghiệm công khai. Chỉ dùng chế độ này trên máy cá nhân và không chuyển tài sản thật vào các địa chỉ demo.
 
@@ -200,10 +205,11 @@ Dự án đã có các phần sau trong mã nguồn:
 |---|---|
 | Contract | `TestUSD`, `FundFactory`, `CommunityFund`; kiểm thử đóng góp, bỏ phiếu, chi tiền và tình huống biên |
 | Backend | Xác minh chữ ký ví, phiên đăng nhập, bản nháp, lời mời, xác thực giao dịch triển khai và đồng bộ sự kiện |
-| Web | Chọn vai trò demo, tạo quỹ, góp token, đề xuất, bỏ phiếu, thực thi, lịch sử và đối chiếu trên chuỗi |
+| Web | Đổi vai trò demo, tạo quỹ, góp token, số tiền từng người góp, đề xuất, phiếu của từng thành viên, thực thi, lịch sử có bộ lọc và đối chiếu trên chuỗi |
+| Dùng chung | `packages/shared`: ABI contract, định dạng tUSD, quy tắc ngưỡng đa số (có unit test) |
 | Hạ tầng | Anvil + PGlite cục bộ, PostgreSQL Docker Compose tùy chọn, CI kiểm tra chất lượng mã và contract |
 
-**Demo cục bộ đã được kiểm thử đầu cuối** bằng ba ví Anvil: đăng nhập ký ví, tạo quỹ và nhận mời, triển khai quỹ, mint/góp token, đề xuất, hai phiếu duyệt, thực thi một lần, đối chiếu số dư người nhận và lịch sử sự kiện đã đồng bộ. Chế độ Base Sepolia/Privy vẫn là cấu hình tùy chọn, chưa được kiểm thử trên mạng thật.
+**Demo cục bộ đã được kiểm thử đầu cuối** bằng ba ví Anvil: đăng nhập ký ví, tạo quỹ và nhận mời, triển khai quỹ, mint/góp token, đề xuất, hai phiếu duyệt, chặn người chưa đồng ý thực thi, thực thi một lần, một đề xuất bị bác, đối chiếu số dư người nhận và lịch sử sự kiện đã đồng bộ. Chế độ Base Sepolia/Privy vẫn là cấu hình tùy chọn, chưa được kiểm thử trên mạng thật.
 
 ## Quy trình phát triển
 
