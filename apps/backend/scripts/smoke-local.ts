@@ -7,7 +7,9 @@ import {
   http,
   parseAbi,
   type Address,
+  type PublicClient,
 } from "viem";
+import { auditFund } from "@dfund/shared";
 import { mnemonicToAccount } from "viem/accounts";
 import { foundry } from "viem/chains";
 
@@ -267,4 +269,14 @@ if (!executed || history.events.length < 14)
   );
 if (history.events.some((event) => !event.block_time))
   throw new Error("Indexed events are missing block timestamps");
+// The independent audit reads only the chain, so it must agree with everything above.
+const audit = await auditFund(publicClient as unknown as PublicClient, fund);
+const broken = audit.checks.filter((check) => !check.ok);
+if (broken.length)
+  throw new Error(
+    `Independent audit failed: ${broken.map((c) => `${c.id}: ${c.detail}`).join("; ")}`,
+  );
+console.log(
+  `Independent audit passed ${audit.checks.length} checks over ${audit.events.length} events.`,
+);
 console.log(`Local end-to-end smoke passed. Fund: ${fund}`);

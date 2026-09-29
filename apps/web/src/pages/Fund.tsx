@@ -464,8 +464,8 @@ export function FundPage({ wallet }: { wallet: EvmWallet }) {
                   placeholder="0x…"
                 />
                 <small className="field-help">
-                  Người này thành thành viên ngay khi đề xuất được thực thi, không cần lời mời. Quỹ
-                  tối đa 20 thành viên.
+                  Người này trở thành thành viên ngay khi đề xuất được thực thi, không cần lời mời.
+                  Quỹ tối đa 20 thành viên.
                 </small>
               </label>
             )}
@@ -731,6 +731,9 @@ export function FundPage({ wallet }: { wallet: EvmWallet }) {
           >
             ↻ Đọc lại từ blockchain
           </button>{" "}
+          <Link className="secondary-link" to={`/audit/${address}`}>
+            Mở trang kiểm chứng độc lập (không qua máy chủ) →
+          </Link>{" "}
           {explorer && (
             <ExplorerLink type="address" value={address}>
               Kiểm tra trên explorer

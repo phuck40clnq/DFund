@@ -12,6 +12,7 @@
     "deploy:testnet": "tsx scripts/deploy.ts",
     "deploy:local": "tsx scripts/deploy-local.ts",
     "smoke:local": "tsx scripts/smoke-local.ts",
+    "verify:fund": "tsx scripts/verify-fund.ts",
     "typecheck": "tsc --noEmit",
     "test": "tsx --test src/*.test.ts"
   },

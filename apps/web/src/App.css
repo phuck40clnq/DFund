@@ -1274,3 +1274,48 @@ textarea {
 .danger-zone h3 {
   margin: 0 0 6px;
 }
+
+.audit-checks {
+  display: grid;
+  gap: 8px;
+}
+
+.audit-check {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+}
+
+.audit-check > span {
+  font-weight: 800;
+  line-height: 1.4;
+}
+
+.audit-check.ok > span {
+  color: var(--green, #1f9d55);
+}
+
+.audit-check.bad {
+  border-color: var(--red, #d64545);
+}
+
+.audit-check.bad > span {
+  color: var(--red, #d64545);
+}
+
+.audit-check small {
+  display: block;
+  color: var(--muted, #6b7280);
+  overflow-wrap: anywhere;
+}
+
+.proposal-row.static {
+  cursor: default;
+}
+
+.secondary-link {
+  font-weight: 600;
+}

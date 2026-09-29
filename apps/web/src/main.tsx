@@ -6,6 +6,7 @@ import { baseSepolia } from "viem/chains";
 import "./index.css";
 import App from "./App.tsx";
 import { DemoApp } from "./DemoApp.tsx";
+import { AuditGate } from "./AuditGate.tsx";
 import { localDemo } from "./chain.ts";
 
 const appId = import.meta.env.VITE_PRIVY_APP_ID;
@@ -13,7 +14,9 @@ createRoot(document.getElementById("root")!).render(
   <StrictMode>
     {localDemo ? (
       <BrowserRouter>
-        <DemoApp />
+        <AuditGate>
+          <DemoApp />
+        </AuditGate>
       </BrowserRouter>
     ) : appId ? (
       <PrivyProvider
@@ -27,7 +30,9 @@ createRoot(document.getElementById("root")!).render(
         }}
       >
         <BrowserRouter>
-          <App />
+          <AuditGate>
+            <App />
+          </AuditGate>
         </BrowserRouter>
       </PrivyProvider>
     ) : (
