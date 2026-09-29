@@ -16,6 +16,8 @@
   },
   "scripts": {
     "demo": "node scripts/demo.mjs",
+    "demo:reset": "node scripts/demo-reset.mjs",
+    "demo:stop": "node scripts/demo-stop.mjs",
     "test:local": "node scripts/demo.mjs --smoke",
     "prepare": "husky",
     "build": "pnpm -r --if-present build",
@@ -27,7 +29,7 @@
     "format:check": "prettier --check --ignore-unknown apps packages infra scripts .github \"*.{json,yaml,js}\"",
     "test": "pnpm -r --if-present test",
     "test:contracts": "cd contracts && forge test",
-    "check": "pnpm typecheck && pnpm lint && pnpm lint:contracts && pnpm format:check && pnpm test:contracts && pnpm build",
+    "check": "pnpm typecheck && pnpm lint && pnpm lint:contracts && pnpm format:check && pnpm test && pnpm test:contracts && pnpm build",
     "dev:backend": "pnpm --filter @dfund/backend dev",
     "dev:web": "pnpm --filter @dfund/web dev"
   },

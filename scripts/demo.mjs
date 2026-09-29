@@ -22,7 +22,8 @@ async function assertPortAvailable(port) {
       if (error.code === "EADDRINUSE") {
         rejectCheck(
           new Error(
-            `Port ${port} is already in use. Stop the existing demo or service, then run pnpm demo again.`,
+            `Port ${port} is already in use, usually by a demo that is still running in another terminal. ` +
+              `Run pnpm demo:stop, then pnpm demo again.`,
           ),
         );
       } else rejectCheck(error);
@@ -70,6 +71,9 @@ async function waitFor(url, options, child) {
 async function stop() {
   for (const child of children.reverse()) {
     if (child.killed || child.exitCode !== null) continue;
+    // Killing on Windows is a hard terminate, so give Anvil one --state-interval to flush the
+    // latest blocks; otherwise PGlite keeps records of transactions the chain has forgotten.
+    if (child.isAnvil) await new Promise((resolveWait) => setTimeout(resolveWait, 1500));
     if (windows && child.isPnpm && child.pid) {
       await new Promise((resolveStop) => {
         const killer = spawn("taskkill", ["/PID", String(child.pid), "/T", "/F"], {
@@ -109,10 +113,11 @@ try {
       "--state",
       resolve(demoDir, "anvil-state.json"),
       "--state-interval",
-      "5",
+      "1",
     ],
     { env: { ...process.env, RUST_LOG: "error" } },
   );
+  anvilProcess.isAnvil = true;
   await waitFor(
     "http://127.0.0.1:8545",
     {
@@ -123,14 +128,10 @@ try {
     anvilProcess,
   );
   if (anvilProcess.exitCode !== null) throw new Error("Anvil stopped during startup");
-  if (
-    !["TestUSD", "FundFactory"].every((name) =>
-      existsSync(resolve(root, `contracts/out/${name}.sol/${name}.json`)),
-    )
-  ) {
-    const forgeArgs = ["build", ...(existsSync(solcBinary) ? ["--use", solcBinary] : [])];
-    await run(forge, forgeArgs, { cwd: resolve(root, "contracts") });
-  }
+  // Forge builds incrementally, so this is instant when sources are unchanged and keeps the
+  // artifacts from drifting behind contract edits.
+  const forgeArgs = ["build", ...(existsSync(solcBinary) ? ["--use", solcBinary] : [])];
+  await run(forge, forgeArgs, { cwd: resolve(root, "contracts") });
   await run(pnpm, ["--filter", "@dfund/backend", "deploy:local"]);
   const deployment = JSON.parse(readFileSync(resolve(root, "deployments/local.json"), "utf8"));
   const backend = start(pnpm, ["--filter", "@dfund/backend", "start"], {
@@ -142,10 +143,8 @@ try {
       WEB_ORIGIN: "http://127.0.0.1:5173",
     },
   });
-  await new Promise((resolveWait) => setTimeout(resolveWait, 3000));
-  if (backend.exitCode !== null) throw new Error("Backend stopped during startup");
+  await waitFor("http://127.0.0.1:3001/health", {}, backend);
   if (process.argv.includes("--smoke")) {
-    await new Promise((resolveWait) => setTimeout(resolveWait, 3000));
     await run(pnpm, ["--filter", "@dfund/backend", "smoke:local"]);
   } else {
     const web = start(
@@ -160,8 +159,7 @@ try {
         },
       },
     );
-    await new Promise((resolveWait) => setTimeout(resolveWait, 3000));
-    if (web.exitCode !== null) throw new Error("Web stopped during startup");
+    await waitFor("http://127.0.0.1:5173", {}, web);
     console.log(
       "\nDFund demo is ready: http://127.0.0.1:5173\nPress Ctrl+C to stop all services.\n",
     );
