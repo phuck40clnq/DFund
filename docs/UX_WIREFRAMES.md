@@ -1,6 +1,6 @@
 # DFund — wireframe và nguyên tắc giao diện
 
-Bản phác thảo cấu trúc, 26/09/2026. Quy tắc nghiệp vụ nằm ở [PRODUCT_SPEC.md](PRODUCT_SPEC.md). Bản demo cục bộ hiện dùng màn hình chọn An/Bình/Chi thay cho đăng nhập Google; ví dụ Base Sepolia/Privy bên dưới mô tả hướng mở rộng tùy chọn.
+Bản phác thảo cấu trúc, cập nhật 29/09/2026. Quy tắc nghiệp vụ nằm ở [PRODUCT_SPEC.md](PRODUCT_SPEC.md). Bản demo cục bộ hiện dùng màn hình chọn An/Bình/Chi thay cho đăng nhập Google; ví dụ Base Sepolia/Privy bên dưới mô tả hướng mở rộng tùy chọn.
 
 ## Khung giao diện chung
 
@@ -37,7 +37,7 @@ Số dư on-chain     Quy tắc M/N     Thành viên     Đề xuất chờ
 Hoạt động gần đây
 ```
 
-**Desktop:** số dư và hành động ở phần đầu; cột lớn cho đề xuất, cột nhỏ cho thành viên và hoạt động. **Mobile:** số dư → hành động → đề xuất → hoạt động → thành viên. Tab trong quỹ gồm **Tổng quan**, **Đề xuất**, **Thành viên**, **Xác minh**. Nếu dữ liệu backend chậm hơn chuỗi, hiển thị thời điểm đồng bộ và nút **Đọc lại từ blockchain**.
+**Desktop:** số dư và hành động ở phần đầu; cột lớn cho đề xuất, cột nhỏ cho thành viên và hoạt động. **Mobile:** số dư → hành động → đề xuất → hoạt động → thành viên. Tab trong quỹ gồm **Tổng quan**, **Đề xuất**, **Thành viên**, **Lịch sử**, **Xác minh**. Nếu dữ liệu backend chậm hơn chuỗi, hiển thị thời điểm đồng bộ và nút **Đọc lại từ blockchain**.
 
 ## 5. Góp tiền
 
@@ -56,6 +56,18 @@ Một hộp thao tác có số dư ví, số dư quỹ, số dư gas, ô số ti
 **Lịch sử:** dòng thời gian có loại hoạt động, người thực hiện, thời điểm, số tUSD nếu có, trạng thái và liên kết explorer. Bộ lọc cho góp tiền, đề xuất, phiếu bầu, chi tiền. **Xác minh:** thẻ so sánh dữ liệu ứng dụng với dữ liệu đọc trực tiếp từ contract cho địa chỉ quỹ, token, số dư, M/N, thành viên và trạng thái đề xuất; ghi thời điểm đọc gần nhất. Nếu lệch, chỉ rõ trường nào lệch và đưa nút tải lại, không âm thầm ghi đè.
 
 **Desktop:** bảng/dòng thời gian và bộ lọc ngang; **mobile:** thẻ một cột, bộ lọc gọn. Trường hợp chưa có hoạt động có giải thích và đường quay về tổng quan quỹ.
+
+## 8. Quản trị quỹ và rời quỹ
+
+**Tạo đề xuất** có ô chọn loại: chi tiền, thêm thành viên, loại thành viên, đổi ngưỡng duyệt. Ô nhập thay đổi theo loại (người nhận + số tiền; địa chỉ ví; danh sách thành viên; số phiếu mới với khoảng hợp lệ). Với ba loại đổi luật, có dòng cảnh báo cố định: “khi thực thi, mọi đề xuất khác đang mở sẽ bị thay thế”. Hộp xác nhận nêu tên loại và hậu quả.
+
+**Chi tiết đề xuất** với loại đổi luật hiện một câu tóm tắt thay cho số tiền lớn. Trạng thái **Bị thay thế** có thông báo giải thích vì sao phiếu cũ không còn giá trị và gợi ý tạo đề xuất mới.
+
+**Tab Thành viên** hiện từng thành viên (đánh dấu “bạn”), số đã góp, nút tắt **Đề xuất thêm thành viên** / **Đề xuất đổi ngưỡng duyệt**, và một khung **Rời quỹ** viền đỏ nêu rõ số tiền sẽ nhận lại. Khung bị vô hiệu hóa kèm lý do khi quỹ chỉ còn 2 người. Người không còn là thành viên vẫn xem được quỹ nhưng mọi nút thao tác bị khóa.
+
+## 9. Trang kiểm chứng công khai
+
+`/audit/<địa chỉ quỹ>`, không cần đăng nhập, không gọi máy chủ DFund. Đầu trang là một thông báo tổng: xanh khi mọi kiểm tra đạt, đỏ khi có kiểm tra hỏng. Tiếp theo là ba số chính (số dư, M/N, số đề xuất), danh sách kiểm tra với ✔/✖ và giải thích từng dòng, thông tin contract kèm lệnh `pnpm verify:fund`, thành viên, đề xuất và nhật ký sự kiện. **Mobile:** một cột, địa chỉ dài tự xuống dòng, không cuộn ngang.
 
 ## Hệ thống thành phần cần thiết khi thiết kế hình ảnh
 

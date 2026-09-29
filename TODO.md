@@ -1,11 +1,11 @@
 # TODO — DFund
 
-Cập nhật: 27/09/2026. Phạm vi demo đã đổi theo yêu cầu: **chạy hoàn toàn cục bộ để trình bày với thầy**. Không cần faucet, ETH thật, Privy app hay triển khai Base Sepolia. Các mục mạng công khai trước đây không còn là điều kiện hoàn thiện đồ án.
+Cập nhật: 29/09/2026. Phạm vi demo đã đổi theo yêu cầu: **chạy hoàn toàn cục bộ để trình bày với thầy**. Không cần faucet, ETH thật, Privy app hay triển khai Base Sepolia. Các mục mạng công khai trước đây không còn là điều kiện hoàn thiện đồ án.
 
 ## Đã làm
 
 - [x] Đọc codebase ban đầu, viết đặc tả sản phẩm và wireframe tiếng Việt trong `docs/`.
-- [x] Xây `TestUSD`, `FundFactory`, `CommunityFund`; quỹ có thành viên cố định, ngưỡng đa số, đóng góp, đề xuất, một phiếu mỗi người và thực thi chi đúng một lần.
+- [x] Xây `TestUSD`, `FundFactory`, `CommunityFund`; quỹ có ngưỡng đa số, đóng góp, đề xuất, một phiếu mỗi người và thực thi chi đúng một lần.
 - [x] Kiểm thử Foundry cho các luồng và tình huống biên: 15/15 test qua, kiểm thử fuzz 256 mẫu.
 - [x] Xây backend xác minh chữ ký ví, phiên đăng nhập, bản nháp, tạo/nhận/hủy lời mời, xác thực giao dịch triển khai và đồng bộ sự kiện blockchain.
 - [x] Xây giao diện responsive cho đăng nhập, tạo quỹ, lời mời, mint/góp token, đề xuất, bỏ phiếu, thực thi, lịch sử và xác minh dữ liệu trên chuỗi.
@@ -37,6 +37,14 @@ Cập nhật: 27/09/2026. Phạm vi demo đã đổi theo yêu cầu: **chạy h
   - Tự làm mới dữ liệu quỹ, đề xuất, lịch sử và bản nháp; nút tua thời gian (chỉ Anvil) để demo trạng thái Hết hạn; nút "Mở với vai trò Bình/Chi" cho liên kết mời; ví demo tự ký xác minh khi đổi vai trò.
   - Sao chép có phương án dự phòng (mở demo qua IP LAN), nhãn sao chép gọn, tab và lịch sử không vỡ trên mobile, trang chủ có số dư/đề xuất chờ/tìm kiếm, thanh tiến độ phiếu, thời gian còn lại theo đồng hồ chuỗi.
   - `pnpm demo:stop` dừng phiên demo còn giữ cổng; `demo:reset` tự dừng trước khi xóa dữ liệu.
+
+- [x] 29/09/2026, nâng cấp để dự án là một sản phẩm blockchain rõ ràng hơn một "ví đa chữ ký cho nhóm bạn":
+  - Contract: thêm/loại thành viên và đổi ngưỡng bằng đề xuất bỏ phiếu; `leave()` rút phần theo tỷ lệ số đã góp, người bị loại cũng được hoàn tiền; đề xuất cũ chuyển sang "Bị thay thế" khi luật đổi; thêm thành viên tự nâng ngưỡng để luôn là đa số tuyệt đối.
+  - Kiểm thử contract: 25 test đơn vị + fuzz, bộ test bất biến ngẫu nhiên (7 bất biến), Slither, báo cáo `contracts/SECURITY_REVIEW.md`. Lỗi ngưỡng khi thêm thành viên do kiểm thử giao diện phát hiện đã được sửa và có test hồi quy.
+  - Backend: danh sách thành viên và quyền truy cập luôn đối chiếu với `members()` trên chuỗi; giới hạn đăng nhập nới lỏng ở chế độ demo cục bộ.
+  - Kiểm chứng độc lập: `packages/shared/src/audit.ts` (13 test), trang công khai `/audit/<địa chỉ>` không cần đăng nhập, lệnh `pnpm verify:fund`, và `test:local` tự chạy bộ kiểm chứng.
+  - Giao diện: chọn loại đề xuất, tab Thành viên có "Rời quỹ", trạng thái "Bị thay thế", lịch sử có sự kiện mới. `pnpm test:ui` chạy trình duyệt thật qua toàn bộ luồng, gồm mobile 390 px.
+  - Tài liệu: `docs/THREAT_MODEL.md`, `docs/TESTING.md`, `docs/DEMO_SCRIPT.md`, `docs/FREE_DEPLOY.md`; cập nhật README và đặc tả.
 
 ## Việc còn lại trước buổi trình bày
 
