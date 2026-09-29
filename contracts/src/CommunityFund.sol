@@ -31,8 +31,6 @@ contract CommunityFund is ReentrancyGuard {
     uint256 public constant MAX_MEMBERS = 20;
     uint256 public constant MIN_VOTING_DURATION = 1 hours;
     uint256 public constant MAX_VOTING_DURATION = 30 days;
-    /// @dev Bounds proposal storage growth so no member can grief future block gas costs by spamming proposals.
-    uint256 public constant MAX_PROPOSALS = 500;
 
     IERC20 public immutable token;
     uint256 public immutable threshold;
@@ -56,7 +54,6 @@ contract CommunityFund is ReentrancyGuard {
     error NotApprover();
     error AlreadyVoted();
     error InsufficientFundBalance();
-    error TooManyProposals();
 
     event Contribution(address indexed member, uint256 amount);
     event ProposalCreated(
@@ -133,6 +130,8 @@ contract CommunityFund is ReentrancyGuard {
         emit Contribution(msg.sender, amount);
     }
 
+    /// @dev Deliberately uncapped: every lookup is by index, so a long proposal list costs other members
+    ///      nothing, while a lifetime cap would let one member exhaust it and strand the remaining balance.
     function createProposal(address recipient, uint256 amount, string calldata description)
         external
         onlyMember
@@ -141,7 +140,6 @@ contract CommunityFund is ReentrancyGuard {
         if (recipient == address(0) || recipient == address(this)) revert InvalidRecipient();
         if (amount == 0) revert InvalidAmount();
         if (bytes(description).length == 0 || bytes(description).length > 280) revert InvalidDescription();
-        if (_proposals.length >= MAX_PROPOSALS) revert TooManyProposals();
         id = _proposals.length;
         uint64 deadline = uint64(block.timestamp + votingDuration);
         _proposals.push(

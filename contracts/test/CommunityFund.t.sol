@@ -188,15 +188,21 @@ contract CommunityFundTest is Test {
         fund.execute(id);
     }
 
-    function test_ProposalCountIsCappedAgainstSpam() public {
-        vm.startPrank(alice);
-        for (uint256 i; i < fund.MAX_PROPOSALS(); ++i) {
-            fund.createProposal(recipient, 1e6, "Repeated ask");
+    function test_ProposalSpamCannotBlockLaterSpending() public {
+        vm.startPrank(bob);
+        for (uint256 i; i < 600; ++i) {
+            fund.createProposal(bob, 1e6, "Repeated ask");
         }
-        vm.expectRevert(CommunityFund.TooManyProposals.selector);
-        fund.createProposal(recipient, 1e6, "One too many");
         vm.stopPrank();
-        assertEq(fund.proposalCount(), fund.MAX_PROPOSALS());
+        uint256 id = _propose(40e6);
+        assertEq(id, 600);
+        vm.prank(alice);
+        fund.vote(id, true);
+        vm.prank(carol);
+        fund.vote(id, true);
+        vm.prank(carol);
+        fund.execute(id);
+        assertEq(token.balanceOf(recipient), 40e6);
     }
 
     function test_InvalidProposalInputsDoNotCreateProposal() public {
