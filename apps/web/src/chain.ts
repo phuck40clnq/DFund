@@ -21,10 +21,12 @@ import {
   factoryAbi,
   formatToken,
   fundAbi,
+  type FundPolicy,
   parseTokenAmount,
   proposalKindLabels,
   proposalStateLabels,
   tokenAbi,
+  voteTypedData,
 } from "@dfund/shared";
 
 export { factoryAbi, fundAbi, tokenAbi, shortAddress } from "@dfund/shared";
@@ -49,7 +51,12 @@ export const publicClient = createPublicClient({
 export async function skipPastDeadline(deadline: bigint) {
   if (!localDemo) throw new Error("Chỉ dùng được trên Anvil cục bộ");
   const block = await publicClient.getBlock({ blockTag: "latest" });
-  const seconds = Number(deadline - block.timestamp) + 1;
+  await skipSeconds(Number(deadline - block.timestamp) + 1);
+}
+
+/** Demo only: moves Anvil's clock forward by `seconds` (if positive) and mines a block. */
+export async function skipSeconds(seconds: number) {
+  if (!localDemo) throw new Error("Chỉ dùng được trên Anvil cục bộ");
   const rpc = publicClient.request as (args: {
     method: string;
     params: unknown[];
@@ -91,6 +98,17 @@ const errorMessages: Record<string, string> = {
     "Thay đổi thành viên không hợp lệ (đã là thành viên, không phải thành viên, hoặc quỹ sẽ không còn ai / vượt 20 người).",
   InvalidThreshold:
     "Ngưỡng duyệt phải là đa số của số thành viên hiện tại và khác ngưỡng đang dùng.",
+  InvalidPolicy:
+    "Chính sách duyệt chi không hợp lệ hoặc trùng với chính sách đang dùng (kiểm tra tỷ lệ, số phiếu, thời gian chờ và phủ quyết).",
+  TimelockDisabled: "Quỹ này không có thời gian chờ nên không cần xếp hàng; thực thi thẳng.",
+  TimelockActive: "Chưa hết thời gian chờ. Hãy quay lại sau khi đồng hồ đếm ngược kết thúc.",
+  MustQueueFirst: "Quỹ có thời gian chờ: cần bấm xếp hàng trước, rồi thực thi sau khi hết giờ chờ.",
+  NotQueued: "Đề xuất không ở trong hàng chờ nên không thể phủ quyết.",
+  VetoDisabled: "Quỹ này không bật quyền phủ quyết.",
+  VetoWindowClosed: "Đã hết thời gian chờ nên không thể phủ quyết nữa.",
+  NotProposer: "Chỉ người tạo đề xuất mới hủy được đề xuất này.",
+  InvalidSignature: "Chữ ký phiếu không hợp lệ. Hãy thử ký lại.",
+  InvalidEvidence: "Chứng từ không hợp lệ (mã băm trống hoặc nhãn dài quá 80 byte).",
   MintAmountExceedsCap: "Số tiền mint vượt quá giới hạn mỗi lần.",
   ERC20InsufficientBalance: "Số dư token không đủ cho giao dịch này.",
   ERC20InsufficientAllowance: "Chưa cấp đủ quyền sử dụng token cho quỹ.",
@@ -198,6 +216,21 @@ export async function send(
   return { hash, receipt };
 }
 
+/** Signs a vote off-chain (EIP-712), so a relayer can submit it and pay the gas. */
+export async function signVote(wallet: EvmWallet, fund: Address, id: bigint, approve: boolean) {
+  const voter = getAddress(wallet.address);
+  const typed = voteTypedData(fund, chain.id, id, approve, voter);
+  if (wallet.localAccount) return wallet.localAccount.signTypedData(typed);
+  if (wallet.chainId !== `eip155:${chain.id}`) await wallet.switchChain(chain.id);
+  const provider = await wallet.getEthereumProvider();
+  const client = createWalletClient({
+    account: voter,
+    chain,
+    transport: custom(provider as Parameters<typeof custom>[0]),
+  });
+  return client.signTypedData(typed);
+}
+
 export function createdFund(
   logs: readonly { address: Address; data: Hex; topics: readonly Hex[] }[],
   factory: Address,
@@ -233,23 +266,49 @@ export async function readFund(address: Address) {
     functionName: "balanceOf",
     args: [address],
   });
-  const epoch = await publicClient.readContract({ address, abi: fundAbi, functionName: "epoch" });
-  return { name, members, threshold, votingDuration, token, proposalCount, balance, epoch };
+  const [epoch, rawPolicy] = await Promise.all([
+    publicClient.readContract({ address, abi: fundAbi, functionName: "epoch" }),
+    publicClient.readContract({ address, abi: fundAbi, functionName: "policy" }),
+  ]);
+  const policy: FundPolicy = {
+    largeSpendBps: Number(rawPolicy[0]),
+    largeThreshold: Number(rawPolicy[1]),
+    timelock: Number(rawPolicy[2]),
+    vetoThreshold: Number(rawPolicy[3]),
+  };
+  return { name, members, threshold, votingDuration, token, proposalCount, balance, epoch, policy };
 }
 
 export async function readProposal(address: Address, id: bigint) {
-  const [proposal, state] = await Promise.all([
+  const [proposal, state, required] = await Promise.all([
     publicClient.readContract({ address, abi: fundAbi, functionName: "getProposal", args: [id] }),
     publicClient.readContract({ address, abi: fundAbi, functionName: "state", args: [id] }),
+    publicClient.readContract({
+      address,
+      abi: fundAbi,
+      functionName: "requiredApprovals",
+      args: [id],
+    }),
   ]);
-  return { proposal, state: Number(state) };
+  return { proposal, state: Number(state), required: Number(required) };
 }
 
 export const stateLabels = proposalStateLabels;
 export const kindLabels = proposalKindLabels;
 
 /** Matches `CommunityFund.Kind`. */
-export const Kind = { Spend: 0, AddMember: 1, RemoveMember: 2, SetThreshold: 3 } as const;
+export const Kind = {
+  Spend: 0,
+  AddMember: 1,
+  RemoveMember: 2,
+  SetThreshold: 3,
+  SetPolicy: 4,
+  ReplaceMember: 5,
+} as const;
+
+/** Reads the wallet address a `ReplaceMember` proposal stores in its `amount` field. */
+export const addressOfValue = (value: bigint): Address =>
+  getAddress(`0x${value.toString(16).padStart(40, "0")}`);
 
 /** Reads each member's running contribution total straight from the contract. */
 export async function readContributions(address: Address, members: readonly Address[]) {

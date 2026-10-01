@@ -30,8 +30,8 @@ export function ConfirmHost() {
         <h2 id="confirm-title">{request.title}</h2>
         {request.rows && (
           <div className="review-grid">
-            {request.rows.map(([label, value]) => (
-              <span key={label} className="contents">
+            {request.rows.map(([label, value], index) => (
+              <span key={`${index}-${label}`} className="contents">
                 <span>{label}</span>
                 <strong>{value}</strong>
               </span>

@@ -1,6 +1,6 @@
 // Real-browser end-to-end test. Expects the demo stack (pnpm demo) to be running and empty;
 // `pnpm test:ui` starts a clean one, runs this file and stops everything.
-import { existsSync, mkdirSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import puppeteer from "puppeteer-core";
 
@@ -86,6 +86,15 @@ async function fill(page, label, value) {
 
 async function choose(page, label, optionText) {
   const select = await control(page, label);
+  // Names load a moment after the page itself, so wait for the option instead of assuming it is there.
+  await page
+    .waitForFunction(
+      (el, t) => [...el.options].some((option) => option.textContent.includes(t)),
+      { timeout: 15_000 },
+      select,
+      optionText,
+    )
+    .catch(() => undefined);
   const value = await select.evaluate(
     (el, t) => [...el.options].find((option) => option.textContent.includes(t))?.value,
     optionText,
@@ -324,6 +333,33 @@ try {
   await waitText(page, "3 / 3");
   log("Loại thành viên bằng bỏ phiếu: còn 3 thành viên, ngưỡng 3 / 3");
 
+  console.log("4a. Khôi phục ví thành viên");
+  await propose(AN, "Thay ví thành viên", [
+    ["select:Thành viên mất ví", "Chi"],
+    ["Địa chỉ ví mới của họ", NEWCOMER],
+  ]);
+  await shot(page, "proposal-form-replace");
+  await submitProposal();
+  await vote(AN, 5, true);
+  await vote(BINH, 5, true);
+  await open(page, AN, `${fundPath}/proposal/5`);
+  await waitText(page, "Đã duyệt, chờ chi");
+  await click(page, "button", "Xếp hàng chờ thực thi");
+  await sign(page, ["Thời gian chờ", "3 ngày"]);
+  await done(page, "Đã xếp hàng");
+  await open(page, CHI, "/");
+  await waitText(page, "Việc cần làm");
+  await waitText(page, "Ví của bạn đang bị đề xuất thay");
+  await shot(page, "inbox-recovery");
+  log("Hộp 'Việc cần làm' báo cho Chi biết ví của họ đang bị đề xuất thay");
+  await open(page, CHI, `${fundPath}/proposal/5`);
+  await waitText(page, "Đây là ví CỦA BẠN");
+  await click(page, "button", "Phủ quyết đề xuất");
+  await sign(page, ["Phủ quyết"]);
+  await done(page, "Phiếu phủ quyết của bạn đã được ghi");
+  await waitText(page, "Bị phủ quyết");
+  log("Chủ ví phủ quyết một mình việc thay ví của mình");
+
   await open(page, CHI, `${fundPath}?tab=members`);
   await waitText(page, "Rời quỹ");
   await shot(page, "members-leave");
@@ -339,6 +375,113 @@ try {
   await waitText(page, "2 / 2");
   log("Chi rời quỹ nhận lại phần của mình; ngưỡng tự về 2 / 2; Chi chỉ còn quyền xem");
 
+  console.log("4b. Chính sách duyệt chi: thời gian chờ, phủ quyết, hủy");
+  // The fund starts without extra rules. Two members vote in the "Cân bằng" policy (24 h wait, 1 veto).
+  await propose(AN, "Đổi chính sách duyệt chi", []);
+  await click(page, "button", "Cân bằng");
+  await waitText(page, "chờ 1 ngày");
+  await shot(page, "proposal-form-policy");
+  await submitProposal();
+  await vote(AN, 6, true);
+  await vote(BINH, 6, true);
+  await execute(AN, 6, "Đã thực thi");
+  await open(page, AN, `${fundPath}?tab=members`);
+  await waitText(page, "Chính sách duyệt chi hiện tại");
+  await waitText(page, "phải chờ 1 ngày");
+  log("Đổi chính sách bằng bỏ phiếu: chờ 1 ngày, 1 phiếu phủ quyết");
+
+  // A vetoed payout: approved, queued, then blocked by Bình.
+  await propose(AN, "Chi tiền", [
+    ["select:Người nhận", "Bình"],
+    ["Số tiền tUSD", "1"],
+  ]);
+  await submitProposal();
+  await vote(AN, 7, true);
+  await vote(BINH, 7, true);
+  await open(page, AN, `${fundPath}/proposal/7`);
+  await waitText(page, "Đã duyệt, chờ chi");
+  await click(page, "button", "Xếp hàng chờ thực thi");
+  await sign(page, ["Thời gian chờ"]);
+  await done(page, "Đã xếp hàng");
+  await waitText(page, "Đang chờ thực thi");
+  await shot(page, "proposal-queued");
+  await open(page, BINH, `${fundPath}/proposal/7`);
+  await click(page, "button", "Phủ quyết đề xuất");
+  await sign(page, ["Phủ quyết"]);
+  await done(page, "Phiếu phủ quyết của bạn đã được ghi");
+  await waitText(page, "Bị phủ quyết");
+  await shot(page, "proposal-vetoed");
+  log("Khoản chi bị phủ quyết trong thời gian chờ");
+
+  // A payout that waits out its timelock, then executes.
+  await propose(AN, "Chi tiền", [
+    ["select:Người nhận", "Bình"],
+    ["Số tiền tUSD", "1"],
+  ]);
+  await submitProposal();
+  await vote(AN, 8, true);
+  // Bình votes without paying gas: signs, and the server's relayer submits it.
+  await open(page, BINH, `${fundPath}/proposal/8`);
+  await click(page, "span", "Ký không tốn gas");
+  await click(page, "button", "Đồng ý");
+  await sign(page, ["Máy chủ trả hộ"]);
+  await done(page, "Bạn không tốn gas");
+  log("Phiếu ký không tốn gas được máy chủ gửi hộ");
+  await open(page, AN, `${fundPath}/proposal/8`);
+  await click(page, "button", "Xếp hàng chờ thực thi");
+  await sign(page);
+  await done(page, "Đã xếp hàng");
+  await page.waitForFunction(
+    () =>
+      [...document.querySelectorAll("button")].some(
+        (button) => button.textContent.includes("Thực thi") && button.disabled,
+      ),
+    { timeout: 15_000 },
+  );
+  log("Trong thời gian chờ, nút Thực thi bị khóa");
+  await click(page, "button", "Tua tới hết thời gian chờ");
+  await done(page, "Đã tua thời gian tới hết thời gian chờ");
+  await click(page, "button", "Thực thi khoản chi");
+  await sign(page);
+  await done(page, "Đã chi 1 tUSD");
+  log("Hết thời gian chờ, khoản chi được thực thi");
+
+  // Evidence: the file is stored on the server, its SHA-256 is anchored on-chain.
+  const receiptPath = resolve(shots, "hoa-don.txt");
+  writeFileSync(receiptPath, "Hóa đơn thử nghiệm: 1 tUSD", "utf8");
+  await open(page, AN, `${fundPath}/proposal/8`);
+  await (await page.$(".evidence-form input[type=file]")).uploadFile(receiptPath);
+  await fill(page, "Nhãn", "Hóa đơn thử nghiệm");
+  await click(page, "button", "Đính kèm chứng từ");
+  await sign(page, ["SHA-256"]);
+  await done(page, "Đã đính kèm chứng từ");
+  await waitText(page, "Tải về và kiểm tra");
+  await click(page, "button", "Tải về và kiểm tra");
+  await waitText(page, "Khớp mã băm trên chuỗi");
+  await shot(page, "proposal-evidence");
+  log("Chứng từ được neo mã băm trên chuỗi và kiểm tra khớp khi tải về");
+
+  // The proposer can withdraw a proposal.
+  await propose(AN, "Chi tiền", [
+    ["select:Người nhận", "Bình"],
+    ["Số tiền tUSD", "2"],
+  ]);
+  await submitProposal();
+  await open(page, AN, `${fundPath}/proposal/9`);
+  await click(page, "button", "Hủy đề xuất này");
+  await sign(page);
+  await done(page, "Đã hủy đề xuất");
+  await waitText(page, "Người đề xuất đã hủy");
+  log("Người đề xuất hủy được đề xuất của mình");
+
+  console.log("4c. Báo cáo");
+  await open(page, AN, `${fundPath}?tab=report`);
+  await waitText(page, "Xuất CSV toàn bộ lịch sử");
+  await waitText(page, "Đóng góp của từng thành viên");
+  await page.waitForSelector("svg.report-chart rect.chart-bar", { timeout: 15_000 });
+  await shot(page, "report");
+  log("Tab Báo cáo: tổng kết, biểu đồ đóng góp và số dư, xuất CSV");
+
   console.log("5. Trang kiểm chứng công khai (không đăng nhập)");
   const anonymous = await browser.createBrowserContext();
   const audit = await anonymous.newPage();
@@ -349,7 +492,7 @@ try {
     ok: document.querySelectorAll(".audit-check.ok").length,
     bad: document.querySelectorAll(".audit-check.bad").length,
   }));
-  if (counts.bad !== 0 || counts.ok < 8)
+  if (counts.bad !== 0 || counts.ok < 12)
     throw new Error(`Kiểm chứng độc lập: ${counts.ok} đạt, ${counts.bad} không đạt`);
   await shot(audit, "audit-desktop");
   log(`Kiểm chứng độc lập: ${counts.ok} kiểm tra đều đạt, không cần đăng nhập`);
@@ -367,6 +510,7 @@ try {
     [`${fundPath}?tab=proposals`, "Tạo đề xuất", "đề xuất"],
     [`${fundPath}?tab=members`, "Thành viên và quy tắc", "thành viên"],
     [`${fundPath}?tab=history`, "Lịch sử trên blockchain", "lịch sử"],
+    [`${fundPath}?tab=report`, "Tổng kết", "báo cáo"],
     [`${fundPath}/proposal/1`, "Bị thay thế", "chi tiết đề xuất"],
   ]) {
     await open(page, AN, path);

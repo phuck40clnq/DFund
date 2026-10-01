@@ -30,6 +30,22 @@ function describe(event: FundEvent) {
       return `${shortAddress(event.member)} ${event.voluntary ? "rời quỹ" : "bị loại"}, nhận lại ${money(event.refund)}`;
     case "ThresholdChanged":
       return `Ngưỡng duyệt là ${event.threshold} phiếu`;
+    case "ProposalQueued":
+      return `${shortAddress(event.member)} xếp hàng #${event.id}, cần ${event.required} phiếu`;
+    case "VetoCast":
+      return `${shortAddress(event.member)} phủ quyết #${event.id} (${event.vetoes} phiếu)`;
+    case "ProposalCancelled":
+      return `${shortAddress(event.proposer)} hủy #${event.id}`;
+    case "PolicyChanged":
+      return `Chính sách: ${
+        event.policy.largeSpendBps
+          ? `chi trên ${event.policy.largeSpendBps / 100}% cần ${event.policy.largeThreshold} phiếu`
+          : "không phân tầng"
+      }, ${event.policy.timelock ? `chờ ${formatDuration(event.policy.timelock)}` : "không chờ"}, ${
+        event.policy.vetoThreshold
+          ? `${event.policy.vetoThreshold} phiếu phủ quyết`
+          : "không phủ quyết"
+      }`;
   }
 }
 
@@ -134,7 +150,12 @@ export function AuditPage() {
                 <strong>
                   {report.threshold.toString()} / {report.members.length}
                 </strong>
-                <small>hạn bỏ phiếu {formatDuration(Number(report.votingDuration))}</small>
+                <small>
+                  hạn bỏ phiếu {formatDuration(Number(report.votingDuration))}
+                  {report.policy.timelock > 0 && ` · chờ ${formatDuration(report.policy.timelock)}`}
+                  {report.policy.vetoThreshold > 0 &&
+                    ` · ${report.policy.vetoThreshold} phiếu phủ quyết`}
+                </small>
               </div>
               <div className="stat">
                 <span>Đề xuất</span>
@@ -206,7 +227,8 @@ export function AuditPage() {
                       </strong>
                       <small>
                         {kindLabels[proposal.kind]} · {proposal.approvals} đồng ý /{" "}
-                        {proposal.rejections} từ chối
+                        {proposal.rejections} từ chối · cần {proposal.required.toString()}
+                        {proposal.vetoes > 0 && ` · ${proposal.vetoes} phủ quyết`}
                         {proposal.kind === 0 && ` · ${money(proposal.amount)}`}
                       </small>
                     </div>

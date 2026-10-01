@@ -3,7 +3,8 @@ import { Link, useNavigate } from "react-router-dom";
 import { Notice } from "../ui";
 import { api, json, type Draft } from "../api";
 import { getAddress } from "viem";
-import { fundAbi, money, publicClient, readFund, shortAddress } from "../chain";
+import { Inbox } from "../components/Inbox";
+import { fundAbi, money, publicClient, readFund, shortAddress, type EvmWallet } from "../chain";
 
 type Fund = Draft & { fund_address: string };
 
@@ -31,7 +32,8 @@ function FundStats({ address }: { address: string }) {
         if (!cancelled)
           setStats({
             balance: info.balance,
-            open: states.filter((state) => state === 0).length,
+            // Still being voted on, or approved and waiting to be queued or executed.
+            open: states.filter((state) => state === 0 || state === 1 || state === 6).length,
             threshold: info.threshold,
           });
       })
@@ -44,13 +46,13 @@ function FundStats({ address }: { address: string }) {
   return (
     <>
       <div className="fund-balance">{money(stats.balance)}</div>
-      {stats.open > 0 && <span className="pill amber">{stats.open} đề xuất chờ phiếu</span>}
+      {stats.open > 0 && <span className="pill amber">{stats.open} đề xuất đang mở</span>}
       <span className="pill">{stats.threshold.toString()} phiếu để duyệt</span>
     </>
   );
 }
 
-export function Home() {
+export function Home({ wallet }: { wallet: EvmWallet }) {
   const [funds, setFunds] = useState<Fund[]>([]);
   const [drafts, setDrafts] = useState<Draft[]>([]);
   const [error, setError] = useState("");
@@ -82,6 +84,7 @@ export function Home() {
         </Link>
       </section>
       {error && <Notice message={error} kind="error" />}
+      <Inbox funds={funds} wallet={wallet} />
       {drafts.length > 0 && (
         <section className="section">
           <h2>Bản nháp đang chuẩn bị</h2>

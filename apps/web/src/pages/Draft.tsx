@@ -3,11 +3,17 @@ import { useNavigate, useParams } from "react-router-dom";
 import { getAddress, type Address, type Hex } from "viem";
 import {
   MAX_MEMBERS,
+  NO_POLICY,
   clampThreshold,
+  fitPolicy,
   formatDuration,
   isValidThreshold,
   minThreshold,
+  policyError,
+  samePolicy,
+  type FundPolicy,
 } from "@dfund/shared";
+import { PolicyEditor } from "../components/PolicyEditor";
 import { CopyButton, Notice, TxProgress } from "../ui";
 import { askConfirm } from "../confirm";
 import { switchDemoRole } from "../demoRole";
@@ -42,12 +48,21 @@ export function DraftPage({ wallet }: { wallet: EvmWallet }) {
   const [tx, setTx] = useState<TxStage | null>(null);
   // Background refreshes must not overwrite a threshold the owner is still choosing.
   const thresholdTouched = useRef(false);
+  const [policy, setPolicy] = useState<FundPolicy>(NO_POLICY);
+  const policyTouched = useRef(false);
   const refresh = useCallback(async () => {
     if (!id) return;
     const data = await api<{ draft: Draft; members: DraftMember[] }>(`/drafts/${id}`);
     const confirmedCount = data.members.filter((member) => member.accepted_at).length;
     setDraft(data.draft);
     setMembers(data.members);
+    if (!policyTouched.current)
+      setPolicy({
+        largeSpendBps: data.draft.large_spend_bps,
+        largeThreshold: data.draft.large_threshold,
+        timelock: data.draft.timelock,
+        vetoThreshold: data.draft.veto_threshold,
+      });
     // Drafts saved before more members joined may hold a threshold that is no longer a majority.
     if (!thresholdTouched.current)
       setThreshold(
@@ -66,6 +81,15 @@ export function DraftPage({ wallet }: { wallet: EvmWallet }) {
   const pending = members.filter((member) => !member.accepted_at);
   const lowestThreshold = minThreshold(confirmed.length);
   const unsavedThreshold = draft !== null && confirmed.length >= 2 && threshold !== draft.threshold;
+  const shownPolicy = fitPolicy(policy, confirmed.length, threshold);
+  const savedPolicy: FundPolicy = {
+    largeSpendBps: draft?.large_spend_bps ?? 0,
+    largeThreshold: draft?.large_threshold ?? 0,
+    timelock: draft?.timelock ?? 0,
+    vetoThreshold: draft?.veto_threshold ?? 0,
+  };
+  const unsavedPolicy = draft !== null && !samePolicy(shownPolicy, savedPolicy);
+  const invalidPolicy = policyError(shownPolicy);
   async function invite() {
     if (!id) return;
     setBusy(true);
@@ -116,6 +140,21 @@ export function DraftPage({ wallet }: { wallet: EvmWallet }) {
       setBusy(false);
     }
   }
+  async function savePolicy() {
+    if (!id) return;
+    setBusy(true);
+    setError("");
+    try {
+      await api(`/drafts/${id}/policy`, { method: "PATCH", body: json(shownPolicy) });
+      policyTouched.current = false;
+      await refresh();
+      setStatus("Đã lưu chính sách duyệt chi.");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Không thể lưu chính sách");
+    } finally {
+      setBusy(false);
+    }
+  }
   async function finishDeployment(hash: Hex, factory: Address) {
     if (!id) return;
     const receipt = await publicClient.getTransactionReceipt({ hash });
@@ -142,6 +181,20 @@ export function DraftPage({ wallet }: { wallet: EvmWallet }) {
         ]),
         ["Ngưỡng duyệt", `${threshold} / ${confirmed.length} phiếu đồng ý`],
         ["Hạn mỗi đề xuất", formatDuration(draft.voting_duration)],
+        [
+          "Khoản chi lớn",
+          shownPolicy.largeSpendBps
+            ? `trên ${shownPolicy.largeSpendBps / 100}% số dư cần ${shownPolicy.largeThreshold} phiếu`
+            : "không phân tầng",
+        ],
+        [
+          "Thời gian chờ",
+          shownPolicy.timelock ? formatDuration(shownPolicy.timelock) : "không chờ",
+        ],
+        [
+          "Quyền phủ quyết",
+          shownPolicy.vetoThreshold ? `${shownPolicy.vetoThreshold} phiếu` : "không có",
+        ],
       ],
       message:
         "Sau khi triển khai, danh sách thành viên và quy tắc không thể sửa. Kiểm tra kỹ từng địa chỉ.",
@@ -162,7 +215,18 @@ export function DraftPage({ wallet }: { wallet: EvmWallet }) {
         factory,
         factoryAbi,
         "createFund",
-        [draft.name, addresses, BigInt(threshold), BigInt(draft.voting_duration)],
+        [
+          draft.name,
+          addresses,
+          BigInt(threshold),
+          BigInt(draft.voting_duration),
+          {
+            largeSpendBps: shownPolicy.largeSpendBps,
+            largeThreshold: shownPolicy.largeThreshold,
+            timelock: shownPolicy.timelock,
+            vetoThreshold: shownPolicy.vetoThreshold,
+          },
+        ],
         (stage) => {
           setTx(stage);
           if (stage.step === "failed") failedInTx = true;
@@ -326,7 +390,37 @@ export function DraftPage({ wallet }: { wallet: EvmWallet }) {
         {unsavedThreshold && (
           <Notice message="Ngưỡng phiếu chưa được lưu. Hãy lưu trước khi triển khai quỹ." />
         )}
-        <Notice message="Sau khi ký triển khai, thành viên và ngưỡng phiếu không thể sửa. Hãy kiểm tra kỹ địa chỉ ví bên trên." />
+        {confirmed.length >= 2 && (
+          <>
+            <h3>Cách duyệt khoản chi</h3>
+            <p>
+              Ngoài ngưỡng phiếu, quỹ có thể phân tầng theo mức chi, bắt buộc chờ một thời gian
+              trước khi chi và cho phép phủ quyết. Chọn một mẫu hoặc chỉnh từng mục. Sau khi triển
+              khai vẫn đổi được, nhưng phải bỏ phiếu.
+            </p>
+            <PolicyEditor
+              value={shownPolicy}
+              onChange={(next) => {
+                policyTouched.current = true;
+                setPolicy(next);
+              }}
+              members={confirmed.length}
+              threshold={threshold}
+              disabled={busy}
+            />
+            <button
+              className="secondary"
+              disabled={busy || !unsavedPolicy || Boolean(invalidPolicy)}
+              onClick={savePolicy}
+            >
+              Lưu chính sách duyệt chi
+            </button>
+            {unsavedPolicy && (
+              <Notice message="Chính sách chưa được lưu. Hãy lưu trước khi triển khai quỹ." />
+            )}
+          </>
+        )}
+        <Notice message="Sau khi ký triển khai, danh sách thành viên không thể sửa trực tiếp; mọi thay đổi luật phải được bỏ phiếu. Hãy kiểm tra kỹ địa chỉ ví bên trên." />
         {pending.length > 0 && (
           <Notice message={`Còn ${pending.length} lời mời chưa được xác nhận.`} />
         )}
@@ -345,6 +439,8 @@ export function DraftPage({ wallet }: { wallet: EvmWallet }) {
               confirmed.length < 2 ||
               pending.length > 0 ||
               unsavedThreshold ||
+              unsavedPolicy ||
+              Boolean(invalidPolicy) ||
               !isValidThreshold(threshold, confirmed.length)
             }
             onClick={deploy}
