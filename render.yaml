@@ -24,3 +24,6 @@ services:
         value: https://sepolia.base.org
       - key: FACTORY_ADDRESS
         sync: false
+      # Tùy chọn: ví trả gas hộ cho phiếu ký. Bỏ trống thì tắt "bỏ phiếu không tốn gas".
+      - key: RELAYER_PRIVATE_KEY
+        sync: false
