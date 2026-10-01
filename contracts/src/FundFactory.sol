@@ -16,16 +16,19 @@ contract FundFactory {
         token = fundToken;
     }
 
-    function createFund(string calldata name, address[] calldata members, uint256 threshold, uint256 votingDuration)
-        external
-        returns (address fund)
-    {
+    function createFund(
+        string calldata name,
+        address[] calldata members,
+        uint256 threshold,
+        uint256 votingDuration,
+        CommunityFund.Policy calldata policy
+    ) external returns (address fund) {
         bool creatorIncluded = false;
         for (uint256 i; i < members.length; ++i) {
             if (members[i] == msg.sender) creatorIncluded = true;
         }
         require(creatorIncluded, "creator is not a member");
-        fund = address(new CommunityFund(name, token, members, threshold, votingDuration));
+        fund = address(new CommunityFund(name, token, members, threshold, votingDuration, policy));
         _funds.push(fund);
         emit FundCreated(fund, msg.sender, name);
     }
