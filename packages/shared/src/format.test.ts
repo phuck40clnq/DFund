@@ -3,13 +3,24 @@ import { test } from "node:test";
 import { encodeErrorResult, decodeErrorResult } from "viem";
 import { contractErrorAbi, fundAbi } from "./abi.js";
 import {
+  NO_POLICY,
+  ProposalKind,
+  RECOVERY_DELAY,
   clampThreshold,
+  describePolicy,
   formatDuration,
   formatToken,
   isValidThreshold,
   minThreshold,
+  packPolicy,
   parseTokenAmount,
+  policyError,
+  policyPreset,
+  requiredApprovals,
+  samePolicy,
   shortAddress,
+  unpackPolicy,
+  waitFor,
 } from "./format.js";
 
 test("token amounts round-trip without floating point", () => {
@@ -49,4 +60,73 @@ test("contract errors decode by name", () => {
   const data = encodeErrorResult({ abi: contractErrorAbi, errorName: "NotApprover" });
   assert.equal(decodeErrorResult({ abi: contractErrorAbi, data }).errorName, "NotApprover");
   assert.ok(fundAbi.some((item) => item.type === "event" && item.name === "ProposalExecuted"));
+});
+
+test("policies validate the same way the contract does", () => {
+  assert.equal(policyError(NO_POLICY), null);
+  assert.equal(policyError(policyPreset("balanced", 5)), null);
+  assert.equal(policyError(policyPreset("strict", 5)), null);
+  const bad = [
+    { ...NO_POLICY, largeSpendBps: 10_001, largeThreshold: 3 },
+    { ...NO_POLICY, largeSpendBps: 3000 },
+    { ...NO_POLICY, largeThreshold: 3 },
+    { ...NO_POLICY, largeSpendBps: 3000, largeThreshold: 21 },
+    { ...NO_POLICY, timelock: 30 },
+    { ...NO_POLICY, timelock: 15 * 86400 },
+    { ...NO_POLICY, vetoThreshold: 1 },
+    { ...NO_POLICY, timelock: 3600, vetoThreshold: 21 },
+    { ...NO_POLICY, timelock: 3600.5 },
+  ];
+  for (const policy of bad) assert.notEqual(policyError(policy), null, JSON.stringify(policy));
+});
+
+test("a policy survives packing into a proposal value", () => {
+  const policy = { largeSpendBps: 3000, largeThreshold: 4, timelock: 86_400, vetoThreshold: 2 };
+  assert.deepEqual(unpackPolicy(packPolicy(policy)), policy);
+  assert.equal(samePolicy(unpackPolicy(packPolicy(policy)), policy), true);
+  assert.equal(packPolicy(NO_POLICY), 0n);
+});
+
+test("required approvals follow the spend tier", () => {
+  const policy = { largeSpendBps: 3000, largeThreshold: 4, timelock: 0, vetoThreshold: 0 };
+  const balance = 100n;
+  assert.equal(requiredApprovals(policy, 3, 5, { amount: 30n, balance }), 3);
+  assert.equal(requiredApprovals(policy, 3, 5, { amount: 31n, balance }), 4);
+  assert.equal(requiredApprovals(policy, 3, 5, null), 4);
+  assert.equal(requiredApprovals(policy, 3, 3, { amount: 99n, balance }), 3);
+  assert.equal(requiredApprovals(NO_POLICY, 3, 5, { amount: 99n, balance }), 3);
+});
+
+test("presets scale with the number of members", () => {
+  assert.deepEqual(policyPreset("balanced", 3), {
+    largeSpendBps: 3000,
+    largeThreshold: 2,
+    timelock: 86_400,
+    vetoThreshold: 1,
+  });
+  assert.equal(policyPreset("balanced", 6).largeThreshold, 4);
+  assert.equal(policyPreset("strict", 6).largeThreshold, 6);
+  assert.deepEqual(policyPreset("simple", 6), NO_POLICY);
+  assert.ok(describePolicy(policyPreset("balanced", 5), 5, 3).length >= 4);
+});
+
+test("a signed vote is described by the same typed data the contract hashes", async () => {
+  const { privateKeyToAccount } = await import("viem/accounts");
+  const { verifyTypedData } = await import("viem");
+  const { voteTypedData } = await import("./abi.js");
+  const account = privateKeyToAccount(`0x${"11".repeat(32)}`);
+  const fund = "0x00000000000000000000000000000000000000a1" as const;
+  const typed = voteTypedData(fund, 31337, 3n, true, account.address);
+  const signature = await account.signTypedData(typed);
+  assert.equal(await verifyTypedData({ address: account.address, signature, ...typed }), true);
+  const flipped = voteTypedData(fund, 31337, 3n, false, account.address);
+  assert.equal(await verifyTypedData({ address: account.address, signature, ...flipped }), false);
+});
+
+test("a member replacement always waits at least the recovery delay", () => {
+  assert.equal(waitFor(NO_POLICY, ProposalKind.Spend), 0);
+  assert.equal(waitFor(NO_POLICY, ProposalKind.ReplaceMember), RECOVERY_DELAY);
+  const slow = { ...NO_POLICY, timelock: 7 * 86400 };
+  assert.equal(waitFor(slow, ProposalKind.ReplaceMember), 7 * 86400);
+  assert.equal(waitFor(slow, ProposalKind.Spend), 7 * 86400);
 });

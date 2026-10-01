@@ -142,3 +142,230 @@ test("a missing proposal event is caught", () => {
   const trimmed = events.filter((event) => !(event.name === "ProposalCreated" && event.id === 1n));
   assert.ok(failing(checkFund(snapshot, trimmed)).includes("proposals"));
 });
+
+/** An event placed right after the queue event (block 6) and before the execution (block 7). */
+const whileWaiting = (event: object, logIndex = 1) =>
+  ({ ...at(event), blockNumber: 6n, logIndex }) as unknown as FundEvent;
+
+/** Three members, 2-of-3, one day timelock, two vetoes block. One payout is queued and executed. */
+function withTimelock() {
+  counter = 0;
+  const policy = { largeSpendBps: 0, largeThreshold: 0, timelock: 86_400, vetoThreshold: 2 };
+  const events: FundEvent[] = [
+    at({ name: "PolicyChanged", policy }),
+    at({ name: "Contribution", member: A, amount: 100n }),
+    at({ name: "ProposalCreated", id: 0n, proposer: A, recipient: C, amount: 40n, kind: 0 }),
+    at({ name: "VoteCast", id: 0n, member: A, approve: true }),
+    at({ name: "VoteCast", id: 0n, member: B, approve: true }),
+    at({ name: "ProposalQueued", id: 0n, member: A, required: 2n, executableAt: 1_000n }),
+    at({
+      name: "ProposalExecuted",
+      id: 0n,
+      executor: B,
+      recipient: C,
+      amount: 40n,
+      timestamp: 1_000n,
+    }),
+  ];
+  const snapshot: FundSnapshot = {
+    members: [A, B, C],
+    threshold: 2n,
+    policy,
+    balance: 60n,
+    totalContributions: 100n,
+    contributions: new Map([
+      [A.toLowerCase(), 100n],
+      [B.toLowerCase(), 0n],
+      [C.toLowerCase(), 0n],
+    ]),
+    proposals: [{ approvals: 2, rejections: 0, executed: true, kind: 0 }],
+  };
+  return { events, snapshot, policy };
+}
+
+test("a queued payout that waited its full timelock passes", () => {
+  const { events, snapshot } = withTimelock();
+  assert.deepEqual(failing(checkFund(snapshot, events)), []);
+});
+
+test("executing before the timelock ended is caught", () => {
+  const { events, snapshot } = withTimelock();
+  const early = events.map((event) =>
+    event.name === "ProposalExecuted" ? { ...event, timestamp: 999n } : event,
+  );
+  assert.ok(failing(checkFund(snapshot, early)).includes("queue"));
+});
+
+test("executing without going through the queue is caught", () => {
+  const { events, snapshot } = withTimelock();
+  const skipped = events.filter((event) => event.name !== "ProposalQueued");
+  assert.ok(failing(checkFund(snapshot, skipped)).includes("queue"));
+});
+
+test("queueing with fewer approvals than required is caught", () => {
+  const { events, snapshot } = withTimelock();
+  const thin = events.map((event) =>
+    event.name === "ProposalQueued" ? { ...event, required: 3n } : event,
+  );
+  assert.ok(failing(checkFund(snapshot, thin)).includes("queue"));
+});
+
+test("executing a proposal that reached the veto limit is caught", () => {
+  const { events, snapshot } = withTimelock();
+  const vetoed = [
+    ...events.slice(0, 6),
+    whileWaiting({ name: "VetoCast", id: 0n, member: A, vetoes: 1n }, 1),
+    whileWaiting({ name: "VetoCast", id: 0n, member: C, vetoes: 2n }, 2),
+    ...events.slice(6),
+  ];
+  assert.ok(failing(checkFund(snapshot, vetoed)).includes("veto"));
+});
+
+test("one veto below the limit does not block execution", () => {
+  const { events, snapshot } = withTimelock();
+  const one = [
+    ...events.slice(0, 6),
+    whileWaiting({ name: "VetoCast", id: 0n, member: C, vetoes: 1n }),
+    ...events.slice(6),
+  ];
+  assert.deepEqual(failing(checkFund(snapshot, one)), []);
+});
+
+test("executing a cancelled proposal is caught", () => {
+  const { events, snapshot } = withTimelock();
+  const cancelled = [
+    ...events.slice(0, 6),
+    whileWaiting({ name: "ProposalCancelled", id: 0n, proposer: A }),
+    ...events.slice(6),
+  ];
+  assert.ok(failing(checkFund(snapshot, cancelled)).includes("cancel"));
+});
+
+test("a policy that differs from the logged one is caught", () => {
+  const { events, snapshot, policy } = withTimelock();
+  const drifted = { ...snapshot, policy: { ...policy, timelock: 60 } };
+  assert.ok(failing(checkFund(drifted, events)).includes("policy-log"));
+});
+
+test("a policy change executed under the old rules is not judged by the new ones", () => {
+  counter = 0;
+  const before = { largeSpendBps: 0, largeThreshold: 0, timelock: 0, vetoThreshold: 0 };
+  const after = { largeSpendBps: 3000, largeThreshold: 3, timelock: 3_600, vetoThreshold: 1 };
+  const events: FundEvent[] = [
+    at({ name: "PolicyChanged", policy: before }),
+    at({ name: "Contribution", member: A, amount: 100n }),
+    at({ name: "ProposalCreated", id: 0n, proposer: A, recipient: A, amount: 0n, kind: 4 }),
+    at({ name: "VoteCast", id: 0n, member: A, approve: true }),
+    at({ name: "VoteCast", id: 0n, member: B, approve: true }),
+    // The contract emits the new policy before the execution event of the proposal that set it.
+    { ...at({ name: "PolicyChanged", policy: after }), blockNumber: 6n, logIndex: 0 },
+    {
+      ...at({ name: "ProposalExecuted", id: 0n, executor: A, recipient: A, amount: 0n }),
+      blockNumber: 6n,
+      logIndex: 1,
+    },
+  ];
+  const { snapshot } = honest();
+  const checks = checkFund(
+    {
+      ...snapshot,
+      policy: after,
+      balance: 100n,
+      totalContributions: 100n,
+      proposals: [{ approvals: 2, rejections: 0, executed: true, kind: 4 }],
+    },
+    events,
+  );
+  assert.deepEqual(failing(checks), []);
+});
+
+/** Four members A-D. Everyone but C approves replacing C with X; it is queued and then executed. */
+function withRecovery() {
+  counter = 0;
+  const events: FundEvent[] = [
+    at({ name: "Contribution", member: C, amount: 40n }),
+    at({ name: "ProposalCreated", id: 0n, proposer: A, recipient: C, amount: BigInt(X), kind: 5 }),
+    at({ name: "VoteCast", id: 0n, member: A, approve: true }),
+    at({ name: "VoteCast", id: 0n, member: B, approve: true }),
+    at({ name: "VoteCast", id: 0n, member: D, approve: true }),
+    at({ name: "ProposalQueued", id: 0n, member: A, required: 3n, executableAt: 3_000n }),
+    {
+      ...at({ name: "MemberReplaced", oldMember: C, newMember: X }),
+      blockNumber: 7n,
+      logIndex: 0,
+    },
+    {
+      ...at({
+        name: "ProposalExecuted",
+        id: 0n,
+        executor: A,
+        recipient: C,
+        amount: BigInt(X),
+        timestamp: 3_000n,
+      }),
+      blockNumber: 7n,
+      logIndex: 1,
+    },
+  ];
+  const snapshot: FundSnapshot = {
+    members: [A, B, X, D],
+    threshold: 3n,
+    balance: 40n,
+    totalContributions: 40n,
+    contributions: new Map([
+      [A.toLowerCase(), 0n],
+      [B.toLowerCase(), 0n],
+      [X.toLowerCase(), 40n],
+      [D.toLowerCase(), 0n],
+    ]),
+    proposals: [{ approvals: 3, rejections: 0, executed: true, kind: 5 }],
+  };
+  return { events, snapshot };
+}
+
+test("a wallet replacement approved by everyone else and queued passes", () => {
+  const { events, snapshot } = withRecovery();
+  assert.deepEqual(failing(checkFund(snapshot, events)), []);
+});
+
+test("a replacement without the other members' approvals is caught", () => {
+  const { events, snapshot } = withRecovery();
+  const thin = events.filter(
+    (event) => !(event.name === "VoteCast" && event.member === D && event.id === 0n),
+  );
+  const proposals = [{ approvals: 2, rejections: 0, executed: true, kind: 5 }];
+  assert.ok(failing(checkFund({ ...snapshot, proposals }, thin)).includes("recovery"));
+});
+
+test("a replacement that skipped the waiting queue is caught", () => {
+  const { events, snapshot } = withRecovery();
+  const skipped = events.filter((event) => event.name !== "ProposalQueued");
+  assert.ok(failing(checkFund(snapshot, skipped)).includes("recovery"));
+});
+
+test("a replacement executed over the owner's veto is caught", () => {
+  const { events, snapshot } = withRecovery();
+  const vetoed = [
+    ...events.slice(0, 6),
+    { ...at({ name: "VetoCast", id: 0n, member: C, vetoes: 1n }), blockNumber: 6n, logIndex: 1 },
+    ...events.slice(6),
+  ] as FundEvent[];
+  assert.ok(failing(checkFund(snapshot, vetoed)).includes("recovery"));
+});
+
+test("the contribution record follows the replaced wallet", () => {
+  const { events, snapshot } = withRecovery();
+  const contributions = new Map(snapshot.contributions).set(X.toLowerCase(), 0n);
+  assert.ok(failing(checkFund({ ...snapshot, contributions }, events)).includes("contributions"));
+});
+
+test("evidence from a non-member or for a missing proposal is caught", () => {
+  const { events, snapshot } = honest();
+  const digest = `0x${"ab".repeat(32)}` as Hex;
+  const fine = at({ name: "EvidenceAttached", id: 0n, member: A, digest, label: "Hóa đơn" });
+  assert.deepEqual(failing(checkFund(snapshot, [...events, fine])), []);
+  const stranger = at({ name: "EvidenceAttached", id: 0n, member: X, digest, label: "Lạ" });
+  assert.ok(failing(checkFund(snapshot, [...events, stranger])).includes("actors"));
+  const missing = at({ name: "EvidenceAttached", id: 9n, member: A, digest, label: "Ma" });
+  assert.ok(failing(checkFund(snapshot, [...events, missing])).includes("evidence"));
+});
