@@ -9,7 +9,7 @@ type Fund = Draft & { fund_address: string };
 
 /** Balance and open proposals come from the contract, not from the backend's copy. */
 function FundStats({ address }: { address: string }) {
-  const [stats, setStats] = useState<{ balance: bigint; open: number; members: number } | null>(
+  const [stats, setStats] = useState<{ balance: bigint; open: number; threshold: bigint } | null>(
     null,
   );
   useEffect(() => {
@@ -32,7 +32,7 @@ function FundStats({ address }: { address: string }) {
           setStats({
             balance: info.balance,
             open: states.filter((state) => state === 0).length,
-            members: info.members.length,
+            threshold: info.threshold,
           });
       })
       .catch(() => undefined);
@@ -45,6 +45,7 @@ function FundStats({ address }: { address: string }) {
     <>
       <div className="fund-balance">{money(stats.balance)}</div>
       {stats.open > 0 && <span className="pill amber">{stats.open} đề xuất chờ phiếu</span>}
+      <span className="pill">{stats.threshold.toString()} phiếu để duyệt</span>
     </>
   );
 }
@@ -126,7 +127,6 @@ export function Home() {
                 <h3>{fund.name}</h3>
                 <p>{fund.description}</p>
                 <div className="fund-meta">
-                  <span>{fund.threshold} phiếu để duyệt</span>
                   <span>{shortAddress(fund.fund_address)}</span>
                 </div>
                 <span className="card-link">Xem quỹ →</span>

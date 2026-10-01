@@ -88,7 +88,7 @@ const errorMessages: Record<string, string> = {
   AlreadyVoted: "Bạn đã bỏ phiếu cho đề xuất này rồi.",
   InsufficientFundBalance: "Quỹ chưa đủ số dư để chi khoản này.",
   InvalidMemberChange:
-    "Thay đổi thành viên không hợp lệ (đã là thành viên, không phải thành viên, hoặc quỹ sẽ còn dưới 2 người / vượt 20 người).",
+    "Thay đổi thành viên không hợp lệ (đã là thành viên, không phải thành viên, hoặc quỹ sẽ không còn ai / vượt 20 người).",
   InvalidThreshold:
     "Ngưỡng duyệt phải là đa số của số thành viên hiện tại và khác ngưỡng đang dùng.",
   MintAmountExceedsCap: "Số tiền mint vượt quá giới hạn mỗi lần.",

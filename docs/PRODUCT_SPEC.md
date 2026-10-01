@@ -12,7 +12,7 @@ Backend lưu hồ sơ, lời mời và dữ liệu để tìm kiếm nhanh. Trì
 
 | Chủ đề | Quy tắc được chọn cho phiên bản đồ án |
 | --- | --- |
-| Thành viên | Từ 2 đến 20 người; địa chỉ ví duy nhất; xác nhận tham gia trước khi triển khai. Sau khi triển khai, danh sách chỉ đổi bằng đề xuất được bỏ phiếu (thêm, loại) hoặc khi một người tự rời quỹ. |
+| Thành viên | Lúc tạo quỹ có 2 đến 20 người, địa chỉ ví duy nhất và xác nhận tham gia trước khi triển khai. Sau khi triển khai, danh sách chỉ đổi bằng đề xuất được bỏ phiếu (thêm, loại) hoặc khi một người tự rời quỹ; có thể còn 1 người. |
 | Ngưỡng duyệt | Người tạo chọn M/N, với `floor(N/2) + 1 ≤ M ≤ N`, để một cá nhân không thể tự chi quỹ. Sau đó ngưỡng chỉ đổi bằng đề xuất; khi có người rời hoặc bị loại, hợp đồng tự kéo ngưỡng về đúng mức đa số của những người còn lại. |
 | Quỹ | Một quỹ là một contract, dùng duy nhất `TestUSD`. Không có owner, admin, nâng cấp hay đường rút tiền khẩn cấp. |
 | Đề xuất | Bốn loại, cùng một luồng bỏ phiếu: **chi tiền** (người nhận, số token dương), **thêm thành viên**, **loại thành viên**, **đổi ngưỡng duyệt**. Mỗi đề xuất có mô tả 1–280 byte và hạn bỏ phiếu chốt khi tạo. |
@@ -20,7 +20,7 @@ Backend lưu hồ sơ, lời mời và dữ liệu để tìm kiếm nhanh. Trì
 | Kết quả | Đủ M phiếu đồng ý thì được duyệt ngay. Nếu số phiếu đồng ý cộng số người chưa bỏ phiếu nhỏ hơn M thì bị bác ngay. Hết hạn mà chưa đủ M thì hết hiệu lực. |
 | Thực thi | Đề xuất được duyệt có thể thực thi ngay hoặc sau hạn bỏ phiếu, bởi bất kỳ thành viên nào đã bỏ phiếu đồng ý, đúng một lần. Token đi thẳng từ quỹ tới người nhận. |
 | Đổi luật | Khi thành viên hoặc ngưỡng đổi, số “epoch” của quỹ tăng lên. Mọi đề xuất chưa thực thi từ epoch cũ chuyển sang **Bị thay thế** vì đã được bỏ phiếu theo luật khác; muốn tiếp tục phải tạo đề xuất mới. |
-| Rời quỹ và hoàn tiền | Bất kỳ thành viên nào cũng gọi `leave()` không cần ai đồng ý, miễn quỹ còn trên 2 người. Người rời hoặc bị loại nhận **số dư quỹ hiện tại chia theo tỷ lệ số tiền đã góp**, nên đa số không thể loại một người rồi giữ tiền của họ. |
+| Rời quỹ và hoàn tiền | Thành viên có thể gọi `leave()` không cần ai đồng ý khi quỹ còn ít nhất 2 người. Người rời hoặc bị loại nhận **số dư quỹ hiện tại chia theo tỷ lệ số tiền đã góp**. Quỹ có thể giảm xuống 1 thành viên, ngưỡng tự về 1/1; thành viên cuối có thể đề xuất và tự duyệt khoản chi số dư còn lại, nhưng không thể rời để tạo quỹ 0 thành viên. |
 | Số dư | Không khóa trước tiền cho đề xuất. Nếu lúc thực thi quỹ thiếu tiền, giao dịch thất bại nhưng đề xuất vẫn được duyệt và có thể thử lại sau khi quỹ được góp thêm. |
 
 Các trạng thái hiển thị: **Đang bỏ phiếu**, **Đã duyệt, chờ chi**, **Đã thực thi**, **Bị bác**, **Hết hạn**, **Bị thay thế**. Giao diện chỉ báo “Đã thực thi” sau khi giao dịch được xác nhận trên chuỗi. Mọi số tiền hiển thị theo 6 chữ số thập phân của `TestUSD`; không dùng số thực JavaScript để tính lượng token.
@@ -35,7 +35,7 @@ Các trạng thái hiển thị: **Đang bỏ phiếu**, **Đã duyệt, chờ c
 | 4. Tổng quan quỹ | Hiện số dư on-chain, thành viên, quy tắc M/N, số tiền từng người góp, đề xuất theo trạng thái và các hành động hợp lệ. Có liên kết tới địa chỉ contract trên explorer. |
 | 5. Góp tiền | Nhập số tiền, xem số dư ví, số dư gas, bước cấp quyền dùng token nếu cần và bước gửi tiền. Hiện giao dịch đang chờ, thành công hoặc thất bại; số dư cập nhật sau xác nhận. |
 | 6. Đề xuất / chi tiết đề xuất | Tạo khoản chi với địa chỉ nhận, số tiền, mô tả; xem lại trước khi ký. Chi tiết cho thấy người tạo, người nhận, số phiếu, hạn, từng phiếu và trạng thái; chỉ hiện nút bỏ phiếu hoặc thực thi khi người dùng đủ điều kiện. |
-| 7. Lịch sử / xác minh | Danh sách đóng góp, đề xuất, phiếu bầu, thực thi, thay đổi thành viên và ngưỡng theo thời gian; liên kết giao dịch trên explorer. Mục “Xác minh trên chuỗi” đọc lại contract để đối chiếu số dư, thành viên, ngưỡng và trạng thái đề xuất với dữ liệu hiển thị. |
+| 7. Lịch sử / xác minh | Danh sách đóng góp, đề xuất, phiếu bầu, thực thi, thay đổi thành viên và ngưỡng theo thời gian; có nút xem các trang hoạt động cũ hơn và liên kết giao dịch trên explorer. Mục “Xác minh trên chuỗi” đọc lại contract để đối chiếu số dư, thành viên, ngưỡng và trạng thái đề xuất với dữ liệu hiển thị. |
 | 8. Kiểm chứng công khai (`/audit/<địa chỉ quỹ>`) | Không cần đăng nhập và không gọi máy chủ DFund. Dựng lại toàn bộ lịch sử quỹ từ sự kiện trên chuỗi rồi đối chiếu với số liệu hiện tại của contract; báo ✔/✖ cho từng kiểm tra. Lệnh tương đương: `pnpm verify:fund <địa chỉ>`. |
 
 Điều hướng chính trên máy tính: **Quỹ của tôi**, **Tạo quỹ**; trong quỹ: **Tổng quan**, **Đề xuất**, **Thành viên**, **Lịch sử**, **Xác minh**. Trên điện thoại, giữ các hành động chính dễ chạm và không che địa chỉ hoặc trạng thái giao dịch.

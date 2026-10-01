@@ -63,7 +63,7 @@ Một hộp thao tác có số dư ví, số dư quỹ, số dư gas, ô số ti
 
 **Chi tiết đề xuất** với loại đổi luật hiện một câu tóm tắt thay cho số tiền lớn. Trạng thái **Bị thay thế** có thông báo giải thích vì sao phiếu cũ không còn giá trị và gợi ý tạo đề xuất mới.
 
-**Tab Thành viên** hiện từng thành viên (đánh dấu “bạn”), số đã góp, nút tắt **Đề xuất thêm thành viên** / **Đề xuất đổi ngưỡng duyệt**, và một khung **Rời quỹ** viền đỏ nêu rõ số tiền sẽ nhận lại. Khung bị vô hiệu hóa kèm lý do khi quỹ chỉ còn 2 người. Người không còn là thành viên vẫn xem được quỹ nhưng mọi nút thao tác bị khóa.
+**Tab Thành viên** hiện từng thành viên (đánh dấu “bạn”), số đã góp, nút tắt **Đề xuất thêm thành viên** / **Đề xuất đổi ngưỡng duyệt**, và một khung **Rời quỹ** viền đỏ nêu rõ số tiền sẽ nhận lại. Khung bị vô hiệu hóa kèm lý do khi quỹ chỉ còn 1 người. Người không còn là thành viên vẫn xem được quỹ nhưng mọi nút thao tác bị khóa.
 
 ## 9. Trang kiểm chứng công khai
 

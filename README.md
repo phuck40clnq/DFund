@@ -41,7 +41,7 @@ Cách giải quyết là đặt **luật chi tiêu vào smart contract**. Quỹ 
 
 **Quản trị on-chain và quyền rút phần**
 - **Thêm thành viên, loại thành viên và đổi ngưỡng duyệt** đều là đề xuất, đi qua đúng luồng bỏ phiếu như khoản chi. Không có quản trị viên.
-- **Rời quỹ bất cứ lúc nào** không cần ai đồng ý: người rời nhận lại số dư quỹ chia theo tỷ lệ số tiền đã góp. Người bị loại cũng nhận phần của mình trong cùng giao dịch, nên đa số không thể loại ai đó để giữ tiền của họ.
+- **Tự rời quỹ** không cần ai đồng ý khi còn ít nhất hai thành viên: người rời nhận lại số dư quỹ chia theo tỷ lệ số tiền đã góp. Người bị loại cũng nhận phần của mình trong cùng giao dịch. Khi chỉ còn một thành viên, người đó có thể tự duyệt khoản chi để chuyển số dư còn lại.
 - Khi luật đổi (thành viên hoặc ngưỡng), các đề xuất đang mở chuyển sang **Bị thay thế** vì đã được bỏ phiếu theo luật khác.
 
 **Minh bạch và kiểm chứng độc lập**
@@ -67,7 +67,7 @@ Máy chủ backend **không có khóa nào để ký thay thành viên** và kh�
 
 DFund là ứng dụng dựa trên blockchain, **không phải hệ thống phi tập trung hoàn toàn**:
 
-- Một **đa số** thành viên đủ phiếu luôn có thể chi hết quỹ. Hệ thống bảo vệ trước người ngoài, thiểu số và bên vận hành nền tảng, không bảo vệ trước sự thông đồng của đa số; thiểu số được bảo vệ bằng quyền rời quỹ và nhận lại phần của mình.
+- Một **đa số** thành viên đủ phiếu có thể chi hết quỹ và thực thi ngay. Người thiểu số có thể tự rời quỹ để nhận phần của mình **nếu giao dịch rời được xác nhận trước giao dịch chi**; hệ thống không dành riêng một khoảng thời gian để họ phản ứng.
 - Chưa được kiểm toán độc lập. Đã tự rà soát bằng test ngẫu nhiên và Slither, xem [báo cáo bảo mật](contracts/SECURITY_REVIEW.md) và [mô hình đe dọa](docs/THREAT_MODEL.md).
 - Ví nhúng do một **nhà cung cấp ví bên thứ ba** quản lý khóa. Người dùng tin vào nhà cung cấp đó và tài khoản Google của mình.
 - Đăng nhập, backend và giao diện là các dịch vụ tập trung.
@@ -160,6 +160,7 @@ Bản trình bày chính chạy cục bộ và không tốn đồng nào. Nếu 
 | Tài liệu | Nội dung |
 | --- | --- |
 | [docs/PRODUCT_SPEC.md](docs/PRODUCT_SPEC.md) | Quy tắc sản phẩm và luồng người dùng |
+| [docs/FEATURES_BLOCKCHAIN.md](docs/FEATURES_BLOCKCHAIN.md) | Tính năng, quy tắc on-chain và giá trị blockchain của đồ án |
 | [docs/UX_WIREFRAMES.md](docs/UX_WIREFRAMES.md) | Bố cục các màn hình |
 | [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md) | Ai có thể làm gì sai và điều gì ngăn họ; giới hạn thẳng thắn |
 | [contracts/SECURITY_REVIEW.md](contracts/SECURITY_REVIEW.md) | Rà soát bảo mật contract: test bất biến, Slither |

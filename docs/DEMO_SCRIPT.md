@@ -20,7 +20,7 @@ Nhấn mạnh hai câu: *máy chủ của chúng em không giữ khóa nào và 
 
 ## Kết (30 giây)
 
-Nêu giới hạn trước khi bị hỏi: đa số thông đồng vẫn chi được quỹ (nhưng thiểu số có `leave()`), demo chạy trên mạng cục bộ với token không có giá trị, chưa kiểm toán độc lập. Xem [THREAT_MODEL.md](THREAT_MODEL.md).
+Nêu giới hạn trước khi bị hỏi: đa số thông đồng vẫn chi được quỹ ngay khi đủ phiếu; thiểu số chỉ rút kịp nếu `leave()` được xác nhận trước khoản chi. Demo chạy trên mạng cục bộ với token không có giá trị và chưa kiểm toán độc lập. Xem [THREAT_MODEL.md](THREAT_MODEL.md).
 
 ## Câu hỏi thường gặp
 
@@ -28,12 +28,12 @@ Nêu giới hạn trước khi bị hỏi: đa số thông đồng vẫn chi đ�
 
 **Khác gì ví đa chữ ký như Safe?** Cùng ý tưởng nền tảng. DFund thêm phần dành riêng cho nhóm bạn: thành viên và ngưỡng đổi bằng chính bỏ phiếu, quyền rút phần công bằng khi rời hoặc bị loại, đề xuất bị thay thế khi luật đổi, và trang kiểm chứng độc lập.
 
-**Nếu đa số thông đồng thì sao?** Họ chi được quỹ; không hệ thống bỏ phiếu nào chặn được điều đó. Bảo vệ thiểu số là quyền `leave()`: rút phần của mình bất cứ lúc nào, không cần ai cho phép.
+**Nếu đa số thông đồng thì sao?** Họ chi được quỹ ngay khi đủ phiếu. Thiểu số có quyền `leave()` không cần ai cho phép khi quỹ còn ít nhất hai người, nhưng phải thực hiện trước giao dịch chi; hiện chưa có thời gian chờ để bảo đảm họ kịp phản ứng.
 
 **Nếu server bị hack hay bị sửa?** Server không giữ khóa nên không lấy được tiền. Nó chỉ có thể hiển thị sai; giao diện đọc số dư và trạng thái từ contract, và trang `/audit` tự phát hiện sai lệch.
 
-**Nếu mất ví?** Mất quyền của địa chỉ đó. Nhóm bỏ phiếu loại địa chỉ cũ (phần của địa chỉ cũ hoàn về chính nó) và thêm địa chỉ mới.
+**Nếu mất ví?** Mất quyền của địa chỉ đó. Nhóm có thể bỏ phiếu loại địa chỉ cũ và thêm địa chỉ mới, nhưng phần hoàn về ví cũ vẫn không lấy được nếu khóa đã mất. Trong quỹ 2 người, người còn ví có thể tự rời để lấy phần của mình.
 
 **Tại sao TestUSD, không phải USDC?** Đồ án không xử lý tiền thật. Contract dùng bất kỳ ERC-20 chuẩn không phí, nên đổi sang stablecoin thật chỉ là đổi địa chỉ token khi triển khai factory.
 
-**Có kiểm thử không?** 24 test đơn vị và fuzz, test bất biến ngẫu nhiên, Slither, test đầu cuối ba ví qua backend, test giao diện bằng trình duyệt thật. Xem [TESTING.md](TESTING.md).
+**Có kiểm thử không?** 30 test đơn vị và fuzz, test bất biến ngẫu nhiên, Slither, test đầu cuối ba ví qua backend, test giao diện bằng trình duyệt thật. Xem [TESTING.md](TESTING.md).

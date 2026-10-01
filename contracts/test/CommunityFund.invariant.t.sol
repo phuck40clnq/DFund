@@ -149,7 +149,7 @@ contract CommunityFundInvariantTest is Test {
 
     function invariant_MemberCountWithinBounds() public view {
         uint256 count = fund.members().length;
-        assertGe(count, 2);
+        assertGe(count, 1);
         assertLe(count, fund.MAX_MEMBERS());
     }
 

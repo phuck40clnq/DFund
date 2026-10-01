@@ -235,9 +235,10 @@ contract CommunityFund is ReentrancyGuard {
         emit ProposalExecuted(id, msg.sender, target, value);
     }
 
-    /// @notice Leave the fund and take your share out. Needs no vote: nobody can be held in a fund against their will.
+    /// @notice Leave without a vote and take your share while another member remains. The final member can
+    ///         spend the remaining balance with a 1-of-1 vote, but cannot leave an empty fund.
     function leave() external onlyMember nonReentrant {
-        if (_members.length <= 2) revert InvalidMemberChange();
+        if (_members.length <= 1) revert InvalidMemberChange();
         _removeMember(msg.sender, true);
     }
 
@@ -250,7 +251,7 @@ contract CommunityFund is ReentrancyGuard {
                 revert InvalidMemberChange();
             }
         } else if (kind == Kind.RemoveMember) {
-            if (!isMember[target] || _members.length <= 2) revert InvalidMemberChange();
+            if (!isMember[target] || _members.length <= 1) revert InvalidMemberChange();
         } else if (value <= _members.length / 2 || value > _members.length || value == threshold) {
             revert InvalidThreshold();
         }
