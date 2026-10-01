@@ -68,6 +68,15 @@ export async function initializeDatabase() {
     );
     CREATE INDEX IF NOT EXISTS fund_events_by_block ON fund_events(fund_address, block_number DESC, log_index DESC);
     ALTER TABLE fund_events ADD COLUMN IF NOT EXISTS block_time timestamptz;
+    CREATE TABLE IF NOT EXISTS evidence (
+      fund_address text NOT NULL, digest text NOT NULL, file_name text NOT NULL, mime_type text NOT NULL,
+      size integer NOT NULL, data bytea NOT NULL, uploaded_by text NOT NULL,
+      created_at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY(fund_address, digest)
+    );
+    ALTER TABLE drafts ADD COLUMN IF NOT EXISTS large_spend_bps integer NOT NULL DEFAULT 0;
+    ALTER TABLE drafts ADD COLUMN IF NOT EXISTS large_threshold integer NOT NULL DEFAULT 0;
+    ALTER TABLE drafts ADD COLUMN IF NOT EXISTS timelock integer NOT NULL DEFAULT 0;
+    ALTER TABLE drafts ADD COLUMN IF NOT EXISTS veto_threshold integer NOT NULL DEFAULT 0;
   `;
   if (embedded) await embedded.exec(schema);
   else if (pool) await pool.query(schema);

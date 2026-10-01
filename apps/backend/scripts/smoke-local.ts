@@ -9,7 +9,8 @@ import {
   type Address,
   type PublicClient,
 } from "viem";
-import { auditFund } from "@dfund/shared";
+import { auditFund, packPolicy, voteTypedData } from "@dfund/shared";
+import { createHash } from "node:crypto";
 import { mnemonicToAccount } from "viem/accounts";
 import { foundry } from "viem/chains";
 
@@ -86,17 +87,20 @@ for (let i = 0; i < accounts.length; i++) {
   );
 }
 const name = `Quỹ demo ${Date.now()}`;
+// Payouts above half the balance and every rule change need all three; approved proposals wait an hour.
+const policy = { largeSpendBps: 5000, largeThreshold: 3, timelock: 3600, vetoThreshold: 2 };
 const { id } = await api<{ id: string }>("/drafts", "POST", {
   name,
   description: "Kiểm thử đầy đủ luồng demo cục bộ",
   votingDuration: 86400,
+  policy,
 });
 for (const i of [1, 2]) {
   const { inviteToken } = await api<{ inviteToken: string }>(`/drafts/${id}/invites`, "POST");
   await api(`/invites/${inviteToken}/accept`, "POST", undefined, i);
 }
 const factoryAbi = parseAbi([
-  "function createFund(string,address[],uint256,uint256) returns (address)",
+  "function createFund(string,address[],uint256,uint256,(uint32,uint32,uint32,uint32)) returns (address)",
   "event FundCreated(address indexed fund,address indexed creator,string name)",
 ]);
 const receipt = await send(0, deployment.factoryAddress, factoryAbi, "createFund", [
@@ -104,6 +108,7 @@ const receipt = await send(0, deployment.factoryAddress, factoryAbi, "createFund
   accounts.slice(0, 3).map((account) => account.address),
   2n,
   86400n,
+  [policy.largeSpendBps, policy.largeThreshold, policy.timelock, policy.vetoThreshold],
 ]);
 const created = receipt.logs
   .map((log) => {
@@ -134,8 +139,40 @@ const fundAbi = parseAbi([
   "function threshold() view returns (uint256)",
   "function vote(uint256,bool)",
   "function execute(uint256)",
+  "function queue(uint256)",
+  "function veto(uint256)",
+  "function cancel(uint256)",
   "function state(uint256) view returns (uint8)",
+  "function policy() view returns (uint32,uint32,uint32,uint32)",
+  "function votes(uint256,address) view returns (uint8)",
+  "function attachEvidence(uint256,bytes32,string)",
 ]);
+
+/** Anvil only: moves the chain clock forward and mines a block. */
+async function skip(seconds: number) {
+  const rpc = publicClient.request as (args: {
+    method: string;
+    params: unknown[];
+  }) => Promise<unknown>;
+  await rpc({ method: "evm_increaseTime", params: [seconds] });
+  await rpc({ method: "evm_mine", params: [] });
+}
+const stateOf = (id: bigint) =>
+  publicClient.readContract({ address: fund, abi: fundAbi, functionName: "state", args: [id] });
+async function reverts(member: number, functionName: string, args: readonly unknown[]) {
+  try {
+    await publicClient.simulateContract({
+      account: accountAt(member),
+      address: fund,
+      abi: fundAbi,
+      functionName,
+      args,
+    } as never);
+    return false;
+  } catch {
+    return true;
+  }
+}
 const recipientBefore = await publicClient.readContract({
   address: deployment.tokenAddress,
   abi: tokenAbi,
@@ -153,6 +190,12 @@ await send(0, fund, fundAbi, "createProposal", [
 ]);
 await send(0, fund, fundAbi, "vote", [0n, true]);
 await send(1, fund, fundAbi, "vote", [0n, true]);
+// 40 of 100 is under the 50% tier, so two approvals are enough; the timelock still applies.
+if ((await stateOf(0n)) !== 1) throw new Error("A small payout should be approved by two votes");
+if (!(await reverts(1, "execute", [0n]))) throw new Error("Executed without being queued");
+await send(1, fund, fundAbi, "queue", [0n]);
+if (!(await reverts(1, "execute", [0n]))) throw new Error("Executed before the timelock ended");
+await skip(3601);
 // Only members who voted to approve may execute; Chi abstained, so the call must revert.
 let outsiderExecuted = true;
 try {
@@ -222,6 +265,11 @@ const memberCount = () =>
 await send(0, fund, fundAbi, "createProposal", [1, newcomer, 0n, "Mời Dũng vào quỹ"]);
 await send(0, fund, fundAbi, "vote", [2n, true]);
 await send(2, fund, fundAbi, "vote", [2n, true]);
+// A rule change takes the stricter tier: two of three is not enough.
+if ((await stateOf(2n)) !== 0) throw new Error("A rule change should need all three votes");
+await send(1, fund, fundAbi, "vote", [2n, true]);
+await send(0, fund, fundAbi, "queue", [2n]);
+await skip(3601);
 await send(0, fund, fundAbi, "execute", [2n]);
 if ((await memberCount()) !== 4) throw new Error("Member was not added by the vote");
 // The server follows the chain: the new member gets access without any invite.
@@ -257,6 +305,202 @@ const removedAccess = await fetch(`http://127.0.0.1:3001/funds/${fund}/history`,
 });
 if (removedAccess.status !== 403)
   throw new Error(`A member who left still has access (${removedAccess.status})`);
+// Approval policy: veto, cancel, and a policy change by vote. Three members remain, all three needed.
+const one = 10n ** 6n;
+await send(1, fund, fundAbi, "createProposal", [
+  0,
+  accountAt(1).address,
+  one,
+  "Khoản bị phủ quyết",
+]);
+for (const member of [0, 1, 2]) await send(member, fund, fundAbi, "vote", [3n, true]);
+await send(0, fund, fundAbi, "queue", [3n]);
+await send(1, fund, fundAbi, "veto", [3n]);
+await send(2, fund, fundAbi, "veto", [3n]);
+if ((await stateOf(3n)) !== 8) throw new Error("Two vetoes should block the queued proposal");
+await skip(3601);
+if (!(await reverts(0, "execute", [3n]))) throw new Error("A vetoed proposal could be executed");
+await send(1, fund, fundAbi, "createProposal", [0, accountAt(1).address, one, "Khoản bị hủy"]);
+await send(1, fund, fundAbi, "cancel", [4n]);
+if ((await stateOf(4n)) !== 7) throw new Error("The proposer could not cancel");
+const looser = { largeSpendBps: 0, largeThreshold: 0, timelock: 3600, vetoThreshold: 0 };
+await send(0, fund, fundAbi, "createProposal", [
+  4,
+  accountAt(0).address,
+  packPolicy(looser),
+  "Bỏ ngưỡng chi lớn",
+]);
+for (const member of [0, 1, 2]) await send(member, fund, fundAbi, "vote", [5n, true]);
+await send(0, fund, fundAbi, "queue", [5n]);
+await skip(3601);
+await send(0, fund, fundAbi, "execute", [5n]);
+const nextPolicy = await publicClient.readContract({
+  address: fund,
+  abi: fundAbi,
+  functionName: "policy",
+});
+if (nextPolicy[0] !== 0 || nextPolicy[2] !== 3600 || nextPolicy[3] !== 0)
+  throw new Error(`Policy change was not applied: ${nextPolicy.join(",")}`);
+// Gasless voting: Bình signs the vote, the server's relayer pays the gas.
+await send(0, fund, fundAbi, "createProposal", [
+  0,
+  accountAt(1).address,
+  one,
+  "Phiếu ký không tốn gas",
+]);
+const gaslessId = 6n;
+const signed = await accountAt(1).signTypedData(
+  voteTypedData(fund, foundry.id, gaslessId, true, accountAt(1).address),
+);
+await api(
+  "/relay/vote",
+  "POST",
+  { fund, id: gaslessId.toString(), approve: true, signature: signed },
+  1,
+);
+const relayedVote = await publicClient.readContract({
+  address: fund,
+  abi: fundAbi,
+  functionName: "votes",
+  args: [gaslessId, accountAt(1).address],
+});
+if (relayedVote !== 1) throw new Error("The relayed vote was not recorded");
+const again = await api(
+  "/relay/vote",
+  "POST",
+  { fund, id: gaslessId.toString(), approve: true, signature: signed },
+  1,
+).then(
+  () => "ok",
+  (error: Error) => error.message,
+);
+if (!again.includes("đã bỏ phiếu")) throw new Error(`A repeated relayed vote returned: ${again}`);
+const forged = await accountAt(0).signTypedData(
+  voteTypedData(fund, foundry.id, gaslessId, true, accountAt(2).address),
+);
+const forgedResult = await api(
+  "/relay/vote",
+  "POST",
+  { fund, id: gaslessId.toString(), approve: true, signature: forged },
+  2,
+).then(
+  () => "ok",
+  (error: Error) => error.message,
+);
+if (!forgedResult.includes("Chữ ký")) throw new Error(`A forged vote returned: ${forgedResult}`);
+const strangerRelay = await api(
+  "/relay/vote",
+  "POST",
+  { fund, id: gaslessId.toString(), approve: true, signature: signed },
+  3,
+).then(
+  () => "ok",
+  (error: Error) => error.message,
+);
+if (!strangerRelay.includes("không thuộc quỹ"))
+  throw new Error(`A non-member could relay: ${strangerRelay}`);
+
+// Evidence: the file lives on the server, its SHA-256 is anchored on-chain.
+const receiptText = Buffer.from("Hóa đơn khách sạn: 1.000.000đ", "utf8");
+const digest = `0x${createHash("sha256").update(receiptText).digest("hex")}` as `0x${string}`;
+await api(
+  `/funds/${fund}/evidence`,
+  "POST",
+  { name: "hoa-don.txt", mimeType: "text/plain", data: receiptText.toString("base64"), digest },
+  1,
+);
+const wrongDigest = await api(
+  `/funds/${fund}/evidence`,
+  "POST",
+  {
+    name: "x.txt",
+    mimeType: "text/plain",
+    data: receiptText.toString("base64"),
+    digest: `0x${"00".repeat(32)}`,
+  },
+  1,
+).then(
+  () => "ok",
+  (error: Error) => error.message,
+);
+if (!wrongDigest.includes("không khớp"))
+  throw new Error(`A wrong digest was accepted: ${wrongDigest}`);
+const badType = await api(
+  `/funds/${fund}/evidence`,
+  "POST",
+  { name: "x.exe", mimeType: "application/x-msdownload", data: "AAAA" },
+  1,
+).then(
+  () => "ok",
+  (error: Error) => error.message,
+);
+if (!badType.includes("Chỉ nhận")) throw new Error(`An executable was accepted: ${badType}`);
+await send(1, fund, fundAbi, "attachEvidence", [gaslessId, digest, "Hóa đơn khách sạn"]);
+const evidence = await api<{
+  evidence: { digest: string; label: string; file_name: string | null }[];
+}>(`/funds/${fund}/evidence?proposal=${gaslessId}`, "GET", undefined, 0);
+const listed = evidence.evidence[0];
+if (
+  evidence.evidence.length !== 1 ||
+  listed?.digest !== digest ||
+  listed.file_name !== "hoa-don.txt"
+)
+  throw new Error(`Evidence was not listed with its file: ${JSON.stringify(evidence)}`);
+const download = await fetch(`http://127.0.0.1:3001/funds/${fund}/evidence/${digest}`, {
+  headers: { Cookie: cookies[0] ?? "" },
+});
+const downloaded = Buffer.from(await download.arrayBuffer());
+if (
+  !download.ok ||
+  !downloaded.equals(receiptText) ||
+  !download.headers.get("content-disposition")?.startsWith("attachment")
+)
+  throw new Error("The stored evidence did not download intact");
+const outsiderFile = await fetch(`http://127.0.0.1:3001/funds/${fund}/evidence/${digest}`, {
+  headers: { Cookie: cookies[3] ?? "" },
+});
+if (outsiderFile.status !== 403)
+  throw new Error(`A non-member could read evidence (${outsiderFile.status})`);
+
+// Wallet recovery: Chi's wallet is replaced by a new one; it needs every other member and waits three days.
+const recovered = mnemonicToAccount("test test test test test test test test test test test junk", {
+  addressIndex: 4,
+}).address;
+await send(0, fund, fundAbi, "createProposal", [
+  5,
+  accountAt(2).address,
+  BigInt(recovered),
+  "Chi mất ví, đổi sang ví mới",
+]);
+const recoveryId = 7n;
+await send(0, fund, fundAbi, "vote", [recoveryId, true]);
+if ((await stateOf(recoveryId)) !== 0) throw new Error("One vote should not replace a member");
+await send(1, fund, fundAbi, "vote", [recoveryId, true]);
+if ((await stateOf(recoveryId)) !== 1)
+  throw new Error("Every other member approving should be enough");
+await send(0, fund, fundAbi, "queue", [recoveryId]);
+await skip(3601);
+if (!(await reverts(0, "execute", [recoveryId])))
+  throw new Error("A replacement skipped the recovery delay");
+await skip(3 * 86400);
+await send(0, fund, fundAbi, "execute", [recoveryId]);
+const roster = await publicClient.readContract({
+  address: fund,
+  abi: fundAbi,
+  functionName: "members",
+});
+if (roster.includes(accountAt(2).address) || !roster.includes(recovered))
+  throw new Error("The member was not replaced on-chain");
+const afterRecovery = await api<{ members: { address: string }[] }>(
+  `/funds/${fund}/members`,
+  "GET",
+  undefined,
+  0,
+);
+if (
+  !afterRecovery.members.some((member) => member.address.toLowerCase() === recovered.toLowerCase())
+)
+  throw new Error("The server did not learn about the replacement wallet");
 // History syncs on demand, so every event must be visible on the first request.
 const history = await api<{
   events: { event_name: string; block_time: string | null }[];

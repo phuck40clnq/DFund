@@ -1,8 +1,16 @@
 import { randomUUID } from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import { getAddress } from "viem";
-import { MAX_MEMBERS, clampThreshold, isValidThreshold } from "@dfund/shared";
+import {
+  MAX_MEMBERS,
+  NO_POLICY,
+  clampThreshold,
+  isValidThreshold,
+  policyError,
+  type FundPolicy,
+} from "@dfund/shared";
 import { verifyFundDeployment } from "./chain.js";
+import { reconcileMembers } from "./membership.js";
 import { db, transaction, type QueryClient } from "./db.js";
 import {
   ClientError,
@@ -32,6 +40,22 @@ async function normalizeThreshold(client: QueryClient, draftId: string) {
     await client.query("UPDATE drafts SET threshold = $1 WHERE id = $2", [next, draftId]);
 }
 
+/** Reads a policy from a request body; an absent body means "no extra rules". */
+function policyOf(value: unknown): FundPolicy {
+  if (value === undefined || value === null) return NO_POLICY;
+  if (typeof value !== "object") throw new ClientError("Chính sách duyệt chi không hợp lệ");
+  const body = value as Record<string, unknown>;
+  const policy: FundPolicy = {
+    largeSpendBps: Number(body.largeSpendBps ?? 0),
+    largeThreshold: Number(body.largeThreshold ?? 0),
+    timelock: Number(body.timelock ?? 0),
+    vetoThreshold: Number(body.vetoThreshold ?? 0),
+  };
+  const problem = policyError(policy);
+  if (problem) throw new ClientError(problem);
+  return policy;
+}
+
 export function registerDraftRoutes(app: FastifyInstance) {
   app.post("/drafts", async (request) => {
     const owner = await requireAddress(request);
@@ -41,6 +65,7 @@ export function registerDraftRoutes(app: FastifyInstance) {
       throw new ClientError("Tên quỹ phải dài tối đa 80 byte UTF-8");
     const description = textOf(body.description, 2, 500, "Mô tả");
     const duration = numberOf(body.votingDuration, 3600, 30 * 86400, "Thời hạn bỏ phiếu");
+    const policy = policyOf(body.policy);
     const id = randomUUID();
     const user = await db.query<{ display_name: string }>(
       "SELECT display_name FROM users WHERE address = $1",
@@ -48,8 +73,18 @@ export function registerDraftRoutes(app: FastifyInstance) {
     );
     await transaction(async (client) => {
       await client.query(
-        "INSERT INTO drafts(id, owner_address, name, description, threshold, voting_duration) VALUES($1,$2,$3,$4,2,$5)",
-        [id, owner.toLowerCase(), name, description, duration],
+        "INSERT INTO drafts(id, owner_address, name, description, threshold, voting_duration, large_spend_bps, large_threshold, timelock, veto_threshold) VALUES($1,$2,$3,$4,2,$5,$6,$7,$8,$9)",
+        [
+          id,
+          owner.toLowerCase(),
+          name,
+          description,
+          duration,
+          policy.largeSpendBps,
+          policy.largeThreshold,
+          policy.timelock,
+          policy.vetoThreshold,
+        ],
       );
       await client.query(
         "INSERT INTO draft_members(id, draft_id, address, display_name, accepted_at) VALUES($1,$2,$3,$4,now())",
@@ -185,6 +220,25 @@ export function registerDraftRoutes(app: FastifyInstance) {
     return { ok: true };
   });
 
+  app.patch<{ Params: { id: string } }>("/drafts/:id/policy", async (request) => {
+    const owner = await requireAddress(request);
+    const id = uuidOf(request.params.id, draftNotFound);
+    const policy = policyOf(bodyOf(request));
+    const result = await db.query(
+      "UPDATE drafts SET large_spend_bps = $1, large_threshold = $2, timelock = $3, veto_threshold = $4 WHERE id = $5 AND owner_address = $6 AND fund_address IS NULL RETURNING id",
+      [
+        policy.largeSpendBps,
+        policy.largeThreshold,
+        policy.timelock,
+        policy.vetoThreshold,
+        id,
+        owner.toLowerCase(),
+      ],
+    );
+    if (!result.rows[0]) throw new ClientError("Không thể sửa bản nháp này");
+    return { ok: true };
+  });
+
   app.post<{ Params: { id: string } }>("/drafts/:id/deployed", async (request) => {
     const owner = await requireAddress(request);
     const id = uuidOf(request.params.id, draftNotFound);
@@ -192,9 +246,13 @@ export function registerDraftRoutes(app: FastifyInstance) {
       name: string;
       threshold: number;
       voting_duration: number;
+      large_spend_bps: number;
+      large_threshold: number;
+      timelock: number;
+      veto_threshold: number;
       fund_address: string | null;
     }>(
-      "SELECT name, threshold, voting_duration, fund_address FROM drafts WHERE id = $1 AND owner_address = $2",
+      "SELECT name, threshold, voting_duration, large_spend_bps, large_threshold, timelock, veto_threshold, fund_address FROM drafts WHERE id = $1 AND owner_address = $2",
       [id, owner.toLowerCase()],
     );
     if (!draft.rows[0] || draft.rows[0].fund_address)
@@ -220,6 +278,12 @@ export function registerDraftRoutes(app: FastifyInstance) {
       members: members.rows.map((member) => getAddress(member.address ?? "")),
       threshold: draft.rows[0].threshold,
       votingDuration: draft.rows[0].voting_duration,
+      policy: {
+        largeSpendBps: draft.rows[0].large_spend_bps,
+        largeThreshold: draft.rows[0].large_threshold,
+        timelock: draft.rows[0].timelock,
+        vetoThreshold: draft.rows[0].veto_threshold,
+      },
     });
     if (!valid) throw new ClientError("Giao dịch tạo quỹ không khớp bản nháp");
     await db.query(
@@ -240,6 +304,8 @@ export function registerDraftRoutes(app: FastifyInstance) {
 
   app.get<{ Params: { address: string } }>("/funds/:address/members", async (request) => {
     const { fund } = await requireFundMember(request, request.params.address);
+    // The roster can change on-chain at any time (join, leave, replace), so follow it before answering.
+    await reconcileMembers(fund).catch(() => undefined);
     const result = await db.query<{ address: string; display_name: string | null }>(
       "SELECT m.address, COALESCE(u.display_name, m.display_name) AS display_name FROM drafts d JOIN draft_members m ON m.draft_id = d.id LEFT JOIN users u ON u.address = m.address WHERE d.fund_address = $1 AND m.address IS NOT NULL",
       [fund.toLowerCase()],
