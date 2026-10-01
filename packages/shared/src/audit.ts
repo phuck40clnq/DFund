@@ -1,6 +1,6 @@
 import type { Address, Hex, PublicClient } from "viem";
 import { fundAbi, fundEventAbi } from "./abi.js";
-import { MAX_MEMBERS, minThreshold } from "./format.js";
+import { MAX_MEMBERS, minThreshold, samePolicy, type FundPolicy } from "./format.js";
 
 /**
  * Independent verification of a fund. Everything here is derived from a plain JSON-RPC node: the
@@ -27,7 +27,21 @@ export type FundEvent = Position &
         executor: Address;
         recipient: Address;
         amount: bigint;
+        /** Block time, filled in by `auditFund` so the timelock can be checked. */
+        timestamp?: bigint;
       }
+    | {
+        name: "ProposalQueued";
+        id: bigint;
+        member: Address;
+        required: bigint;
+        executableAt: bigint;
+      }
+    | { name: "VetoCast"; id: bigint; member: Address; vetoes: bigint }
+    | { name: "ProposalCancelled"; id: bigint; proposer: Address }
+    | { name: "PolicyChanged"; policy: FundPolicy }
+    | { name: "MemberReplaced"; oldMember: Address; newMember: Address }
+    | { name: "EvidenceAttached"; id: bigint; member: Address; digest: Hex; label: string }
     | { name: "MemberAdded"; member: Address }
     | { name: "MemberRemoved"; member: Address; refund: bigint; voluntary: boolean }
     | { name: "ThresholdChanged"; threshold: bigint }
@@ -36,6 +50,7 @@ export type FundEvent = Position &
 export type FundSnapshot = {
   members: readonly Address[];
   threshold: bigint;
+  policy?: FundPolicy;
   balance: bigint;
   totalContributions: bigint;
   contributions: ReadonlyMap<string, bigint>;
@@ -44,6 +59,8 @@ export type FundSnapshot = {
     rejections: number;
     executed: boolean;
     kind: number;
+    cancelled?: boolean;
+    vetoes?: number;
   }[];
 };
 
@@ -69,12 +86,37 @@ export function checkFund(snapshot: FundSnapshot, unsorted: readonly FundEvent[]
   for (const event of [...events].reverse()) {
     if (event.name === "MemberAdded") roster.delete(lower(event.member));
     if (event.name === "MemberRemoved") roster.add(lower(event.member));
+    if (event.name === "MemberReplaced") {
+      roster.delete(lower(event.newMember));
+      roster.add(lower(event.oldMember));
+    }
   }
 
   // 2. Replay forward and check every action was taken by a member of that moment.
   const members = new Set(roster);
   const contributed = new Map<string, bigint>();
-  const created = new Map<string, { kind: number; size: number; amount: bigint }>();
+  const created = new Map<
+    string,
+    {
+      kind: number;
+      size: number;
+      amount: bigint;
+      recipient: Address;
+      policy: FundPolicy | null;
+    }
+  >();
+  const vetoers = new Map<string, Set<string>>();
+  let evidenceViolation = "";
+  let evidenceCount = 0;
+  let recoveryViolation = "";
+  const queued = new Map<string, { required: bigint; executableAt: bigint; approvals: number }>();
+  const vetoesSeen = new Map<string, number>();
+  const seenVeto = new Set<string>();
+  const cancelled = new Set<string>();
+  let policy: FundPolicy | null = null;
+  let queueViolation = "";
+  let vetoViolation = "";
+  let cancelViolation = "";
   const approvalsSeen = new Map<string, number>();
   const rejectionsSeen = new Map<string, number>();
   const executions = new Map<string, number>();
@@ -105,6 +147,8 @@ export function checkFund(snapshot: FundSnapshot, unsorted: readonly FundEvent[]
           kind: event.kind,
           size: members.size,
           amount: event.amount,
+          recipient: event.recipient,
+          policy,
         });
         break;
       case "VoteCast": {
@@ -117,11 +161,99 @@ export function checkFund(snapshot: FundSnapshot, unsorted: readonly FundEvent[]
         tally.set(event.id.toString(), (tally.get(event.id.toString()) ?? 0) + 1);
         break;
       }
-      case "ProposalExecuted": {
-        requireMember(event.executor, `thực thi #${event.id}`);
+      case "ProposalQueued": {
+        requireMember(event.member, `xếp hàng #${event.id}`);
         const key = event.id.toString();
-        executions.set(key, (executions.get(key) ?? 0) + 1);
+        const approvals = approvalsSeen.get(key) ?? 0;
+        if (
+          !queueViolation &&
+          (BigInt(approvals) < event.required ||
+            event.required <= BigInt(Math.floor(members.size / 2)))
+        )
+          queueViolation = `#${event.id} xếp hàng với ${approvals} phiếu, yêu cầu ${event.required} trên ${members.size} thành viên`;
+        queued.set(key, { required: event.required, executableAt: event.executableAt, approvals });
+        break;
+      }
+      case "VetoCast": {
+        requireMember(event.member, `phủ quyết #${event.id}`);
+        const key = event.id.toString();
+        const who = `${key}:${lower(event.member)}`;
+        if (!vetoViolation && seenVeto.has(who))
+          vetoViolation = `${event.member} phủ quyết hai lần cho #${event.id}`;
+        seenVeto.add(who);
+        vetoers.set(key, (vetoers.get(key) ?? new Set()).add(lower(event.member)));
+        vetoesSeen.set(key, (vetoesSeen.get(key) ?? 0) + 1);
+        break;
+      }
+      case "ProposalCancelled":
+        requireMember(event.proposer, `hủy #${event.id}`);
+        cancelled.add(event.id.toString());
+        break;
+      case "PolicyChanged":
+        policy = event.policy;
+        break;
+      case "EvidenceAttached":
+        requireMember(event.member, `đính kèm chứng từ cho #${event.id}`);
+        if (!evidenceViolation && !created.has(event.id.toString()))
+          evidenceViolation = `chứng từ cho đề xuất #${event.id} chưa từng được tạo`;
+        ++evidenceCount;
+        break;
+      case "MemberReplaced": {
+        const from = lower(event.oldMember);
+        const to = lower(event.newMember);
+        if (!members.has(from) || members.has(to))
+          requireMember(event.oldMember, `thay ví ${event.oldMember}`);
+        members.delete(from);
+        members.add(to);
+        const moved = contributed.get(from) ?? 0n;
+        contributed.delete(from);
+        contributed.set(to, moved);
+        break;
+      }
+      case "ProposalExecuted": {
+        const key = event.id.toString();
         const origin = created.get(key);
+        // Removing or replacing a member is logged before the execution itself, so the executor may be
+        // the very member who just left the roster by approving and executing their own removal.
+        const selfChange =
+          (origin?.kind === 2 || origin?.kind === 5) &&
+          lower(origin.recipient) === lower(event.executor);
+        if (!selfChange) requireMember(event.executor, `thực thi #${event.id}`);
+        executions.set(key, (executions.get(key) ?? 0) + 1);
+        if (!cancelViolation && cancelled.has(key))
+          cancelViolation = `#${event.id} đã bị hủy nhưng vẫn được thực thi`;
+        // Rules cannot change while a proposal is open, so judge it by the rules it was created under. A
+        // policy proposal emits PolicyChanged just before its own ProposalExecuted.
+        const rules = created.get(key)?.policy ?? policy;
+        if (origin?.kind === 5) {
+          // A member replacement needs every other member, waits at least the recovery delay, and the
+          // member being replaced can stop it alone.
+          const approvalsNeeded = origin.size - 1;
+          const wait = queued.get(key);
+          if (!recoveryViolation && (approvalsSeen.get(key) ?? 0) < approvalsNeeded)
+            recoveryViolation = `#${event.id} thay ví với ${approvalsSeen.get(key) ?? 0} phiếu, cần ${approvalsNeeded}`;
+          if (!recoveryViolation && !wait)
+            recoveryViolation = `#${event.id} thay ví mà không qua hàng chờ`;
+          if (!recoveryViolation && vetoers.get(key)?.has(lower(origin.recipient)))
+            recoveryViolation = `#${event.id} thay ví dù chủ ví đã phủ quyết`;
+        }
+        if (rules && rules.timelock > 0) {
+          const wait = queued.get(key);
+          if (!queueViolation && !wait)
+            queueViolation = `#${event.id} thực thi mà không qua hàng chờ dù quỹ có thời gian chờ`;
+          else if (
+            !queueViolation &&
+            wait &&
+            event.timestamp !== undefined &&
+            event.timestamp < wait.executableAt
+          )
+            queueViolation = `#${event.id} thực thi sớm ${wait.executableAt - event.timestamp} giây so với hạn chờ`;
+        }
+        if (!vetoViolation && rules && rules.vetoThreshold > 0) {
+          const vetoes = vetoesSeen.get(key) ?? 0;
+          if (vetoes >= Math.min(rules.vetoThreshold, members.size))
+            vetoViolation = `#${event.id} thực thi dù đã có ${vetoes} phiếu phủ quyết`;
+        }
         if (origin?.kind === 0) spent += event.amount;
         const approvals = approvalsSeen.get(key) ?? 0;
         if (!weakExecution && origin && approvals <= Math.floor(origin.size / 2))
@@ -230,6 +362,40 @@ export function checkFund(snapshot: FundSnapshot, unsorted: readonly FundEvent[]
     weakExecution || "Đủ đa số theo số thành viên lúc tạo đề xuất",
   );
 
+  add(
+    "queue",
+    "Khoản chờ được xếp hàng đủ phiếu, và chỉ thực thi sau thời gian chờ",
+    !queueViolation,
+    queueViolation ||
+      (queued.size
+        ? `${queued.size} đề xuất đã qua hàng chờ`
+        : "Quỹ chưa có đề xuất nào qua hàng chờ"),
+  );
+  add(
+    "veto",
+    "Không đề xuất nào thực thi khi đã đủ phiếu phủ quyết, và không ai phủ quyết hai lần",
+    !vetoViolation,
+    vetoViolation || "Không vi phạm",
+  );
+  add(
+    "recovery",
+    "Thay ví thành viên cần mọi thành viên còn lại, phải chờ, và chủ ví phủ quyết được",
+    !recoveryViolation,
+    recoveryViolation || "Không vi phạm",
+  );
+  add(
+    "evidence",
+    "Chứng từ chỉ do thành viên đính kèm vào đề xuất có thật",
+    !evidenceViolation,
+    evidenceViolation || `${evidenceCount} chứng từ được neo trên chuỗi`,
+  );
+  add(
+    "cancel",
+    "Đề xuất đã bị người đề xuất hủy thì không bao giờ được thực thi",
+    !cancelViolation,
+    cancelViolation || `${cancelled.size} đề xuất đã hủy, không cái nào được thực thi`,
+  );
+
   // 5. Rules.
   const memberList = snapshot.members.map(lower);
   const rosterOk =
@@ -250,6 +416,16 @@ export function checkFund(snapshot: FundSnapshot, unsorted: readonly FundEvent[]
     `${snapshot.threshold} / ${memberList.length}`,
   );
   add(
+    "policy-log",
+    "Chính sách duyệt chi hiện tại khớp với sự kiện PolicyChanged gần nhất",
+    !snapshot.policy || policy === null || samePolicy(policy, snapshot.policy),
+    policy === null || !snapshot.policy
+      ? "Không có sự kiện chính sách"
+      : samePolicy(policy, snapshot.policy)
+        ? "Khớp"
+        : "Contract và sự kiện ghi chính sách khác nhau",
+  );
+  add(
     "threshold-log",
     "Ngưỡng hiện tại khớp với sự kiện ThresholdChanged gần nhất",
     lastThreshold === null || lastThreshold === snapshot.threshold,
@@ -264,6 +440,7 @@ export type AuditReport = {
   token: Address;
   codeSize: number;
   threshold: bigint;
+  policy: FundPolicy;
   epoch: number;
   votingDuration: bigint;
   balance: bigint;
@@ -279,6 +456,9 @@ export type AuditReport = {
     approvals: number;
     rejections: number;
     deadline: bigint;
+    executableAt: bigint;
+    vetoes: number;
+    required: bigint;
     description: string;
   }[];
   events: FundEvent[];
@@ -324,17 +504,43 @@ export async function auditFund(
   if (!code || code === "0x")
     throw new Error("Không có contract nào ở địa chỉ này trên mạng đang kết nối");
   const latest = await client.getBlockNumber({ cacheTime: 0 });
-  const [name, token, threshold, epoch, votingDuration, members, totalContributions, count] =
-    (await Promise.all([
-      read("name"),
-      read("token"),
-      read("threshold"),
-      read("epoch"),
-      read("votingDuration"),
-      read("members"),
-      read("totalContributions"),
-      read("proposalCount"),
-    ])) as [string, Address, bigint, number, bigint, Address[], bigint, bigint];
+  const [
+    name,
+    token,
+    threshold,
+    epoch,
+    votingDuration,
+    members,
+    totalContributions,
+    count,
+    rawPolicy,
+  ] = (await Promise.all([
+    read("name"),
+    read("token"),
+    read("threshold"),
+    read("epoch"),
+    read("votingDuration"),
+    read("members"),
+    read("totalContributions"),
+    read("proposalCount"),
+    read("policy"),
+  ])) as [
+    string,
+    Address,
+    bigint,
+    number,
+    bigint,
+    Address[],
+    bigint,
+    bigint,
+    readonly [number, number, number, number],
+  ];
+  const policy: FundPolicy = {
+    largeSpendBps: Number(rawPolicy[0]),
+    largeThreshold: Number(rawPolicy[1]),
+    timelock: Number(rawPolicy[2]),
+    vetoThreshold: Number(rawPolicy[3]),
+  };
   const balance = (await client.readContract({
     address: token,
     abi: [
@@ -363,9 +569,10 @@ export async function auditFund(
     const batch = ids.slice(start, start + 40);
     const rows = await Promise.all(
       batch.map(async (id) => {
-        const [proposal, state] = (await Promise.all([
+        const [proposal, state, required] = (await Promise.all([
           read("getProposal", [id]),
           read("state", [id]),
+          read("requiredApprovals", [id]),
         ])) as [
           {
             proposer: Address;
@@ -376,14 +583,18 @@ export async function auditFund(
             rejections: number;
             executed: boolean;
             kind: number;
+            executableAt: bigint;
+            vetoes: number;
+            cancelled: boolean;
             description: string;
           },
           number,
+          bigint,
         ];
-        return { id, proposal, state: Number(state) };
+        return { id, proposal, state: Number(state), required };
       }),
     );
-    for (const { id, proposal, state } of rows)
+    for (const { id, proposal, state, required } of rows)
       proposals.push({
         id,
         proposer: proposal.proposer,
@@ -394,6 +605,9 @@ export async function auditFund(
         approvals: proposal.approvals,
         rejections: proposal.rejections,
         deadline: proposal.deadline,
+        executableAt: proposal.executableAt,
+        vetoes: Number(proposal.vetoes),
+        required,
         description: proposal.description,
       });
   }
@@ -472,13 +686,83 @@ export async function auditFund(
         case "ThresholdChanged":
           events.push({ ...position, name: "ThresholdChanged", threshold: a.threshold as bigint });
           break;
+        case "ProposalQueued":
+          events.push({
+            ...position,
+            name: "ProposalQueued",
+            id: a.id as bigint,
+            member: a.member as Address,
+            required: a.required as bigint,
+            executableAt: BigInt(a.executableAt as bigint),
+          });
+          break;
+        case "VetoCast":
+          events.push({
+            ...position,
+            name: "VetoCast",
+            id: a.id as bigint,
+            member: a.member as Address,
+            vetoes: a.vetoes as bigint,
+          });
+          break;
+        case "ProposalCancelled":
+          events.push({
+            ...position,
+            name: "ProposalCancelled",
+            id: a.id as bigint,
+            proposer: a.proposer as Address,
+          });
+          break;
+        case "MemberReplaced":
+          events.push({
+            ...position,
+            name: "MemberReplaced",
+            oldMember: a.oldMember as Address,
+            newMember: a.newMember as Address,
+          });
+          break;
+        case "EvidenceAttached":
+          events.push({
+            ...position,
+            name: "EvidenceAttached",
+            id: a.id as bigint,
+            member: a.member as Address,
+            digest: a.digest as Hex,
+            label: a.label as string,
+          });
+          break;
+        case "PolicyChanged":
+          events.push({
+            ...position,
+            name: "PolicyChanged",
+            policy: {
+              largeSpendBps: Number(a.largeSpendBps),
+              largeThreshold: Number(a.largeThreshold),
+              timelock: Number(a.timelock),
+              vetoThreshold: Number(a.vetoThreshold),
+            },
+          });
+          break;
       }
     }
+  }
+
+  // The timelock is judged against the chain's clock, so execution events need their block time.
+  const blockTimes = new Map<bigint, bigint>();
+  for (const event of events) {
+    if (event.name !== "ProposalExecuted") continue;
+    let time = blockTimes.get(event.blockNumber);
+    if (time === undefined) {
+      time = (await client.getBlock({ blockNumber: event.blockNumber })).timestamp;
+      blockTimes.set(event.blockNumber, time);
+    }
+    event.timestamp = time;
   }
 
   const snapshot: FundSnapshot = {
     members,
     threshold,
+    policy,
     balance,
     totalContributions,
     contributions: new Map(perMember.map((item) => [lower(item.address), item.contributed])),
@@ -495,6 +779,7 @@ export async function auditFund(
     token,
     codeSize: (code.length - 2) / 2,
     threshold,
+    policy,
     epoch: Number(epoch),
     votingDuration,
     balance,
