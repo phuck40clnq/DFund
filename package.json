@@ -4,6 +4,7 @@
   "private": true,
   "description": "DFund — nền tảng quỹ cộng đồng phi tập trung (đồ án môn Công Nghệ Blockchain).",
   "type": "module",
+  "packageManager": "pnpm@11.20.0",
   "engines": {
     "node": ">=24"
   },
