@@ -46,6 +46,8 @@ Cập nhật: 29/09/2026. Phạm vi demo đã đổi theo yêu cầu: **chạy h
   - Giao diện: chọn loại đề xuất, tab Thành viên có "Rời quỹ", trạng thái "Bị thay thế", lịch sử có sự kiện mới. `pnpm test:ui` chạy trình duyệt thật qua toàn bộ luồng, gồm mobile 390 px.
   - Tài liệu: `docs/THREAT_MODEL.md`, `docs/TESTING.md`, `docs/DEMO_SCRIPT.md`, `docs/FREE_DEPLOY.md`; cập nhật README và đặc tả.
 
+- [x] 01/10/2026: cho phép thành viên tự rời quỹ 2 người để tránh kẹt phần tiền của họ khi ví còn lại không hợp tác; ngưỡng quỹ 1 người là 1/1, có test cho việc chi số dư còn lại và loại thành viên từ quỹ 2 người. Lịch sử có phân trang thay vì chỉ thấy 200 sự kiện mới nhất. Thêm `docs/FEATURES_BLOCKCHAIN.md` và làm rõ giới hạn đa số có thể chi ngay, ví mất khóa không thu hồi được token.
+
 ## Việc còn lại trước buổi trình bày
 
 - [x] 29/09/2026: cài Foundry 1.8.1 trên máy phát triển, `pnpm check`, 17/17 test contract và `pnpm test:local` đều đạt; đã `pnpm demo:reset` để dữ liệu sạch.

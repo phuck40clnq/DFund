@@ -166,7 +166,7 @@ export function FundPage({ wallet }: { wallet: EvmWallet }) {
       }
       case Kind.RemoveMember: {
         if (!validAddress(memberChoice)) throw new Error("Chọn thành viên cần loại");
-        if (memberCount <= 2) throw new Error("Quỹ cần ít nhất 2 thành viên");
+        if (memberCount <= 1) throw new Error("Không thể loại thành viên cuối cùng");
         const target = getAddress(memberChoice);
         return {
           target,
@@ -582,7 +582,8 @@ export function FundPage({ wallet }: { wallet: EvmWallet }) {
           <h2>Thành viên và quy tắc</h2>
           <p>
             Thành viên, ngưỡng duyệt và mọi khoản chi chỉ đổi bằng đề xuất được bỏ phiếu. Bất kỳ ai
-            cũng có thể tự rời quỹ và nhận lại phần của mình. Số tiền đã góp được đọc từ contract.
+            cũng có thể tự rời quỹ và nhận lại phần của mình khi quỹ còn ít nhất hai người. Số tiền
+            đã góp được đọc từ contract.
           </p>
           <div className="member-list">
             {fund.members.map((member) => (
@@ -648,9 +649,15 @@ export function FundPage({ wallet }: { wallet: EvmWallet }) {
                 Bạn nhận lại <strong>{money(myShare)}</strong>: số dư quỹ hiện tại chia theo tỷ lệ
                 số tiền mỗi người đã góp. Không cần ai đồng ý. Các đề xuất đang mở sẽ bị thay thế.
               </p>
+              {memberCount <= 1 && (
+                <p>
+                  Bạn là thành viên cuối cùng. Để chuyển số dư còn lại, hãy tạo đề xuất chi cho ví
+                  của mình, bỏ phiếu đồng ý rồi thực thi với ngưỡng 1/1.
+                </p>
+              )}
               <button
                 className="secondary"
-                disabled={busy || memberCount <= 2}
+                disabled={busy || memberCount <= 1}
                 onClick={() =>
                   action(async () => {
                     const ok = await askConfirm({
@@ -671,13 +678,13 @@ export function FundPage({ wallet }: { wallet: EvmWallet }) {
                   })
                 }
               >
-                {memberCount <= 2 ? "Quỹ cần ít nhất 2 thành viên" : "Rời quỹ"}
+                {memberCount <= 1 ? "Bạn là thành viên cuối cùng" : "Rời quỹ"}
               </button>
             </div>
           )}
         </section>
       )}
-      {tab === "history" && <History address={address} nameOf={nameOf} />}
+      {tab === "history" && <History key={address} address={address} nameOf={nameOf} />}
       {tab === "verify" && (
         <section className="card form-card">
           <span className="eyebrow">XÁC MINH TRÊN CHUỖI</span>
@@ -796,6 +803,15 @@ const historyLabels: Record<string, string> = {
   ThresholdChanged: "Đổi ngưỡng",
 };
 
+function historyPage(address: Address, cursor?: string) {
+  return api<{
+    events: HistoryEvent[];
+    nextCursor: string | null;
+    syncedToBlock: string | null;
+    stale?: boolean;
+  }>(`/funds/${address}/history${cursor ? `?before=${encodeURIComponent(cursor)}` : ""}`);
+}
+
 function describe(item: HistoryEvent, nameOf: (address: string) => string) {
   const args = item.args;
   const id = args.id !== undefined ? `#${String(args.id)}` : "";
@@ -831,20 +847,52 @@ function describe(item: HistoryEvent, nameOf: (address: string) => string) {
 
 function History({ address, nameOf }: { address: Address; nameOf: (address: string) => string }) {
   const [items, setItems] = useState<HistoryEvent[]>([]);
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const loadedOlder = useRef(false);
   const [syncedTo, setSyncedTo] = useState<string | null>(null);
   const [stale, setStale] = useState(false);
   const [filter, setFilter] = useState("all");
   const [error, setError] = useState("");
   const refresh = useCallback(async () => {
-    const result = await api<{
-      events: HistoryEvent[];
-      syncedToBlock: string | null;
-      stale?: boolean;
-    }>(`/funds/${address}/history`);
-    setItems(result.events);
+    const result = await historyPage(address);
+    setItems((previous) => {
+      if (!loadedOlder.current) return result.events;
+      const seen = new Set(
+        result.events.map((item) => `${item.transaction_hash}:${item.log_index}`),
+      );
+      return [
+        ...result.events,
+        ...previous.filter((item) => !seen.has(`${item.transaction_hash}:${item.log_index}`)),
+      ];
+    });
+    if (!loadedOlder.current) setNextCursor(result.nextCursor);
     setSyncedTo(result.syncedToBlock);
     setStale(Boolean(result.stale));
   }, [address]);
+  async function loadMore() {
+    if (!nextCursor || loadingMore) return;
+    setLoadingMore(true);
+    setError("");
+    try {
+      const result = await historyPage(address, nextCursor);
+      loadedOlder.current = true;
+      setItems((previous) => {
+        const seen = new Set(previous.map((item) => `${item.transaction_hash}:${item.log_index}`));
+        return [
+          ...previous,
+          ...result.events.filter(
+            (item) => !seen.has(`${item.transaction_hash}:${item.log_index}`),
+          ),
+        ];
+      });
+      setNextCursor(result.nextCursor);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Không thể tải thêm lịch sử");
+    } finally {
+      setLoadingMore(false);
+    }
+  }
   useAutoRefresh(refresh, false, localDemo ? 5000 : 15000);
   useEffect(() => {
     queueMicrotask(() => {
@@ -907,6 +955,11 @@ function History({ address, nameOf }: { address: Address; nameOf: (address: stri
           {items.length ? "Không có hoạt động thuộc loại này." : "Chưa có hoạt động nào."}{" "}
           <Link to={`/fund/${address}`}>Về tổng quan quỹ</Link>
         </p>
+      )}
+      {nextCursor && (
+        <button className="secondary" disabled={loadingMore} onClick={() => void loadMore()}>
+          {loadingMore ? "Đang tải…" : "Xem hoạt động cũ hơn"}
+        </button>
       )}
     </section>
   );

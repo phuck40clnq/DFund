@@ -14,7 +14,7 @@ Tài liệu này trả lời câu hỏi: *ai có thể làm gì sai với một 
 | --- | --- | --- |
 | Người ngoài | Rút tiền, bỏ phiếu, tự thêm mình vào quỹ | Mọi hàm ghi đều `onlyMember`; thêm thành viên phải qua bỏ phiếu đa số. Không có hàm nào chuyển tiền ngoài `execute` và `leave`. |
 | Thiểu số thành viên | Chi tiền khi không đủ phiếu, bỏ phiếu hai lần, thực thi hai lần | Ngưỡng luôn là đa số tuyệt đối (bất biến được kiểm tra bằng test ngẫu nhiên); mỗi địa chỉ một phiếu không đổi; cờ `executed` đặt trước khi chuyển token. |
-| Thiểu số bị đa số chèn ép | Không muốn ở lại khi đa số muốn chi hết quỹ | `leave()` không cần ai đồng ý và trả đúng phần của họ. Đa số cũng không thể *loại* ai đó để giữ tiền: người bị loại nhận phần của mình trong cùng giao dịch. |
+| Thiểu số bị đa số chèn ép | Không muốn ở lại khi đa số muốn chi hết quỹ | `leave()` không cần ai đồng ý khi còn ít nhất hai người và trả phần của họ theo số dư hiện tại. Đa số cũng không thể *loại* ai đó để giữ phần đó: người bị loại nhận tiền trong cùng giao dịch. Quyền rời chỉ có tác dụng nếu giao dịch được xác nhận trước khi đa số thực thi khoản chi. |
 | Kẻ spam đề xuất | Làm kẹt quỹ bằng hàng loạt đề xuất | Đề xuất truy cập theo chỉ mục, không có vòng lặp trên danh sách; test chứng minh 600 đề xuất spam không chặn được khoản chi sau đó. |
 | Bên vận hành DFund (máy chủ) | Lấy tiền quỹ, ký thay thành viên | Máy chủ không giữ khóa nào và không nằm trên đường đi của giao dịch. Factory không có quyền gì với quỹ đã tạo, contract không có owner hay cơ chế nâng cấp. |
 | Bên vận hành DFund | Hiển thị dữ liệu sai (số dư, phiếu, lịch sử) | Giao diện đọc số dư, thành viên và trạng thái đề xuất trực tiếp từ contract; tab **Xác minh** và trang **/audit** dựng lại lịch sử từ sự kiện trên chuỗi mà không hỏi máy chủ, báo ✖ nếu có sai lệch. Lệnh `pnpm verify:fund` làm điều tương tự ngoài trình duyệt. |
@@ -24,8 +24,8 @@ Tài liệu này trả lời câu hỏi: *ai có thể làm gì sai với một 
 
 ## Những điều hệ thống **không** bảo vệ (giới hạn thẳng thắn)
 
-- **Đa số thông đồng** chi được toàn bộ quỹ. Đây là bản chất của quản trị theo đa số, không phải lỗi. Thiểu số phải dùng `leave()` kịp thời.
-- **Mất khóa ví** là mất quyền của thành viên đó. Không có khôi phục tập trung; nhóm phải bỏ phiếu loại địa chỉ cũ và thêm địa chỉ mới, và phần của địa chỉ cũ sẽ được hoàn về chính địa chỉ cũ.
+- **Đa số thông đồng** chi được toàn bộ quỹ ngay khi đủ phiếu. Không có thời gian chờ thực thi; thiểu số chỉ giữ được phần của mình nếu `leave()` được xác nhận trước giao dịch chi.
+- **Mất khóa ví** là mất quyền kiểm soát địa chỉ và token tại địa chỉ đó. Không có khôi phục tập trung; nhóm có thể bỏ phiếu loại địa chỉ cũ và thêm địa chỉ mới, nhưng phần của địa chỉ cũ được hoàn về chính địa chỉ cũ và vẫn không truy cập được nếu khóa đã mất. Với quỹ 2 người, người còn giữ ví có thể tự rời và nhận phần của mình; phần của ví mất khóa vẫn không thể thu hồi.
 - **Ví nhúng của bên thứ ba** (chế độ công khai qua Privy) giữ khóa thay người dùng; đó là sự đánh đổi tiện lợi.
 - **Mọi thứ trên chuỗi đều công khai**: địa chỉ, số tiền, phiếu bầu.
 - **Token chỉ hỗ trợ ERC-20 chuẩn, không phí chuyển** (`TestUSD`). Không dùng với token có phí hay rebase.

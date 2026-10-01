@@ -332,12 +332,57 @@ contract CommunityFundTest is Test {
         assertFalse(fund.isMember(carol));
         assertEq(fund.members().length, 2);
         assertEq(fund.threshold(), 2);
-        // Only two members left, so nobody else can leave and strand the fund.
+        // A two-person fund must not trap contributions if one wallet is lost.
         vm.prank(alice);
+        fund.leave();
+        assertEq(fund.members().length, 1);
+        assertEq(fund.threshold(), 1);
+        assertEq(token.balanceOf(alice), 100e6);
+        assertEq(token.balanceOf(carol), 0);
+        assertEq(token.balanceOf(address(fund)), 0);
+        vm.prank(bob);
         vm.expectRevert(CommunityFund.InvalidMemberChange.selector);
         fund.leave();
-        // Alice contributed everything and keeps her full share when a contributor-less member leaves.
-        assertEq(token.balanceOf(carol), 0);
+    }
+
+    function test_LastMemberCanSpendRemainingBalanceWithoutMissingWallet() public {
+        token.mint(bob, 100e6);
+        vm.startPrank(bob);
+        token.approve(address(fund), 100e6);
+        fund.contribute(100e6);
+        vm.stopPrank();
+        vm.prank(carol);
+        fund.leave();
+        vm.prank(alice);
+        fund.leave();
+        assertEq(token.balanceOf(alice), 100e6);
+        assertEq(fund.shareOf(bob), 100e6);
+        vm.prank(bob);
+        uint256 id = fund.createProposal(CommunityFund.Kind.Spend, recipient, 100e6, "Close balance");
+        vm.prank(bob);
+        fund.vote(id, true);
+        vm.prank(bob);
+        fund.execute(id);
+        assertEq(token.balanceOf(recipient), 100e6);
+        assertEq(token.balanceOf(address(fund)), 0);
+    }
+
+    function test_TwoMembersCanVoteToRemoveOneAndRefundTheirShare() public {
+        token.mint(bob, 100e6);
+        vm.startPrank(bob);
+        token.approve(address(fund), 100e6);
+        fund.contribute(100e6);
+        vm.stopPrank();
+        vm.prank(carol);
+        fund.leave();
+        uint256 id = _governance(CommunityFund.Kind.RemoveMember, bob, 0);
+        _approve(id, alice, bob);
+        vm.prank(alice);
+        fund.execute(id);
+        assertFalse(fund.isMember(bob));
+        assertEq(fund.members().length, 1);
+        assertEq(fund.threshold(), 1);
+        assertEq(token.balanceOf(bob), 100e6);
         assertEq(token.balanceOf(address(fund)), 100e6);
     }
 

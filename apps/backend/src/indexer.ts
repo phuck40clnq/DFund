@@ -3,7 +3,7 @@ import { decodeEventLog, getAddress, type Hex } from "viem";
 import { fundEventAbi } from "@dfund/shared";
 import { publicClient } from "./chain.js";
 import { db, transaction } from "./db.js";
-import { requireFundMember } from "./helpers.js";
+import { ClientError, requireFundMember } from "./helpers.js";
 import { reconcileMembers } from "./membership.js";
 
 const encodeArgs = (value: unknown) =>
@@ -136,33 +136,62 @@ export async function syncAllFunds(app: FastifyInstance) {
 }
 
 export function registerHistoryRoutes(app: FastifyInstance) {
-  app.get<{ Params: { address: string } }>("/funds/:address/history", async (request) => {
-    const { fund } = await requireFundMember(request, request.params.address);
-    const address = fund.toLowerCase();
-    const deployed = await db.query<{ fund_address: string; transaction_hash: string }>(
-      "SELECT fund_address, transaction_hash FROM drafts WHERE fund_address = $1 AND transaction_hash IS NOT NULL",
-      [address],
-    );
-    let stale = false;
-    if (deployed.rows[0]) {
-      // Serve fresh data when the node answers quickly; fall back to what is indexed otherwise.
-      const sync = syncFromNow(deployed.rows[0]).then(
-        () => true,
-        (error: unknown) => {
-          app.log.warn({ error, fund: address }, "On-demand sync failed");
-          return false;
-        },
-      );
-      const timeout = new Promise<false>((resolve) => setTimeout(() => resolve(false), 4000));
-      stale = !(await Promise.race([sync, timeout]));
-    }
-    const [events, cursor] = await Promise.all([
-      db.query(
-        "SELECT block_number, block_time, transaction_hash, log_index, event_name, args FROM fund_events WHERE fund_address = $1 ORDER BY block_number DESC, log_index DESC LIMIT 200",
+  app.get<{ Params: { address: string }; Querystring: { before?: string } }>(
+    "/funds/:address/history",
+    async (request) => {
+      const before = request.query.before;
+      if (
+        before !== undefined &&
+        (typeof before !== "string" ||
+          before.length > 32 ||
+          !/^(0|[1-9]\d*):(0|[1-9]\d*)$/.test(before))
+      )
+        throw new ClientError("Vị trí lịch sử không hợp lệ");
+      const [beforeBlock, beforeIndex] = before?.split(":") ?? [];
+      if (
+        beforeBlock !== undefined &&
+        beforeIndex !== undefined &&
+        (BigInt(beforeBlock) > 9_223_372_036_854_775_807n || BigInt(beforeIndex) > 2_147_483_647n)
+      )
+        throw new ClientError("Vị trí lịch sử không hợp lệ");
+      const { fund } = await requireFundMember(request, request.params.address);
+      const address = fund.toLowerCase();
+      const deployed = await db.query<{ fund_address: string; transaction_hash: string }>(
+        "SELECT fund_address, transaction_hash FROM drafts WHERE fund_address = $1 AND transaction_hash IS NOT NULL",
         [address],
-      ),
-      db.query("SELECT last_block FROM fund_event_cursor WHERE fund_address = $1", [address]),
-    ]);
-    return { events: events.rows, syncedToBlock: cursor.rows[0]?.last_block ?? null, stale };
-  });
+      );
+      let stale = false;
+      if (deployed.rows[0]) {
+        // Serve fresh data when the node answers quickly; fall back to what is indexed otherwise.
+        const sync = syncFromNow(deployed.rows[0]).then(
+          () => true,
+          (error: unknown) => {
+            app.log.warn({ error, fund: address }, "On-demand sync failed");
+            return false;
+          },
+        );
+        const timeout = new Promise<false>((resolve) => setTimeout(() => resolve(false), 4000));
+        stale = !(await Promise.race([sync, timeout]));
+      }
+      const [events, cursor] = await Promise.all([
+        db.query(
+          `SELECT block_number, block_time, transaction_hash, log_index, event_name, args
+         FROM fund_events WHERE fund_address = $1
+         ${before ? "AND (block_number, log_index) < ($2::bigint, $3::integer)" : ""}
+         ORDER BY block_number DESC, log_index DESC LIMIT 201`,
+          before ? [address, beforeBlock, beforeIndex] : [address],
+        ),
+        db.query("SELECT last_block FROM fund_event_cursor WHERE fund_address = $1", [address]),
+      ]);
+      const page = events.rows.slice(0, 200);
+      const last = page.at(-1) as { block_number: string; log_index: number } | undefined;
+      return {
+        events: page,
+        nextCursor:
+          events.rows.length > 200 && last ? `${last.block_number}:${last.log_index}` : null,
+        syncedToBlock: cursor.rows[0]?.last_block ?? null,
+        stale,
+      };
+    },
+  );
 }
