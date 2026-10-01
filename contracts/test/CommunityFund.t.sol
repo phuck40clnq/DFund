@@ -30,7 +30,7 @@ contract CommunityFundTest is Test {
         initialMembers[1] = bob;
         initialMembers[2] = carol;
         vm.prank(alice);
-        fund = CommunityFund(factory.createFund("Trip", initialMembers, 2, 7 days));
+        fund = CommunityFund(factory.createFund("Trip", initialMembers, 2, 7 days, CommunityFund.Policy(0, 0, 0, 0)));
         token.mint(alice, 100e6);
         vm.startPrank(alice);
         token.approve(address(fund), 100e6);
@@ -157,15 +157,15 @@ contract CommunityFundTest is Test {
         members[1] = carol;
         vm.prank(alice);
         vm.expectRevert("creator is not a member");
-        factory.createFund("Bad", members, 2, 7 days);
+        factory.createFund("Bad", members, 2, 7 days, CommunityFund.Policy(0, 0, 0, 0));
         members[0] = alice;
         vm.prank(alice);
         vm.expectRevert(CommunityFund.InvalidConfig.selector);
-        factory.createFund("Bad", members, 1, 7 days);
+        factory.createFund("Bad", members, 1, 7 days, CommunityFund.Policy(0, 0, 0, 0));
         members[1] = alice;
         vm.prank(alice);
         vm.expectRevert(CommunityFund.InvalidConfig.selector);
-        factory.createFund("Bad", members, 2, 7 days);
+        factory.createFund("Bad", members, 2, 7 days, CommunityFund.Policy(0, 0, 0, 0));
     }
 
     function test_OnlyMembersCanContributeProposeAndExecute() public {

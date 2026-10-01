@@ -16,6 +16,7 @@ contract FundHandler is Test {
     bool public epochRegressed;
     mapping(uint256 => uint256) public executions;
     uint256 public executedCount;
+    bool public executedEarly;
 
     constructor(CommunityFund fund_, TestUSD token_, address[] memory actors_) {
         fund = fund_;
@@ -42,10 +43,12 @@ contract FundHandler is Test {
     }
 
     function createProposal(uint256 actorSeed, uint8 kind, uint256 targetSeed, uint256 value) external {
-        kind = uint8(bound(kind, 0, 3));
+        kind = uint8(bound(kind, 0, 5));
         address target = _actor(targetSeed);
         if (kind == 0) value = bound(value, 1, 500e6);
         else if (kind == 3) value = bound(value, 0, 22);
+        else if (kind == 4) value = _policy(value);
+        else if (kind == 5) value = uint256(uint160(_actor(value)));
         vm.prank(_actor(actorSeed));
         try fund.createProposal(CommunityFund.Kind(kind), target, value, "fuzz") {} catch {}
         _track();
@@ -54,8 +57,10 @@ contract FundHandler is Test {
     /// @dev Random calls almost never line up create, enough votes and execute for a rule change, so this
     ///      drives one whole governance proposal through with every current member approving.
     function governanceRound(uint256 actorSeed, uint8 kind, uint256 targetSeed, uint256 value) external {
-        kind = uint8(bound(kind, 1, 3));
+        kind = uint8(bound(kind, 1, 5));
         if (kind == 3) value = bound(value, 0, 22);
+        else if (kind == 4) value = _policy(value);
+        else if (kind == 5) value = uint256(uint160(_actor(value)));
         address[] memory current = fund.members();
         vm.prank(current[actorSeed % current.length]);
         try fund.createProposal(CommunityFund.Kind(kind), _actor(targetSeed), value, "governance") returns (
@@ -66,13 +71,15 @@ contract FundHandler is Test {
                 try fund.vote(id, true) {} catch {}
             }
             bool done;
-            for (uint256 i; i < current.length && !done; ++i) {
+            for (uint256 i; i < current.length; ++i) {
                 vm.prank(current[i]);
-                try fund.execute(id) {
-                    ++executions[id];
-                    ++executedCount;
-                    done = true;
+                try fund.queue(id) {
+                    break;
                 } catch {}
+            }
+            vm.warp(block.timestamp + fund.MAX_TIMELOCK());
+            for (uint256 i; i < current.length && !done; ++i) {
+                done = _execute(current[i], id);
             }
         } catch {}
         _track();
@@ -89,13 +96,58 @@ contract FundHandler is Test {
     function execute(uint256 actorSeed, uint256 idSeed) external {
         uint256 count = fund.proposalCount();
         if (count == 0) return;
-        uint256 id = idSeed % count;
+        _execute(_actor(actorSeed), idSeed % count);
+        _track();
+    }
+
+    function queue(uint256 actorSeed, uint256 idSeed) external {
+        uint256 count = fund.proposalCount();
+        if (count == 0) return;
         vm.prank(_actor(actorSeed));
+        try fund.queue(idSeed % count) {} catch {}
+        _track();
+    }
+
+    function veto(uint256 actorSeed, uint256 idSeed) external {
+        uint256 count = fund.proposalCount();
+        if (count == 0) return;
+        vm.prank(_actor(actorSeed));
+        try fund.veto(idSeed % count) {} catch {}
+        _track();
+    }
+
+    function cancel(uint256 actorSeed, uint256 idSeed) external {
+        uint256 count = fund.proposalCount();
+        if (count == 0) return;
+        vm.prank(_actor(actorSeed));
+        try fund.cancel(idSeed % count) {} catch {}
+        _track();
+    }
+
+    /// @dev Executes as `who` and flags any execution that skipped or cut short the waiting period.
+    function _execute(address who, uint256 id) internal returns (bool) {
+        CommunityFund.Proposal memory before = fund.getProposal(id);
+        (,, uint32 delay,) = fund.policy();
+        vm.prank(who);
         try fund.execute(id) {
             ++executions[id];
             ++executedCount;
-        } catch {}
-        _track();
+            if (delay != 0 && (before.executableAt == 0 || block.timestamp < before.executableAt)) {
+                executedEarly = true;
+            }
+            return true;
+        } catch {
+            return false;
+        }
+    }
+
+    /// @dev Always a well-formed policy, so random calls reach the interesting code instead of reverting.
+    function _policy(uint256 seed) internal pure returns (uint256) {
+        uint32 bps = uint32(bound(seed, 0, 10_000));
+        uint32 strict = bps == 0 ? 0 : uint32(bound(seed >> 16, 1, 20));
+        uint32 delay = uint32(bound(seed >> 32, 0, 3) * 1 hours);
+        uint32 limit = delay == 0 ? 0 : uint32(bound(seed >> 48, 0, 5));
+        return uint256(bps) | (uint256(strict) << 32) | (uint256(delay) << 64) | (uint256(limit) << 96);
     }
 
     function leave(uint256 actorSeed) external {
@@ -133,10 +185,12 @@ contract CommunityFundInvariantTest is Test {
             initial[i] = actors[i];
         }
         vm.prank(actors[0]);
-        fund = CommunityFund(factory.createFund("Invariants", initial, 3, 1 days));
+        fund = CommunityFund(
+            factory.createFund("Invariants", initial, 3, 1 days, CommunityFund.Policy(4000, 4, 2 hours, 2))
+        );
         handler = new FundHandler(fund, token, actors);
         targetContract(address(handler));
-        bytes4[] memory selectors = new bytes4[](7);
+        bytes4[] memory selectors = new bytes4[](10);
         selectors[0] = FundHandler.contribute.selector;
         selectors[1] = FundHandler.createProposal.selector;
         selectors[2] = FundHandler.vote.selector;
@@ -144,6 +198,9 @@ contract CommunityFundInvariantTest is Test {
         selectors[4] = FundHandler.leave.selector;
         selectors[5] = FundHandler.warp.selector;
         selectors[6] = FundHandler.governanceRound.selector;
+        selectors[7] = FundHandler.queue.selector;
+        selectors[8] = FundHandler.veto.selector;
+        selectors[9] = FundHandler.cancel.selector;
         targetSelector(FuzzSelector({addr: address(handler), selectors: selectors}));
     }
 
@@ -209,5 +266,37 @@ contract CommunityFundInvariantTest is Test {
 
     function invariant_EpochNeverDecreases() public view {
         assertFalse(handler.epochRegressed());
+    }
+
+    function invariant_PolicyAlwaysWellFormed() public view {
+        (uint32 bps, uint32 strict, uint32 delay, uint32 limit) = fund.policy();
+        assertLe(bps, fund.BPS());
+        assertEq(bps != 0, strict != 0);
+        assertLe(strict, fund.MAX_MEMBERS());
+        if (delay != 0) {
+            assertGe(delay, fund.MIN_TIMELOCK());
+            assertLe(delay, fund.MAX_TIMELOCK());
+        }
+        if (limit != 0) assertGt(delay, 0);
+    }
+
+    function invariant_RequiredApprovalsAreAStrictMajority() public view {
+        uint256 members = fund.members().length;
+        uint256 count = fund.proposalCount();
+        for (uint256 id; id < count; ++id) {
+            // A proposal that is over, or made under an older roster, may no longer fit the current one.
+            CommunityFund.State current = fund.state(id);
+            if (
+                current == CommunityFund.State.Superseded || current == CommunityFund.State.Executed
+                    || current == CommunityFund.State.Cancelled
+            ) continue;
+            uint256 required = fund.requiredApprovals(id);
+            assertGt(required, members / 2);
+            assertLe(required, members);
+        }
+    }
+
+    function invariant_NoExecutionSkipsTheTimelock() public view {
+        assertFalse(handler.executedEarly());
     }
 }
