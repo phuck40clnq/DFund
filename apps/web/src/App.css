@@ -1319,3 +1319,113 @@ textarea {
 .secondary-link {
   font-weight: 600;
 }
+
+.policy-editor {
+  display: grid;
+  gap: 4px;
+}
+
+.policy-lines {
+  margin: 8px 0 4px;
+  padding-left: 20px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.policy-lines li + li {
+  margin-top: 4px;
+}
+
+.vote-meter.veto-meter .vote-meter-bar span {
+  background: #d64545;
+}
+
+.countdown {
+  font-variant-numeric: tabular-nums;
+}
+
+.check-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 4px 0 12px;
+  font-weight: 500;
+}
+
+.check-row input {
+  width: auto;
+  margin: 0;
+}
+
+.evidence-form {
+  display: grid;
+  gap: 4px;
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--line);
+}
+
+.evidence-panel .member-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.inbox-list {
+  display: grid;
+  gap: 8px;
+}
+
+.report-chart {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.chart-bar {
+  fill: var(--primary);
+}
+.chart-line {
+  stroke: var(--primary-dark);
+  stroke-width: 2;
+}
+.chart-dot {
+  fill: var(--primary-dark);
+  stroke: #fff;
+  stroke-width: 2;
+}
+.chart-axis {
+  stroke: var(--line);
+}
+.chart-label {
+  font-size: 12px;
+  fill: #3a2b1e;
+}
+.chart-value {
+  font-size: 11px;
+  fill: var(--muted);
+}
+.report-table {
+  width: 100%;
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 8px;
+}
+.report-table caption {
+  text-align: left;
+  font-weight: 700;
+  margin-bottom: 4px;
+}
+.report-table td:last-child {
+  text-align: right;
+}
+
+.report-line,
+.report-chart + .field-help {
+  margin-top: 8px;
+}
+
+.form-card > .secondary + .field-help {
+  margin-top: 10px;
+}

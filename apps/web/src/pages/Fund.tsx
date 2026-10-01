@@ -1,7 +1,22 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { getAddress, type Address } from "viem";
-import { formatDuration, isValidThreshold, minThreshold } from "@dfund/shared";
+import {
+  ProposalState,
+  describePolicy,
+  fitPolicy,
+  formatDuration,
+  isValidThreshold,
+  minThreshold,
+  packPolicy,
+  policyError,
+  RECOVERY_DELAY,
+  requiredApprovals,
+  samePolicy,
+  type FundPolicy,
+} from "@dfund/shared";
+import { PolicyEditor } from "../components/PolicyEditor";
+import { ReportTab } from "../components/Report";
 import { CopyButton, ExplorerLink, Notice, TxProgress } from "../ui";
 import { askConfirm } from "../confirm";
 import { useAutoRefresh } from "../hooks";
@@ -27,7 +42,7 @@ import {
   type EvmWallet,
   type TxStage,
 } from "../chain";
-import { changesRules, proposalSummary } from "../proposalText";
+import { changesRules, proposalSummary, statePills } from "../proposalText";
 import { ProposalPage } from "./Proposal";
 
 type FundInfo = Awaited<ReturnType<typeof readFund>>;
@@ -54,6 +69,7 @@ export function FundPage({ wallet }: { wallet: EvmWallet }) {
   const [memberChoice, setMemberChoice] = useState("");
   const [newMember, setNewMember] = useState("");
   const [newThreshold, setNewThreshold] = useState("");
+  const [newPolicy, setNewPolicy] = useState<FundPolicy | null>(null);
   const [myShare, setMyShare] = useState(0n);
   const [walletBalance, setWalletBalance] = useState(0n);
   const [gasBalance, setGasBalance] = useState(0n);
@@ -139,7 +155,12 @@ export function FundPage({ wallet }: { wallet: EvmWallet }) {
     names.get(member.toLowerCase()) ??
     (member.toLowerCase() === wallet.address.toLowerCase() ? "Bạn" : shortAddress(member));
   const myContribution = contributions.get(wallet.address.toLowerCase()) ?? 0n;
-  const pendingCount = proposals.filter(({ value }) => value.state === 0).length;
+  // Open items: still being voted on, or approved and waiting to be queued or executed.
+  const pendingCount = proposals.filter(({ value }) =>
+    [ProposalState.Active, ProposalState.Approved, ProposalState.Queued].some(
+      (open) => open === value.state,
+    ),
+  ).length;
   const serverMembers = [...names.keys()].sort();
   const chainMembers = fund.members.map((member) => member.toLowerCase()).sort();
   const membersMatch =
@@ -188,6 +209,47 @@ export function FundPage({ wallet }: { wallet: EvmWallet }) {
           target: "0x0000000000000000000000000000000000000000",
           value: BigInt(value),
           rows: [["Ngưỡng mới", `${value} / ${memberCount} phiếu`]],
+        };
+      }
+      case Kind.ReplaceMember: {
+        if (!validAddress(memberChoice)) throw new Error("Chọn thành viên cần thay ví");
+        if (!validAddress(newMember.trim())) throw new Error("Nhập địa chỉ ví mới hợp lệ");
+        if (memberCount < 3)
+          throw new Error("Thay ví cần ít nhất 3 thành viên (hai người còn lại đồng ý)");
+        const old = getAddress(memberChoice);
+        const fresh = getAddress(newMember.trim());
+        if (currentFund.members.some((member) => member.toLowerCase() === fresh.toLowerCase()))
+          throw new Error("Ví mới đã là thành viên của quỹ");
+        return {
+          target: old,
+          value: BigInt(fresh),
+          rows: [
+            ["Ví cũ (mất khóa)", `${nameOf(old)} · ${old}`],
+            ["Ví mới", fresh],
+            ["Phần góp của họ", "chuyển sang ví mới, số dư quỹ không đổi"],
+            [
+              "Thời gian chờ",
+              formatDuration(Math.max(currentFund.policy.timelock, RECOVERY_DELAY)),
+            ],
+          ],
+        };
+      }
+      case Kind.SetPolicy: {
+        const next = fitPolicy(
+          newPolicy ?? currentFund.policy,
+          memberCount,
+          Number(currentFund.threshold),
+        );
+        const problem = policyError(next);
+        if (problem) throw new Error(problem);
+        if (samePolicy(next, currentFund.policy))
+          throw new Error("Đây đang là chính sách hiện tại. Hãy chỉnh ít nhất một mục.");
+        return {
+          target: "0x0000000000000000000000000000000000000000",
+          value: packPolicy(next),
+          rows: describePolicy(next, memberCount, Number(currentFund.threshold)).map(
+            (line, index): [string, string] => [index === 0 ? "Chính sách mới" : "", line],
+          ),
         };
       }
       default: {
@@ -253,7 +315,7 @@ export function FundPage({ wallet }: { wallet: EvmWallet }) {
         <div className="stat">
           <span>Đề xuất</span>
           <strong>{fund.proposalCount.toString()}</strong>
-          <small>{pendingCount} đang bỏ phiếu</small>
+          <small>{pendingCount} đang mở</small>
         </div>
       </div>
       <div className="tabs" role="tablist" aria-label="Thông tin quỹ">
@@ -262,6 +324,7 @@ export function FundPage({ wallet }: { wallet: EvmWallet }) {
           ["proposals", "Đề xuất"],
           ["members", "Thành viên"],
           ["history", "Lịch sử"],
+          ["report", "Báo cáo"],
           ["verify", "Xác minh"],
         ].map(([value, label]) => (
           <button
@@ -416,6 +479,12 @@ export function FundPage({ wallet }: { wallet: EvmWallet }) {
                 <option value={Kind.AddMember}>Thêm thành viên</option>
                 <option value={Kind.RemoveMember}>Loại thành viên</option>
                 <option value={Kind.SetThreshold}>Đổi ngưỡng duyệt</option>
+                <option value={Kind.ReplaceMember}>
+                  Thay ví thành viên (mất khóa, đổi sang ví mới)
+                </option>
+                <option value={Kind.SetPolicy}>
+                  Đổi chính sách duyệt chi (tầng, thời gian chờ, phủ quyết)
+                </option>
               </select>
             </label>
             {kind === Kind.Spend && (
@@ -488,6 +557,37 @@ export function FundPage({ wallet }: { wallet: EvmWallet }) {
                 </small>
               </label>
             )}
+            {kind === Kind.ReplaceMember && (
+              <>
+                <label>
+                  Thành viên mất ví
+                  <select
+                    value={memberChoice}
+                    onChange={(event) => setMemberChoice(event.target.value)}
+                  >
+                    <option value="">Chọn thành viên…</option>
+                    {fund.members.map((member) => (
+                      <option key={member} value={member}>
+                        {nameOf(member)} · {shortAddress(member)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  Địa chỉ ví mới của họ
+                  <input
+                    value={newMember}
+                    onChange={(event) => setNewMember(event.target.value)}
+                    placeholder="0x…"
+                  />
+                  <small className="field-help">
+                    Cần mọi thành viên còn lại đồng ý và luôn chờ ít nhất{" "}
+                    {formatDuration(Math.max(fund.policy.timelock, RECOVERY_DELAY))}; chủ ví cũ phủ
+                    quyết một mình là chặn được. Quỹ cần ít nhất 3 thành viên.
+                  </small>
+                </label>
+              </>
+            )}
             {kind === Kind.SetThreshold && (
               <label>
                 Số phiếu đồng ý cần có
@@ -502,6 +602,15 @@ export function FundPage({ wallet }: { wallet: EvmWallet }) {
                   viên.
                 </small>
               </label>
+            )}
+            {kind === Kind.SetPolicy && (
+              <PolicyEditor
+                value={fitPolicy(newPolicy ?? fund.policy, memberCount, Number(fund.threshold))}
+                onChange={setNewPolicy}
+                members={memberCount}
+                threshold={Number(fund.threshold)}
+                disabled={busy}
+              />
             )}
             <label>
               Mô tả
@@ -537,7 +646,18 @@ export function FundPage({ wallet }: { wallet: EvmWallet }) {
                       ["Mô tả", description.trim()],
                       ["Hạn bỏ phiếu", formatDuration(Number(currentFund.votingDuration))],
                     ],
-                    message: `Cần ${currentFund.threshold} phiếu đồng ý. Bạn không tự được tính một phiếu khi tạo.`,
+                    message: `Cần ${
+                      kind === Kind.ReplaceMember
+                        ? memberCount - 1
+                        : requiredApprovals(
+                            currentFund.policy,
+                            Number(currentFund.threshold),
+                            memberCount,
+                            kind === Kind.Spend
+                              ? { amount: value, balance: currentFund.balance }
+                              : null,
+                          )
+                    } phiếu đồng ý. Bạn không tự được tính một phiếu khi tạo.`,
                     confirmLabel: "Ký và tạo đề xuất",
                   });
                   if (!ok) return;
@@ -556,6 +676,7 @@ export function FundPage({ wallet }: { wallet: EvmWallet }) {
                   setNewMember("");
                   setMemberChoice("");
                   setNewThreshold("");
+                  setNewPolicy(null);
                   setDescription("");
                 })
               }
@@ -613,6 +734,20 @@ export function FundPage({ wallet }: { wallet: EvmWallet }) {
             </strong>
             <span>Thời hạn</span>
             <strong>{formatDuration(Number(fund.votingDuration))}</strong>
+            <span>Khoản chi lớn</span>
+            <strong>
+              {fund.policy.largeSpendBps
+                ? `trên ${fund.policy.largeSpendBps / 100}% số dư · ${fund.policy.largeThreshold} phiếu`
+                : "không phân tầng"}
+            </strong>
+            <span>Thời gian chờ</span>
+            <strong>
+              {fund.policy.timelock ? formatDuration(fund.policy.timelock) : "không chờ"}
+            </strong>
+            <span>Phủ quyết</span>
+            <strong>
+              {fund.policy.vetoThreshold ? `${fund.policy.vetoThreshold} phiếu` : "không có"}
+            </strong>
             <span>Token</span>
             <strong>
               <ExplorerLink type="address" value={fund.token}>
@@ -620,7 +755,24 @@ export function FundPage({ wallet }: { wallet: EvmWallet }) {
               </ExplorerLink>
             </strong>
           </div>
+          <h3>Chính sách duyệt chi hiện tại</h3>
+          <ul className="policy-lines">
+            {describePolicy(fund.policy, memberCount, Number(fund.threshold)).map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ul>
           <div className="button-row">
+            <button
+              className="secondary"
+              disabled={!isMember}
+              onClick={() => {
+                setKind(Kind.SetPolicy);
+                setNewPolicy(null);
+                setSearchParams({ tab: "proposals" });
+              }}
+            >
+              Đề xuất đổi chính sách duyệt chi
+            </button>
             <button
               className="secondary"
               disabled={!isMember}
@@ -683,6 +835,9 @@ export function FundPage({ wallet }: { wallet: EvmWallet }) {
             </div>
           )}
         </section>
+      )}
+      {tab === "report" && (
+        <ReportTab key={address} fund={address} nameOf={nameOf} contributions={contributions} />
       )}
       {tab === "history" && <History key={address} address={address} nameOf={nameOf} />}
       {tab === "verify" && (
@@ -778,9 +933,7 @@ function ProposalRow({
         </strong>
         <small>{children}</small>
       </div>
-      <span className={`pill ${["", "green", "red", "gray", "green", "gray"][value.state] ?? ""}`}>
-        {stateLabels[value.state]}
-      </span>
+      <span className={`pill ${statePills[value.state] ?? ""}`}>{stateLabels[value.state]}</span>
     </Link>
   );
 }
@@ -801,6 +954,12 @@ const historyLabels: Record<string, string> = {
   MemberAdded: "Thêm thành viên",
   MemberRemoved: "Thành viên rời quỹ",
   ThresholdChanged: "Đổi ngưỡng",
+  ProposalQueued: "Xếp hàng chờ",
+  VetoCast: "Phủ quyết",
+  ProposalCancelled: "Hủy đề xuất",
+  PolicyChanged: "Đổi chính sách",
+  MemberReplaced: "Thay ví thành viên",
+  EvidenceAttached: "Chứng từ",
 };
 
 function historyPage(address: Address, cursor?: string) {
@@ -840,6 +999,28 @@ function describe(item: HistoryEvent, nameOf: (address: string) => string) {
       }`;
     case "ThresholdChanged":
       return `Ngưỡng duyệt là ${String(args.threshold)} phiếu`;
+    case "ProposalQueued":
+      return `${nameOf(String(args.member))} xếp hàng ${id}, cần ${String(args.required)} phiếu và chờ tới ${new Date(
+        Number(args.executableAt) * 1000,
+      ).toLocaleString("vi-VN")}`;
+    case "VetoCast":
+      return `${nameOf(String(args.member))} phủ quyết ${id} (${String(args.vetoes)} phiếu phủ quyết)`;
+    case "ProposalCancelled":
+      return `${nameOf(String(args.proposer))} hủy đề xuất ${id}`;
+    case "MemberReplaced":
+      return `${nameOf(String(args.oldMember))} chuyển sang ví mới ${shortAddress(String(args.newMember))}`;
+    case "EvidenceAttached":
+      return `${nameOf(String(args.member))} đính kèm chứng từ "${String(args.label)}" cho đề xuất ${id}`;
+    case "PolicyChanged":
+      return `Chính sách: ${
+        Number(args.largeSpendBps)
+          ? `chi trên ${Number(args.largeSpendBps) / 100}% số dư cần ${String(args.largeThreshold)} phiếu`
+          : "không phân tầng"
+      }, ${Number(args.timelock) ? `chờ ${formatDuration(Number(args.timelock))}` : "không chờ"}, ${
+        Number(args.vetoThreshold)
+          ? `${String(args.vetoThreshold)} phiếu phủ quyết`
+          : "không phủ quyết"
+      }`;
     default:
       return item.event_name;
   }

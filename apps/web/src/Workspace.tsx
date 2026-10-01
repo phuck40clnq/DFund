@@ -22,7 +22,7 @@ export function Workspace({
   return (
     <Layout user={user} wallet={wallet} onLogout={onLogout} switcher={headerExtra}>
       <Routes>
-        <Route path="/" element={<Home />} />
+        <Route path="/" element={<Home wallet={wallet} />} />
         <Route path="/create" element={<CreateDraft />} />
         <Route path="/draft/:id" element={<DraftPage wallet={wallet} />} />
         <Route path="/invite/:token" element={<InvitePage />} />

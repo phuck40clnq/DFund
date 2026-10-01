@@ -11,6 +11,10 @@ export interface Draft {
   description: string;
   threshold: number;
   voting_duration: number;
+  large_spend_bps: number;
+  large_threshold: number;
+  timelock: number;
+  veto_threshold: number;
   fund_address: string | null;
   transaction_hash: string | null;
   created_at: string;
@@ -41,6 +45,31 @@ export async function api<T>(path: string, options: RequestInit = {}): Promise<T
 }
 
 export const json = (value: unknown) => JSON.stringify(value);
+
+/** Downloads a stored file as raw bytes; `api` would try to parse it as JSON. */
+export async function apiBlob(path: string): Promise<Blob> {
+  const response = await fetch(`${base}${path}`, { credentials: "include" });
+  if (!response.ok) {
+    const data = (await response.json().catch(() => null)) as { error?: string } | null;
+    throw new Error(data?.error ?? "Không tải được tệp");
+  }
+  return response.blob();
+}
+
+export interface ServerConfig {
+  chainId: number;
+  factoryAddress: string | null;
+  relayer: boolean;
+}
+let configPromise: Promise<ServerConfig> | null = null;
+/** Server settings that never change while the page is open. */
+export function fetchConfig(): Promise<ServerConfig> {
+  configPromise ??= api<ServerConfig>("/config").catch((cause: unknown) => {
+    configPromise = null;
+    throw cause;
+  });
+  return configPromise;
+}
 
 /** Display names keyed by lowercase address. Names are off-chain labels only. */
 export async function fetchMemberNames(fund: string): Promise<Map<string, string>> {
