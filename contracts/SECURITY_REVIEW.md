@@ -6,12 +6,12 @@ Phạm vi: `src/CommunityFund.sol`, `src/FundFactory.sol`, `src/TestUSD.sol`. To
 
 | Cách kiểm tra | Kết quả |
 |---|---|
-| Test đơn vị Foundry (`test/CommunityFund.t.sol`, `test/TestUSD.t.sol`): 30 test, gồm fuzz 256 mẫu | Đạt |
-| Test bất biến Foundry (`test/CommunityFund.invariant.t.sol`): 128 lượt × 64 bước ngẫu nhiên, 6 địa chỉ, 4 loại đề xuất, tùy ý vote/execute/leave/tua thời gian | Đạt cả 7 bất biến |
+| Test đơn vị Foundry (`test/CommunityFund.t.sol`, `.policy.t.sol`, `.extras.t.sol`, `TestUSD.t.sol`): 66 test, gồm fuzz 256 mẫu | Đạt |
+| Test bất biến Foundry (`test/CommunityFund.invariant.t.sol`): 128 lượt × 64 bước ngẫu nhiên (đã thử thêm 1500 lượt × 120 bước), 6 địa chỉ, 6 loại đề xuất, tùy ý vote/queue/veto/cancel/execute/leave/đổi chính sách/thay ví/tua thời gian | Đạt cả 10 bất biến |
 | Slither 0.11.6 (phân tích tĩnh, 102 detector) | 3 kết quả, đều đã phân loại bên dưới |
 | Rà soát thủ công: reentrancy, làm tròn, DoS vòng lặp, kẹp ngưỡng, epoch, giả định về token | Không có lỗi thật ở thời điểm rà soát đầu; lỗi ngưỡng khi thêm thành viên được tìm ra sau đó, xem bên dưới |
 
-### 7 bất biến được kiểm tra sau mỗi chuỗi thao tác ngẫu nhiên
+### 10 bất biến được kiểm tra sau mỗi chuỗi thao tác ngẫu nhiên
 
 1. Số thành viên luôn trong khoảng [1, `MAX_MEMBERS`] sau triển khai.
 2. Ngưỡng duyệt luôn là đa số tuyệt đối của số thành viên hiện tại và không vượt quá số thành viên.
@@ -20,6 +20,17 @@ Phạm vi: `src/CommunityFund.sol`, `src/FundFactory.sol`, `src/TestUSD.sol`. To
 5. Tổng `shareOf` của mọi thành viên không vượt quá số dư token của quỹ.
 6. Không đề xuất nào được thực thi hai lần, và đề xuất đã thực thi luôn ở trạng thái `Executed`.
 7. `epoch` không bao giờ giảm.
+8. Chính sách luôn hợp lệ (tỷ lệ ≤ 100%, cặp tỷ lệ/số phiếu nhất quán, thời gian chờ trong khoảng, phủ quyết cần có thời gian chờ).
+9. Số phiếu yêu cầu của mọi đề xuất còn hiệu lực luôn là đa số tuyệt đối và không vượt số thành viên.
+10. Không lần thực thi nào bỏ qua hoặc cắt ngắn thời gian chờ.
+
+### Phần mở rộng quản trị (xếp hàng, phủ quyết, chữ ký, thay ví)
+
+- `queue` chỉ nhận đề xuất đã `Approved` từ người đã đồng ý; sau khi xếp hàng kết quả được chốt (`executableAt` đã đặt), chỉ phủ quyết/hủy/đổi luật chặn được. `execute` yêu cầu đã xếp hàng và hết giờ chờ khi quỹ có thời gian chờ.
+- `voteBySig` dùng EIP-712 với miền gồm tên, phiên bản, chainId và địa chỉ quỹ; cấu trúc ký gồm `id`, `approve`, `voter`. Xác thực bằng `SignatureChecker` (hỗ trợ cả ví hợp đồng ERC-1271). Chống phát lại nhờ `AlreadyVoted`; không cần nonce vì mỗi thành viên chỉ một phiếu mỗi đề xuất. Người gửi không cần là thành viên nhưng `voter` phải là thành viên.
+- `ReplaceMember` bắt buộc `N − 1` phiếu, `N ≥ 3`, chờ ≥ `RECOVERY_DELAY` (3 ngày) và chủ ví cũ phủ quyết được một mình; chuyển `contributions` sang ví mới, `totalContributions` và số dư không đổi (có test). Phần này chủ đích tạo ra một **giả định tin cậy** được nêu trong mô hình đe dọa.
+- `attachEvidence` chỉ phát sự kiện (không lưu trạng thái): nhãn ≤ 80 byte, mã băm khác 0, đề xuất phải tồn tại.
+- Factory chứa mã tạo quỹ nên kích thước runtime là khoảng 18,6 KB, dưới giới hạn 24.576 byte (EIP-170); kiểm tra bằng `forge build --sizes`.
 
 ## Cách chạy lại (miễn phí)
 
