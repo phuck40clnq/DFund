@@ -149,9 +149,9 @@ Kịch bản đầy đủ theo từng phút, kèm câu hỏi thường gặp, n�
 
 Các khóa ví Anvil trong demo là khóa thử nghiệm công khai. Chỉ dùng chế độ này trên máy cá nhân và không chuyển tài sản thật vào các địa chỉ demo.
 
-## Triển khai công khai (tùy chọn, miễn phí)
+## Triển khai công khai bằng gói miễn phí
 
-Bản trình bày chính chạy cục bộ và không tốn đồng nào. Nếu muốn đường dẫn công khai (Base Sepolia, PostgreSQL miễn phí, Render, Vercel, Privy), làm theo [docs/FREE_DEPLOY.md](docs/FREE_DEPLOY.md). Hướng dẫn nêu rõ từng bước, dịch vụ nào cần đăng ký và khi nào nên dừng lại để khỏi phát sinh chi phí. Nhánh này chưa được kiểm thử đầu cuối.
+Nếu trình bày bằng đường dẫn công khai, dùng Base Sepolia, PostgreSQL, Privy và một Render web service phục vụ cả giao diện lẫn API. Làm theo [docs/FREE_DEPLOY.md](docs/FREE_DEPLOY.md) và kiểm tra toàn bộ luồng trước buổi demo. Bản công khai chưa được kiểm thử đầu cuối vì chưa tạo dịch vụ và triển khai contract; bản cục bộ đã được kiểm thử tự động.
 
 ## Kiểm thử và tài liệu
 
