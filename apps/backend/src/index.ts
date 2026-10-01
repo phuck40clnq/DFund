@@ -9,7 +9,9 @@ import { registerAuthRoutes } from "./auth.js";
 import { registerDraftRoutes } from "./drafts.js";
 import { db, initializeDatabase } from "./db.js";
 import { ClientError } from "./helpers.js";
+import { registerEvidenceRoutes } from "./evidence.js";
 import { registerHistoryRoutes, syncAllFunds } from "./indexer.js";
+import { registerRelayRoutes, relayerAddress } from "./relayer.js";
 import { chain } from "./chain.js";
 
 const local = process.env.DEMO_LOCAL === "1";
@@ -60,10 +62,13 @@ app.get("/config", async () => ({
   chainId: chain.id,
   factoryAddress: process.env.FACTORY_ADDRESS ?? null,
   explorer: local ? null : "https://sepolia.basescan.org",
+  relayer: relayerAddress !== null,
 }));
 registerAuthRoutes(app);
 registerDraftRoutes(app);
 registerHistoryRoutes(app);
+registerEvidenceRoutes(app);
+registerRelayRoutes(app);
 
 if (serveWeb) {
   const webRoot = resolve(import.meta.dirname, "../../web/dist");

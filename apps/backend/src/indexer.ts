@@ -135,6 +135,27 @@ export async function syncAllFunds(app: FastifyInstance) {
   }
 }
 
+/**
+ * Brings the indexed events of a deployed fund up to date. Serves fresh data when the node answers
+ * quickly and reports `stale` when it did not, so callers can still answer from what is indexed.
+ */
+export async function refreshFund(app: FastifyInstance, fund: string): Promise<{ stale: boolean }> {
+  const deployed = await db.query<{ fund_address: string; transaction_hash: string }>(
+    "SELECT fund_address, transaction_hash FROM drafts WHERE fund_address = $1 AND transaction_hash IS NOT NULL",
+    [fund.toLowerCase()],
+  );
+  if (!deployed.rows[0]) return { stale: false };
+  const sync = syncFromNow(deployed.rows[0]).then(
+    () => true,
+    (error: unknown) => {
+      app.log.warn({ error, fund }, "On-demand sync failed");
+      return false;
+    },
+  );
+  const timeout = new Promise<false>((resolve) => setTimeout(() => resolve(false), 4000));
+  return { stale: !(await Promise.race([sync, timeout])) };
+}
+
 export function registerHistoryRoutes(app: FastifyInstance) {
   app.get<{ Params: { address: string }; Querystring: { before?: string } }>(
     "/funds/:address/history",
@@ -156,23 +177,8 @@ export function registerHistoryRoutes(app: FastifyInstance) {
         throw new ClientError("Vị trí lịch sử không hợp lệ");
       const { fund } = await requireFundMember(request, request.params.address);
       const address = fund.toLowerCase();
-      const deployed = await db.query<{ fund_address: string; transaction_hash: string }>(
-        "SELECT fund_address, transaction_hash FROM drafts WHERE fund_address = $1 AND transaction_hash IS NOT NULL",
-        [address],
-      );
-      let stale = false;
-      if (deployed.rows[0]) {
-        // Serve fresh data when the node answers quickly; fall back to what is indexed otherwise.
-        const sync = syncFromNow(deployed.rows[0]).then(
-          () => true,
-          (error: unknown) => {
-            app.log.warn({ error, fund: address }, "On-demand sync failed");
-            return false;
-          },
-        );
-        const timeout = new Promise<false>((resolve) => setTimeout(() => resolve(false), 4000));
-        stale = !(await Promise.race([sync, timeout]));
-      }
+      // Serve fresh data when the node answers quickly; fall back to what is indexed otherwise.
+      const { stale } = await refreshFund(app, address);
       const [events, cursor] = await Promise.all([
         db.query(
           `SELECT block_number, block_time, transaction_hash, log_index, event_name, args
