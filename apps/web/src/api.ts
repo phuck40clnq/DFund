@@ -1,4 +1,4 @@
-const base = import.meta.env.VITE_API_URL ?? "http://localhost:3001";
+const base = import.meta.env.VITE_API_URL ?? (import.meta.env.DEV ? "http://localhost:3001" : "");
 
 export interface User {
   address: string;
