@@ -6,60 +6,76 @@
 
 ## Nhóm thực hiện
 
-| Họ và tên | Mã sinh viên |
-|---|---|
-| Nguyễn Công Phúc | 24021598 |
-| Đỗ Đức Long | 24021550 |
+| Họ và tên        | Mã sinh viên |
+| ---------------- | ------------ |
+| Nguyễn Công Phúc | 24021598     |
+| Đỗ Đức Long      | 24021550     |
 
 ## Bài toán
 
 Năm người bạn cùng lập quỹ cho một chuyến đi. Ai đó phải giữ tiền, và những câu hỏi quen thuộc xuất hiện: người giữ có dùng đúng mục đích không? Ai chi, chi bao nhiêu, đã ai đồng ý chưa? Với tài khoản chung ở ngân hàng hay ví điện tử, **bên vận hành luôn có toàn quyền** với số tiền, và các thành viên chỉ có thể tin họ.
 
-DFund trả lời câu hỏi sau: *làm sao để một nhóm cùng kiểm soát và chi tiêu một quỹ chung mà không trao cho bất kỳ máy chủ trung tâm nào quyền tự ý rút tiền?*
+DFund trả lời câu hỏi sau: _làm sao để một nhóm cùng kiểm soát và chi tiêu một quỹ chung mà không trao cho bất kỳ máy chủ trung tâm nào quyền tự ý rút tiền?_
 
 Cách giải quyết là đặt **luật chi tiêu vào smart contract**. Quỹ là một địa chỉ trên blockchain, tiền nằm trong contract chứ không nằm trong tài khoản của ai. Contract chỉ chuyển tiền khi đề xuất chi đã đủ số phiếu đồng ý của các thành viên.
 
 ## Tính năng
 
 **Tài khoản và ví**
+
 - Bản demo cục bộ có ba vai trò An/Bình/Chi với ví Anvil được cấp ETH thử nghiệm sẵn; không cần cài ví hoặc tạo tài khoản dịch vụ.
 - Chế độ triển khai mạng công khai có thể dùng Google/Privy nếu được cấu hình riêng.
 - Ví gắn với tài khoản bằng chữ ký xác minh, không ai nhận nhầm địa chỉ của người khác.
 
 **Lập quỹ và mời thành viên**
+
 - Người tạo đặt tên quỹ, chọn số phiếu tối thiểu cần để duyệt chi (M trên N thành viên) và thời hạn bỏ phiếu. Phiên bản đồ án chỉ dùng token thử nghiệm `TestUSD`.
 - Mời bạn bè bằng đường liên kết. Người tạo xem lại danh sách thành viên (tên và địa chỉ đầy đủ) trước khi triển khai quỹ lên blockchain bằng một chữ ký.
 
 **Đóng góp**
+
 - Thành viên góp token vào quỹ. Số dư quỹ và số tiền mỗi người đã góp được đọc trực tiếp từ blockchain.
 
 **Đề xuất chi và bỏ phiếu**
+
 - Bất kỳ thành viên nào cũng có thể đề xuất một khoản chi gồm người nhận, số tiền và mô tả.
 - Mỗi thành viên có **một phiếu**, đồng ý hoặc từ chối, không đổi được sau khi bỏ.
 - Đề xuất được duyệt ngay khi đủ phiếu đồng ý, và bị bác ngay khi không thể đủ nữa. Quá hạn bỏ phiếu mà chưa đủ thì hết hiệu lực.
 - Đề xuất đã duyệt được **thực thi đúng một lần** bởi một thành viên đã bỏ phiếu đồng ý; tiền chuyển thẳng từ quỹ tới người nhận.
 
 **Quản trị on-chain và quyền rút phần**
+
 - **Thêm thành viên, loại thành viên và đổi ngưỡng duyệt** đều là đề xuất, đi qua đúng luồng bỏ phiếu như khoản chi. Không có quản trị viên.
 - **Tự rời quỹ** không cần ai đồng ý khi còn ít nhất hai thành viên: người rời nhận lại số dư quỹ chia theo tỷ lệ số tiền đã góp. Người bị loại cũng nhận phần của mình trong cùng giao dịch. Khi chỉ còn một thành viên, người đó có thể tự duyệt khoản chi để chuyển số dư còn lại.
 - Khi luật đổi (thành viên hoặc ngưỡng), các đề xuất đang mở chuyển sang **Bị thay thế** vì đã được bỏ phiếu theo luật khác.
 
+**Duyệt chi hợp lý** (xem [thiết kế quản trị](docs/GOVERNANCE_DESIGN.md))
+
+- **Duyệt theo tầng:** khoản chi lớn hơn một tỷ lệ số dư quỹ, và mọi thay đổi luật quỹ, cần nhiều phiếu hơn khoản nhỏ.
+- **Thời gian chờ và phủ quyết:** đề xuất đủ phiếu phải xếp hàng và chờ (1 phút đến 14 ngày) trước khi chi; trong lúc chờ thành viên có thể rời quỹ hoặc phủ quyết. Người đề xuất hủy được đề xuất của mình.
+- **Ba mẫu chính sách** (Đơn giản, Cân bằng, Nghiêm ngặt) chọn lúc tạo quỹ, đổi sau đó bằng bỏ phiếu.
+- **Khôi phục ví:** thay ví thành viên mất khóa bằng ví mới; cần mọi người còn lại đồng ý, chờ 3 ngày, và chủ ví cũ phủ quyết được một mình.
+- **Bỏ phiếu không tốn gas:** ký phiếu bằng EIP-712, máy chủ gửi hộ; hợp với ví nhúng chưa có ETH.
+- **Chứng từ neo mã băm:** hóa đơn, biên lai đính kèm đề xuất; mã SHA-256 nằm trên chuỗi, tải về là tự kiểm tra khớp.
+- **Báo cáo và hộp "Việc cần làm":** biểu đồ đóng góp và số dư, xuất CSV, danh sách việc đang chờ bạn.
+
 **Minh bạch và kiểm chứng độc lập**
+
 - Lịch sử đóng góp, đề xuất, phiếu bầu, thay đổi thành viên và các lần chi đều có liên kết tới giao dịch trên blockchain explorer.
 - Giao diện có mục "Xác minh trên chuỗi", đối chiếu dữ liệu máy chủ hiển thị với dữ liệu thật trên blockchain.
 - **Trang `/audit/<địa chỉ quỹ>` không cần đăng nhập và không hỏi máy chủ DFund.** Nó dựng lại toàn bộ lịch sử từ sự kiện trên chuỗi rồi kiểm tra: chỉ thành viên mới hành động, mỗi người một phiếu, không khoản chi nào thực thi hai lần, mọi khoản chi đủ đa số, số dư khớp với tổng góp trừ tổng chi, số phiếu và số tiền góp khớp với contract. Lệnh tương đương: `pnpm verify:fund <địa chỉ quỹ>`.
 
 ## Vì sao cần blockchain
 
-| Cần đảm bảo | Ai bảo đảm |
-|---|---|
-| Tiền chỉ ra khỏi quỹ khi đủ phiếu duyệt | Smart contract |
-| Mỗi thành viên chỉ một phiếu, không sửa được phiếu | Smart contract |
-| Một khoản chi không thể thực thi hai lần | Smart contract |
-| Luật của quỹ chỉ đổi bằng bỏ phiếu, không có quản trị viên | Smart contract (không có vai trò đặc quyền, không nâng cấp được) |
-| Người rời hoặc bị loại luôn nhận lại phần của mình | Smart contract (`leave()` và loại thành viên trả tiền trong cùng giao dịch) |
-| Ai cũng kiểm chứng được lịch sử mà không cần tin máy chủ | Blockchain (sự kiện công khai) + trang `/audit` và `pnpm verify:fund` |
-| Đăng nhập, hồ sơ, lời mời, danh sách và tìm kiếm nhanh | Máy chủ backend và cơ sở dữ liệu |
+| Cần đảm bảo                                                | Ai bảo đảm                                                                  |
+| ---------------------------------------------------------- | --------------------------------------------------------------------------- |
+| Tiền chỉ ra khỏi quỹ khi đủ phiếu duyệt                    | Smart contract                                                              |
+| Mỗi thành viên chỉ một phiếu, không sửa được phiếu         | Smart contract                                                              |
+| Một khoản chi không thể thực thi hai lần                   | Smart contract                                                              |
+| Luật của quỹ chỉ đổi bằng bỏ phiếu, không có quản trị viên | Smart contract (không có vai trò đặc quyền, không nâng cấp được)            |
+| Người rời hoặc bị loại luôn nhận lại phần của mình         | Smart contract (`leave()` và loại thành viên trả tiền trong cùng giao dịch) |
+| Ai cũng kiểm chứng được lịch sử mà không cần tin máy chủ   | Blockchain (sự kiện công khai) + trang `/audit` và `pnpm verify:fund`       |
+| Đăng nhập, hồ sơ, lời mời, danh sách và tìm kiếm nhanh     | Máy chủ backend và cơ sở dữ liệu                                            |
 
 Máy chủ backend **không có khóa nào để ký thay thành viên** và không có đường nào để chuyển tiền quỹ. Nếu backend hay cơ sở dữ liệu bị sửa, sai lệch chỉ nằm ở phần hiển thị và có thể phát hiện bằng cách đối chiếu với blockchain. Tiền và luật nằm trên chuỗi, không nằm ở máy chủ.
 
@@ -67,7 +83,7 @@ Máy chủ backend **không có khóa nào để ký thay thành viên** và kh�
 
 DFund là ứng dụng dựa trên blockchain, **không phải hệ thống phi tập trung hoàn toàn**:
 
-- Một **đa số** thành viên đủ phiếu có thể chi hết quỹ và thực thi ngay. Người thiểu số có thể tự rời quỹ để nhận phần của mình **nếu giao dịch rời được xác nhận trước giao dịch chi**; hệ thống không dành riêng một khoảng thời gian để họ phản ứng.
+- Với chính sách **Đơn giản** (không thời gian chờ), một **đa số** thành viên đủ phiếu có thể chi hết quỹ và thực thi ngay. Bật thời gian chờ (mẫu Cân bằng/Nghiêm ngặt) để người thiểu số có thời gian rời quỹ hoặc phủ quyết; xem [thiết kế quản trị](docs/GOVERNANCE_DESIGN.md).
 - Chưa được kiểm toán độc lập. Đã tự rà soát bằng test ngẫu nhiên và Slither, xem [báo cáo bảo mật](contracts/SECURITY_REVIEW.md) và [mô hình đe dọa](docs/THREAT_MODEL.md).
 - Ví nhúng do một **nhà cung cấp ví bên thứ ba** quản lý khóa. Người dùng tin vào nhà cung cấp đó và tài khoản Google của mình.
 - Đăng nhập, backend và giao diện là các dịch vụ tập trung.
@@ -87,13 +103,13 @@ Trình duyệt (React)  ──ký & gửi giao dịch trực tiếp──►  M�
 
 ## Công nghệ
 
-| Phần | Công nghệ |
-|---|---|
-| Smart contract | Solidity 0.8.30, [Foundry](https://book.getfoundry.sh/), [OpenZeppelin Contracts](https://docs.openzeppelin.com/contracts) v5 |
-| Backend | Node.js, TypeScript, [Fastify](https://fastify.dev/) |
-| Giao diện | React, Vite, TypeScript |
-| Cơ sở dữ liệu | PGlite trong demo cục bộ; PostgreSQL server là cấu hình tùy chọn |
-| Quản lý mã nguồn | Monorepo dùng [pnpm workspaces](https://pnpm.io/workspaces) |
+| Phần             | Công nghệ                                                                                                                     |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| Smart contract   | Solidity 0.8.30, [Foundry](https://book.getfoundry.sh/), [OpenZeppelin Contracts](https://docs.openzeppelin.com/contracts) v5 |
+| Backend          | Node.js, TypeScript, [Fastify](https://fastify.dev/)                                                                          |
+| Giao diện        | React, Vite, TypeScript                                                                                                       |
+| Cơ sở dữ liệu    | PGlite trong demo cục bộ; PostgreSQL server là cấu hình tùy chọn                                                              |
+| Quản lý mã nguồn | Monorepo dùng [pnpm workspaces](https://pnpm.io/workspaces)                                                                   |
 
 ## Cấu trúc thư mục
 
@@ -155,16 +171,18 @@ Nếu trình bày bằng đường dẫn công khai, dùng Base Sepolia, Postgre
 
 ## Kiểm thử và tài liệu
 
+**Mục lục đầy đủ, bản đồ mã nguồn và tham chiếu API: [docs/README.md](docs/README.md).**
+
 **Bản demo cục bộ đã hoàn chỉnh** và chạy hoàn toàn miễn phí (Anvil + PGlite, không cần tài khoản hay tiền thật). Chi tiết cách chạy từng lớp kiểm thử và kết quả gần nhất: [docs/TESTING.md](docs/TESTING.md).
 
-| Tài liệu | Nội dung |
-| --- | --- |
-| [docs/PRODUCT_SPEC.md](docs/PRODUCT_SPEC.md) | Quy tắc sản phẩm và luồng người dùng |
-| [docs/FEATURES_BLOCKCHAIN.md](docs/FEATURES_BLOCKCHAIN.md) | Tính năng, quy tắc on-chain và giá trị blockchain của đồ án |
-| [docs/UX_WIREFRAMES.md](docs/UX_WIREFRAMES.md) | Bố cục các màn hình |
-| [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md) | Ai có thể làm gì sai và điều gì ngăn họ; giới hạn thẳng thắn |
-| [contracts/SECURITY_REVIEW.md](contracts/SECURITY_REVIEW.md) | Rà soát bảo mật contract: test bất biến, Slither |
-| [docs/TESTING.md](docs/TESTING.md) | Các lớp kiểm thử và cách chạy lại |
-| [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md) | Kịch bản trình bày và câu hỏi thường gặp |
-| [docs/FREE_DEPLOY.md](docs/FREE_DEPLOY.md) | Chạy cục bộ và triển khai công khai miễn phí |
-| [TODO.md](TODO.md) | Tiến độ |
+| Tài liệu                                                     | Nội dung                                                     |
+| ------------------------------------------------------------ | ------------------------------------------------------------ |
+| [docs/PRODUCT_SPEC.md](docs/PRODUCT_SPEC.md)                 | Quy tắc sản phẩm và luồng người dùng                         |
+| [docs/FEATURES_BLOCKCHAIN.md](docs/FEATURES_BLOCKCHAIN.md)   | Tính năng, quy tắc on-chain và giá trị blockchain của đồ án  |
+| [docs/UX_WIREFRAMES.md](docs/UX_WIREFRAMES.md)               | Bố cục các màn hình                                          |
+| [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md)                 | Ai có thể làm gì sai và điều gì ngăn họ; giới hạn thẳng thắn |
+| [contracts/SECURITY_REVIEW.md](contracts/SECURITY_REVIEW.md) | Rà soát bảo mật contract: test bất biến, Slither             |
+| [docs/TESTING.md](docs/TESTING.md)                           | Các lớp kiểm thử và cách chạy lại                            |
+| [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md)                   | Kịch bản trình bày và câu hỏi thường gặp                     |
+| [docs/FREE_DEPLOY.md](docs/FREE_DEPLOY.md)                   | Chạy cục bộ và triển khai công khai miễn phí                 |
+| [TODO.md](TODO.md)                                           | Tiến độ                                                      |

@@ -48,6 +48,13 @@ Cập nhật: 29/09/2026. Phạm vi demo đã đổi theo yêu cầu: **chạy h
 
 - [x] 01/10/2026: cho phép thành viên tự rời quỹ 2 người để tránh kẹt phần tiền của họ khi ví còn lại không hợp tác; ngưỡng quỹ 1 người là 1/1, có test cho việc chi số dư còn lại và loại thành viên từ quỹ 2 người. Lịch sử có phân trang thay vì chỉ thấy 200 sự kiện mới nhất. Thêm `docs/FEATURES_BLOCKCHAIN.md` và làm rõ giới hạn đa số có thể chi ngay, ví mất khóa không thu hồi được token.
 
+- [x] 01/10/2026, hoàn thiện quản trị theo góp ý "thiết kế cách quỹ đồng ý và duyệt chi" (chi tiết trong [docs/GOVERNANCE_DESIGN.md](docs/GOVERNANCE_DESIGN.md)):
+  - Contract: duyệt theo tầng, hàng chờ + thời gian chờ, phủ quyết, hủy đề xuất, đổi chính sách bằng bỏ phiếu, thay ví thành viên (khôi phục), phiếu ký EIP-712, neo mã băm chứng từ. 66 test + 10 bất biến.
+  - Bộ kiểm chứng độc lập `/audit` thêm 5 kiểm tra (hàng chờ/thời gian chờ, phủ quyết, hủy, thay ví, chứng từ) và so chính sách; tổng 17 kiểm tra. Phát hiện lỗi thứ tự sự kiện nhờ UI test và đã sửa.
+  - Backend: lưu chính sách trong bản nháp, xác minh khi triển khai, relayer trả gas hộ, kho chứng từ (≤ 2 MB/tệp), danh sách thành viên theo chuỗi.
+  - Giao diện: bộ chọn chính sách (3 mẫu), xếp hàng/đếm ngược/phủ quyết/hủy, phiếu không tốn gas, chứng từ, thay ví, hộp "Việc cần làm", tab Báo cáo (biểu đồ + CSV).
+  - Chưa làm: phiếu theo tỷ lệ góp, quorum, chi theo đợt, thông báo Telegram/email, ủy quyền phiếu.
+
 ## Việc còn lại trước buổi trình bày
 
 - [x] 29/09/2026: cài Foundry 1.8.1 trên máy phát triển, `pnpm check`, 17/17 test contract và `pnpm test:local` đều đạt; đã `pnpm demo:reset` để dữ liệu sạch.
