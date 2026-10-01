@@ -69,10 +69,11 @@ export function registerAuthRoutes(app: FastifyInstance) {
       "INSERT INTO sessions(token_hash, address, expires_at) VALUES($1,$2,now() + interval '7 days')",
       [hash(session), address.toLowerCase()],
     );
-    const crossSite = process.env.NODE_ENV === "production";
+    const production = process.env.NODE_ENV === "production";
+    const crossSite = production && process.env.SERVE_WEB !== "1";
     reply.setCookie(cookieName, session, {
       httpOnly: true,
-      secure: crossSite,
+      secure: production,
       sameSite: crossSite ? "none" : "lax",
       path: "/",
       maxAge: 7 * 86400,
