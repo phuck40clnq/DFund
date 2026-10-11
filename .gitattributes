@@ -1,0 +1,7 @@
+# Giữ LF trên mọi hệ điều hành để Prettier và forge fmt cho cùng kết quả với CI.
+* text=auto eol=lf
+
+*.png binary
+*.jpg binary
+*.ico binary
+*.woff2 binary

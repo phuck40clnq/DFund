@@ -1,0 +1,83 @@
+import pg from "pg";
+import { PGlite } from "@electric-sql/pglite";
+import { resolve } from "node:path";
+
+type Result<T> = { rows: T[] };
+export type QueryClient = {
+  query<T extends pg.QueryResultRow = pg.QueryResultRow>(
+    sql: string,
+    params?: unknown[],
+  ): Promise<Result<T>>;
+};
+
+const local = process.env.DEMO_LOCAL === "1";
+const embedded = local ? new PGlite(resolve(import.meta.dirname, "../../../.demo/pgdata")) : null;
+const pool =
+  !local && process.env.DATABASE_URL
+    ? new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 10 })
+    : null;
+if (!embedded && !pool) throw new Error("DATABASE_URL is required outside local demo mode");
+
+export const db: QueryClient = {
+  async query<T extends pg.QueryResultRow = pg.QueryResultRow>(sql: string, params?: unknown[]) {
+    if (embedded) return embedded.query<T>(sql, params);
+    if (!pool) throw new Error("PostgreSQL pool is unavailable");
+    return pool.query<T>(sql, params);
+  },
+};
+
+export async function transaction<T>(work: (client: QueryClient) => Promise<T>): Promise<T> {
+  if (embedded) return embedded.transaction((client) => work(client));
+  if (!pool) throw new Error("PostgreSQL pool is unavailable");
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const result = await work(client);
+    await client.query("COMMIT");
+    return result;
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+export async function initializeDatabase() {
+  const schema = `
+    CREATE TABLE IF NOT EXISTS users (address text PRIMARY KEY, display_name text NOT NULL);
+    CREATE TABLE IF NOT EXISTS challenges (address text PRIMARY KEY, nonce text NOT NULL, expires_at timestamptz NOT NULL);
+    CREATE TABLE IF NOT EXISTS sessions (token_hash text PRIMARY KEY, address text NOT NULL REFERENCES users(address), expires_at timestamptz NOT NULL);
+    CREATE TABLE IF NOT EXISTS drafts (
+      id uuid PRIMARY KEY, owner_address text NOT NULL REFERENCES users(address), name text NOT NULL,
+      description text NOT NULL, threshold integer NOT NULL, voting_duration integer NOT NULL,
+      fund_address text UNIQUE, transaction_hash text, created_at timestamptz NOT NULL DEFAULT now()
+    );
+    CREATE TABLE IF NOT EXISTS draft_members (
+      id uuid PRIMARY KEY, draft_id uuid NOT NULL REFERENCES drafts(id) ON DELETE CASCADE,
+      address text, display_name text, invite_token uuid UNIQUE, accepted_at timestamptz,
+      UNIQUE(draft_id, address)
+    );
+    CREATE TABLE IF NOT EXISTS fund_event_cursor (
+      fund_address text PRIMARY KEY, last_block bigint NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS fund_events (
+      fund_address text NOT NULL, block_number bigint NOT NULL, block_hash text NOT NULL,
+      transaction_hash text NOT NULL, log_index integer NOT NULL, event_name text NOT NULL,
+      args jsonb NOT NULL, PRIMARY KEY(fund_address, transaction_hash, log_index)
+    );
+    CREATE INDEX IF NOT EXISTS fund_events_by_block ON fund_events(fund_address, block_number DESC, log_index DESC);
+    ALTER TABLE fund_events ADD COLUMN IF NOT EXISTS block_time timestamptz;
+    CREATE TABLE IF NOT EXISTS evidence (
+      fund_address text NOT NULL, digest text NOT NULL, file_name text NOT NULL, mime_type text NOT NULL,
+      size integer NOT NULL, data bytea NOT NULL, uploaded_by text NOT NULL,
+      created_at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY(fund_address, digest)
+    );
+    ALTER TABLE drafts ADD COLUMN IF NOT EXISTS large_spend_bps integer NOT NULL DEFAULT 0;
+    ALTER TABLE drafts ADD COLUMN IF NOT EXISTS large_threshold integer NOT NULL DEFAULT 0;
+    ALTER TABLE drafts ADD COLUMN IF NOT EXISTS timelock integer NOT NULL DEFAULT 0;
+    ALTER TABLE drafts ADD COLUMN IF NOT EXISTS veto_threshold integer NOT NULL DEFAULT 0;
+  `;
+  if (embedded) await embedded.exec(schema);
+  else if (pool) await pool.query(schema);
+}

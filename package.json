@@ -4,6 +4,7 @@
   "private": true,
   "description": "DFund — nền tảng quỹ cộng đồng phi tập trung (đồ án môn Công Nghệ Blockchain).",
   "type": "module",
+  "packageManager": "pnpm@11.20.0",
   "engines": {
     "node": ">=24"
   },
@@ -15,17 +16,23 @@
     }
   },
   "scripts": {
+    "demo": "node scripts/demo.mjs",
+    "demo:reset": "node scripts/demo-reset.mjs",
+    "demo:stop": "node scripts/demo-stop.mjs",
+    "test:local": "node scripts/demo.mjs --smoke",
+    "test:ui": "node scripts/ui-test.mjs",
+    "verify:fund": "pnpm --filter @dfund/backend verify:fund",
     "prepare": "husky",
     "build": "pnpm -r --if-present build",
     "typecheck": "pnpm -r --if-present typecheck",
     "lint": "eslint . && pnpm --filter @dfund/web lint",
     "lint:contracts": "cd contracts && forge fmt --check",
     "fmt:contracts": "cd contracts && forge fmt",
-    "format": "prettier --write --ignore-unknown apps packages infra .github \"*.{json,yaml,js}\"",
-    "format:check": "prettier --check --ignore-unknown apps packages infra .github \"*.{json,yaml,js}\"",
+    "format": "prettier --write --ignore-unknown apps packages infra scripts .github \"*.{json,yaml,js}\"",
+    "format:check": "prettier --check --ignore-unknown apps packages infra scripts .github \"*.{json,yaml,js}\"",
     "test": "pnpm -r --if-present test",
     "test:contracts": "cd contracts && forge test",
-    "check": "pnpm typecheck && pnpm lint && pnpm lint:contracts && pnpm format:check && pnpm test:contracts && pnpm build",
+    "check": "pnpm typecheck && pnpm lint && pnpm lint:contracts && pnpm format:check && pnpm test && pnpm test:contracts && pnpm build",
     "dev:backend": "pnpm --filter @dfund/backend dev",
     "dev:web": "pnpm --filter @dfund/web dev"
   },
