@@ -1,6 +1,6 @@
 # DFund — mô hình đe dọa
 
-Tài liệu này trả lời câu hỏi: _ai có thể làm gì sai với một quỹ DFund, và cái gì ngăn họ?_ Chi tiết kỹ thuật của contract nằm ở [contracts/SECURITY_REVIEW.md](../contracts/SECURITY_REVIEW.md).
+Tài liệu này trả lời câu hỏi: _ai có thể làm gì sai với một quỹ DFund, và cái gì ngăn họ?_ Chi tiết kỹ thuật của contract nằm ở [contracts/SECURITY_REVIEW.md](../../contracts/SECURITY_REVIEW.md).
 
 ## Tài sản cần bảo vệ
 

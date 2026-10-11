@@ -49,7 +49,7 @@ Cách giải quyết là đặt **luật chi tiêu vào smart contract**. Quỹ 
 - **Tự rời quỹ** không cần ai đồng ý khi còn ít nhất hai thành viên: người rời nhận lại số dư quỹ chia theo tỷ lệ số tiền đã góp. Người bị loại cũng nhận phần của mình trong cùng giao dịch. Khi chỉ còn một thành viên, người đó có thể tự duyệt khoản chi để chuyển số dư còn lại.
 - Khi luật đổi (thành viên hoặc ngưỡng), các đề xuất đang mở chuyển sang **Bị thay thế** vì đã được bỏ phiếu theo luật khác.
 
-**Duyệt chi hợp lý** (xem [thiết kế quản trị](docs/GOVERNANCE_DESIGN.md))
+**Duyệt chi hợp lý** (xem [thiết kế quản trị](docs/prototype/GOVERNANCE_DESIGN.md))
 
 - **Duyệt theo tầng:** khoản chi lớn hơn một tỷ lệ số dư quỹ, và mọi thay đổi luật quỹ, cần nhiều phiếu hơn khoản nhỏ.
 - **Thời gian chờ và phủ quyết:** đề xuất đủ phiếu phải xếp hàng và chờ (1 phút đến 14 ngày) trước khi chi; trong lúc chờ thành viên có thể rời quỹ hoặc phủ quyết. Người đề xuất hủy được đề xuất của mình.
@@ -83,8 +83,8 @@ Máy chủ backend **không có khóa nào để ký thay thành viên** và kh�
 
 DFund là ứng dụng dựa trên blockchain, **không phải hệ thống phi tập trung hoàn toàn**:
 
-- Với chính sách **Đơn giản** (không thời gian chờ), một **đa số** thành viên đủ phiếu có thể chi hết quỹ và thực thi ngay. Bật thời gian chờ (mẫu Cân bằng/Nghiêm ngặt) để người thiểu số có thời gian rời quỹ hoặc phủ quyết; xem [thiết kế quản trị](docs/GOVERNANCE_DESIGN.md).
-- Chưa được kiểm toán độc lập. Đã tự rà soát bằng test ngẫu nhiên và Slither, xem [báo cáo bảo mật](contracts/SECURITY_REVIEW.md) và [mô hình đe dọa](docs/THREAT_MODEL.md).
+- Với chính sách **Đơn giản** (không thời gian chờ), một **đa số** thành viên đủ phiếu có thể chi hết quỹ và thực thi ngay. Bật thời gian chờ (mẫu Cân bằng/Nghiêm ngặt) để người thiểu số có thời gian rời quỹ hoặc phủ quyết; xem [thiết kế quản trị](docs/prototype/GOVERNANCE_DESIGN.md).
+- Chưa được kiểm toán độc lập. Đã tự rà soát bằng test ngẫu nhiên và Slither, xem [báo cáo bảo mật](contracts/SECURITY_REVIEW.md) và [mô hình đe dọa](docs/prototype/THREAT_MODEL.md).
 - Ví nhúng do một **nhà cung cấp ví bên thứ ba** quản lý khóa. Người dùng tin vào nhà cung cấp đó và tài khoản Google của mình.
 - Đăng nhập, backend và giao diện là các dịch vụ tập trung.
 - Toàn bộ hoạt động trên blockchain là công khai.
@@ -159,7 +159,7 @@ Nếu đã clone mà thiếu thư viện contract: `git submodule update --init 
 
 ### Kịch bản trình bày
 
-Kịch bản đầy đủ theo từng phút, kèm câu hỏi thường gặp, nằm ở [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md). Tóm tắt: tạo quỹ và mời hai bạn (nút **Mở với vai trò Bình/Chi**) → góp tiền → đề xuất chi, hai phiếu đồng ý, thực thi → một đề xuất bị bác hoặc hết hạn (nút **⏩ Tua tới sau hạn bỏ phiếu**) → thêm một thành viên bằng bỏ phiếu → một thành viên rời quỹ và nhận lại phần của mình → mở `/audit/<địa chỉ quỹ>` để chứng minh không cần tin máy chủ.
+Kịch bản đầy đủ theo từng phút, kèm câu hỏi thường gặp, nằm ở [docs/prototype/DEMO_SCRIPT.md](docs/prototype/DEMO_SCRIPT.md). Tóm tắt: tạo quỹ và mời hai bạn (nút **Mở với vai trò Bình/Chi**) → góp tiền → đề xuất chi, hai phiếu đồng ý, thực thi → một đề xuất bị bác hoặc hết hạn (nút **⏩ Tua tới sau hạn bỏ phiếu**) → thêm một thành viên bằng bỏ phiếu → một thành viên rời quỹ và nhận lại phần của mình → mở `/audit/<địa chỉ quỹ>` để chứng minh không cần tin máy chủ.
 
 `pnpm --filter @dfund/backend smoke:local` có thể chạy ở cửa sổ khác khi demo đang mở để tự kiểm tra toàn bộ luồng, gồm cả nhánh bị bác.
 
@@ -167,22 +167,22 @@ Các khóa ví Anvil trong demo là khóa thử nghiệm công khai. Chỉ dùng
 
 ## Triển khai công khai bằng gói miễn phí
 
-Nếu trình bày bằng đường dẫn công khai, dùng Base Sepolia, PostgreSQL, Privy và một Render web service phục vụ cả giao diện lẫn API. Làm theo [docs/FREE_DEPLOY.md](docs/FREE_DEPLOY.md) và kiểm tra toàn bộ luồng trước buổi demo. Bản công khai chưa được kiểm thử đầu cuối vì chưa tạo dịch vụ và triển khai contract; bản cục bộ đã được kiểm thử tự động.
+Nếu trình bày bằng đường dẫn công khai, dùng Base Sepolia, PostgreSQL, Privy và một Render web service phục vụ cả giao diện lẫn API. Làm theo [docs/prototype/FREE_DEPLOY.md](docs/prototype/FREE_DEPLOY.md) và kiểm tra toàn bộ luồng trước buổi demo. Bản công khai chưa được kiểm thử đầu cuối vì chưa tạo dịch vụ và triển khai contract; bản cục bộ đã được kiểm thử tự động.
 
 ## Kiểm thử và tài liệu
 
-**Mục lục đầy đủ, bản đồ mã nguồn và tham chiếu API: [docs/README.md](docs/README.md).**
+**Mục lục đầy đủ, bản đồ mã nguồn và tham chiếu API: [docs/prototype/README.md](docs/prototype/README.md).**
 
-**Bản demo cục bộ đã hoàn chỉnh** và chạy hoàn toàn miễn phí (Anvil + PGlite, không cần tài khoản hay tiền thật). Chi tiết cách chạy từng lớp kiểm thử và kết quả gần nhất: [docs/TESTING.md](docs/TESTING.md).
+**Bản demo cục bộ đã hoàn chỉnh** và chạy hoàn toàn miễn phí (Anvil + PGlite, không cần tài khoản hay tiền thật). Chi tiết cách chạy từng lớp kiểm thử và kết quả gần nhất: [docs/prototype/TESTING.md](docs/prototype/TESTING.md).
 
 | Tài liệu                                                     | Nội dung                                                     |
 | ------------------------------------------------------------ | ------------------------------------------------------------ |
-| [docs/PRODUCT_SPEC.md](docs/PRODUCT_SPEC.md)                 | Quy tắc sản phẩm và luồng người dùng                         |
-| [docs/FEATURES_BLOCKCHAIN.md](docs/FEATURES_BLOCKCHAIN.md)   | Tính năng, quy tắc on-chain và giá trị blockchain của đồ án  |
-| [docs/UX_WIREFRAMES.md](docs/UX_WIREFRAMES.md)               | Bố cục các màn hình                                          |
-| [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md)                 | Ai có thể làm gì sai và điều gì ngăn họ; giới hạn thẳng thắn |
+| [docs/prototype/PRODUCT_SPEC.md](docs/prototype/PRODUCT_SPEC.md)                 | Quy tắc sản phẩm và luồng người dùng                         |
+| [docs/prototype/FEATURES_BLOCKCHAIN.md](docs/prototype/FEATURES_BLOCKCHAIN.md)   | Tính năng, quy tắc on-chain và giá trị blockchain của đồ án  |
+| [docs/prototype/UX_WIREFRAMES.md](docs/prototype/UX_WIREFRAMES.md)               | Bố cục các màn hình                                          |
+| [docs/prototype/THREAT_MODEL.md](docs/prototype/THREAT_MODEL.md)                 | Ai có thể làm gì sai và điều gì ngăn họ; giới hạn thẳng thắn |
 | [contracts/SECURITY_REVIEW.md](contracts/SECURITY_REVIEW.md) | Rà soát bảo mật contract: test bất biến, Slither             |
-| [docs/TESTING.md](docs/TESTING.md)                           | Các lớp kiểm thử và cách chạy lại                            |
-| [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md)                   | Kịch bản trình bày và câu hỏi thường gặp                     |
-| [docs/FREE_DEPLOY.md](docs/FREE_DEPLOY.md)                   | Chạy cục bộ và triển khai công khai miễn phí                 |
+| [docs/prototype/TESTING.md](docs/prototype/TESTING.md)                           | Các lớp kiểm thử và cách chạy lại                            |
+| [docs/prototype/DEMO_SCRIPT.md](docs/prototype/DEMO_SCRIPT.md)                   | Kịch bản trình bày và câu hỏi thường gặp                     |
+| [docs/prototype/FREE_DEPLOY.md](docs/prototype/FREE_DEPLOY.md)                   | Chạy cục bộ và triển khai công khai miễn phí                 |
 | [TODO.md](TODO.md)                                           | Tiến độ                                                      |
