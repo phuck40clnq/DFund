@@ -58,6 +58,6 @@ Trình duyệt gửi giao dịch do chính ví thành viên ký trực tiếp l�
 
 ## Mã nguồn và tài liệu liên quan
 
-- [`FundFactory.sol`](../contracts/src/FundFactory.sol), [`CommunityFund.sol`](../contracts/src/CommunityFund.sol), [`TestUSD.sol`](../contracts/src/TestUSD.sol): luật on-chain.
-- [`audit.ts`](../packages/shared/src/audit.ts): bộ kiểm chứng độc lập từ sự kiện.
+- [`FundFactory.sol`](../../contracts/src/FundFactory.sol), [`CommunityFund.sol`](../../contracts/src/CommunityFund.sol), [`TestUSD.sol`](../../contracts/src/TestUSD.sol): luật on-chain.
+- [`audit.ts`](../../packages/shared/src/audit.ts): bộ kiểm chứng độc lập từ sự kiện.
 - [`THREAT_MODEL.md`](THREAT_MODEL.md), [`TESTING.md`](TESTING.md), [`DEMO_SCRIPT.md`](DEMO_SCRIPT.md): giới hạn, kiểm thử và kịch bản trình bày.

@@ -1,6 +1,6 @@
 # DFund — đặc tả sản phẩm và luồng trải nghiệm
 
-Trạng thái: đặc tả nghiệp vụ, cập nhật 29/09/2026. [TODO](../TODO.md) theo dõi tiến độ thực tế. Theo yêu cầu mới của nhóm, **bản trình bày chính chạy cục bộ trên Anvil với ba ví demo và PGlite**; Base Sepolia/Privy là cấu hình tùy chọn về sau. Các quy tắc quỹ và thao tác trên contract bên dưới áp dụng cho cả hai chế độ.
+Trạng thái: đặc tả nghiệp vụ, cập nhật 29/09/2026. [TODO](../../TODO.md) theo dõi tiến độ thực tế. Theo yêu cầu mới của nhóm, **bản trình bày chính chạy cục bộ trên Anvil với ba ví demo và PGlite**; Base Sepolia/Privy là cấu hình tùy chọn về sau. Các quy tắc quỹ và thao tác trên contract bên dưới áp dụng cho cả hai chế độ.
 
 ## Mục tiêu và giới hạn
 
