@@ -4,10 +4,23 @@ import { fundAbi } from "@dfund/shared";
 import { publicClient } from "./chain.js";
 import { transaction } from "./db.js";
 
+// Fund-list queries use the alias d. Organization members join the active fund's
+// community; approvers also belong, including those outside the organization.
+// Pending invitations never count, and holding both roles still counts once.
+export const fundMemberCountSql = `(
+  SELECT count(DISTINCT lower(participant.address))::integer FROM (
+    SELECT m.address FROM draft_members m
+      WHERE m.draft_id=d.id AND m.accepted_at IS NOT NULL AND m.address IS NOT NULL
+    UNION ALL
+    SELECT o.address FROM organization_members o
+      WHERE o.organization_id=d.organization_id AND d.fund_address IS NOT NULL
+  ) participant
+) AS member_count`;
+
 /**
- * Members can join or leave after a fund is deployed, and only the contract knows who they are.
- * This makes the server's copy (used for sign-in scoped access, names and the fund list) follow the
- * chain, so the server can never grant or keep access the contract does not.
+ * Approver seats can change after deployment. Keep their indexed roster in sync
+ * with the contract for permissions, names and fund discovery. Organization
+ * membership remains a separate off-chain community role in V2 treasuries.
  */
 export async function reconcileMembers(fundAddress: Address) {
   const address = getAddress(fundAddress);
@@ -36,7 +49,7 @@ export async function reconcileMembers(fundAddress: Address) {
       );
       await client.query(
         "INSERT INTO draft_members(id, draft_id, address, display_name, accepted_at) VALUES($1,$2,$3,$4,now()) ON CONFLICT DO NOTHING",
-        [randomUUID(), draftId, member, user.rows[0]?.display_name ?? "Thành viên"],
+        [randomUUID(), draftId, member, user.rows[0]?.display_name ?? "Approvers"],
       );
     }
     for (const member of present) {

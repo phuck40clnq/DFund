@@ -1,6 +1,5 @@
-# Một Render web service phục vụ cả API và giao diện, dùng chung origin cho session cookie.
-# Tạo PostgreSQL riêng, triển khai TestUSD/FundFactory trên Base Sepolia trước,
-# rồi tạo Blueprint từ nhánh chứa phiên bản mã nguồn này.
+# One service serves the API and frontend on the same origin for session cookies.
+# Provision PostgreSQL and deploy TreasuryTestUSD/TreasuryFactory on Base Sepolia first.
 services:
   - type: web
     name: dfund
@@ -18,12 +17,10 @@ services:
         value: "1"
       - key: DATABASE_URL
         sync: false
-      - key: VITE_PRIVY_APP_ID
-        sync: false
       - key: RPC_URL
         value: https://sepolia.base.org
       - key: FACTORY_ADDRESS
         sync: false
-      # Tùy chọn: ví trả gas hộ cho phiếu ký. Bỏ trống thì tắt "bỏ phiếu không tốn gas".
+      # Required for V2 test top-ups; must match the token issuer. Also sponsors signed votes.
       - key: RELAYER_PRIVATE_KEY
         sync: false

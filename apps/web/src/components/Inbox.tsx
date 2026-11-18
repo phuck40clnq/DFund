@@ -1,8 +1,11 @@
+import { fundDisplayName } from "../fundDisplayName";
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { getAddress } from "viem";
 import { ProposalState, waitFor } from "@dfund/shared";
 import { useAutoRefresh } from "../hooks";
+import { proposalStates } from "../proposalData";
+import { api } from "../api";
 import { proposalSummary } from "../proposalText";
 import {
   Kind,
@@ -11,7 +14,6 @@ import {
   publicClient,
   readFund,
   readProposal,
-  shortAddress,
   type EvmWallet,
 } from "../chain";
 
@@ -24,51 +26,94 @@ type Task = {
   tone: "amber" | "green" | "red";
 };
 
-const RECENT = 15;
-
 /** Everything across the user's funds that is waiting on them, read straight from the contracts. */
 async function collectTasks(funds: { fund_address: string; name: string }[], wallet: EvmWallet) {
+  if (!funds.length) return [];
   const me = getAddress(wallet.address);
   const now = (await publicClient.getBlock({ blockTag: "latest" })).timestamp;
   const perFund = await Promise.all(
     funds.map(async (item) => {
       const fund = getAddress(item.fund_address);
       const info = await readFund(fund);
-      if (!info.members.some((member) => member.toLowerCase() === me.toLowerCase())) return [];
-      const start = info.proposalCount > BigInt(RECENT) ? info.proposalCount - BigInt(RECENT) : 0n;
-      const ids = Array.from(
-        { length: Number(info.proposalCount - start) },
-        (_, i) => start + BigInt(i),
-      );
-      const rows = await Promise.all(
-        ids.map(async (id) => {
-          const [proposal, vote, vetoed] = await Promise.all([
-            readProposal(fund, id),
-            publicClient.readContract({
-              address: fund,
-              abi: fundAbi,
-              functionName: "votes",
-              args: [id, me],
-            }),
-            publicClient.readContract({
-              address: fund,
-              abi: fundAbi,
-              functionName: "vetoed",
-              args: [id, me],
-            }),
-          ]);
-          return { id, proposal, vote: Number(vote), vetoed };
-        }),
-      );
+      const isApprover = info.members.some((member) => member.toLowerCase() === me.toLowerCase());
       const tasks: Task[] = [];
+      const states =
+        info.treasury || isApprover ? await proposalStates(fund, info.proposalCount) : [];
+      if (info.treasury) {
+        const { requests } = await api<{
+          requests: {
+            id: string;
+            title: string;
+            creator: string;
+            status: string;
+            proposal_id: string | null;
+            result: string;
+          }[];
+        }>(`/funds/${fund}/requests`);
+        for (const request of requests) {
+          const own = request.creator.toLowerCase() === me.toLowerCase();
+          const paid =
+            request.proposal_id !== null &&
+            states.some(
+              (row) =>
+                row.id.toString() === request.proposal_id && row.state === ProposalState.Executed,
+            );
+          const action =
+            isApprover && request.status === "submitted"
+              ? "Review this funding request"
+              : isApprover && request.status === "ready"
+                ? "Submit for on-chain approval"
+                : own && request.status === "changes_requested"
+                  ? "Update your request"
+                  : own && paid && !request.result
+                    ? "Share the outcome of your funded request"
+                    : null;
+          if (action)
+            tasks.push({
+              key: `request-${request.id}`,
+              to: `/requests/${request.id}`,
+              fundName: fundDisplayName(item.name),
+              title: request.title,
+              action,
+              tone: "amber",
+            });
+        }
+      }
+      if (!isApprover) return tasks;
+      const open = states.filter(({ state }) => [0, 1, 6].includes(state));
+      const rows = [];
+      for (const { id } of open) {
+        const [proposal, vote, vetoed] = await Promise.all([
+          readProposal(fund, id),
+          publicClient.readContract({
+            address: fund,
+            abi: fundAbi,
+            functionName: "votes",
+            args: [id, me],
+          }),
+          publicClient.readContract({
+            address: fund,
+            abi: fundAbi,
+            functionName: "vetoed",
+            args: [id, me],
+          }),
+        ]);
+        rows.push({ id, proposal, vote: Number(vote), vetoed });
+      }
       for (const { id, proposal, vote, vetoed } of rows) {
         const { state } = proposal;
         const kind = proposal.proposal.kind;
         const delay = waitFor(info.policy, kind);
-        const summary = proposalSummary(proposal.proposal, (address) => shortAddress(address));
+        const summary = proposalSummary(proposal.proposal, (member) => {
+          if (member.toLowerCase() === me.toLowerCase()) return "you";
+          const index = info.members.findIndex(
+            (approver) => approver.toLowerCase() === member.toLowerCase(),
+          );
+          return index >= 0 ? `Approver ${index + 1}` : "External wallet";
+        });
         const base = {
           to: `/fund/${fund}/proposal/${id}`,
-          fundName: item.name,
+          fundName: fundDisplayName(item.name),
           title: `#${id} · ${proposal.proposal.description}`,
         };
         const ownRecovery =
@@ -78,23 +123,22 @@ async function collectTasks(funds: { fund_address: string; name: string }[], wal
           tasks.push({
             ...base,
             key: `${fund}-${id}-mine`,
-            title: `Ví của bạn đang bị đề xuất thay: ${summary}`,
-            action: "Nếu không phải bạn yêu cầu, hãy phủ quyết hoặc rời quỹ",
+            title: `Your wallet is being replaced: ${summary}`,
+            action: "Veto the replacement if you did not request it",
             tone: "red",
           });
         if (state === ProposalState.Active && vote === 0)
           tasks.push({
             ...base,
             key: `${fund}-${id}-vote`,
-            action: "Cần bạn bỏ phiếu",
+            action: "Your vote is needed",
             tone: "amber",
           });
         if (state === ProposalState.Approved && vote === 1)
           tasks.push({
             ...base,
             key: `${fund}-${id}-go`,
-            action:
-              delay > 0 ? "Đã đủ phiếu: xếp hàng chờ thực thi" : "Đã đủ phiếu: có thể thực thi",
+            action: delay > 0 ? "Approved: ready to queue" : "Approved: ready to execute",
             tone: "green",
           });
         if (state === ProposalState.Queued) {
@@ -103,14 +147,14 @@ async function collectTasks(funds: { fund_address: string; name: string }[], wal
             tasks.push({
               ...base,
               key: `${fund}-${id}-exec`,
-              action: "Hết thời gian chờ: thực thi được",
+              action: "Waiting period ended: ready to execute",
               tone: "green",
             });
           if (!ready && !vetoed && info.policy.vetoThreshold > 0 && !ownRecovery)
             tasks.push({
               ...base,
               key: `${fund}-${id}-veto`,
-              action: "Đang chờ: bạn có thể phủ quyết",
+              action: "Waiting: you can veto",
               tone: "amber",
             });
         }
@@ -124,13 +168,21 @@ async function collectTasks(funds: { fund_address: string; name: string }[], wal
 export function Inbox({
   funds,
   wallet,
+  showEmpty = false,
 }: {
   funds: { fund_address: string; name: string }[];
   wallet: EvmWallet;
+  showEmpty?: boolean;
 }) {
   const [tasks, setTasks] = useState<Task[] | null>(null);
+  const [loadError, setLoadError] = useState(false);
   const load = useCallback(async () => {
-    setTasks(await collectTasks(funds, wallet));
+    try {
+      setTasks(await collectTasks(funds, wallet));
+      setLoadError(false);
+    } catch {
+      setLoadError(true);
+    }
   }, [funds, wallet]);
   useAutoRefresh(load, false, localDemo ? 8000 : 30000);
   useEffect(() => {
@@ -139,11 +191,28 @@ export function Inbox({
       load().catch(() => setTasks([]));
     });
   }, [funds, load]);
-  if (!tasks || tasks.length === 0) return null;
+  if (loadError && showEmpty)
+    return (
+      <section className="empty" role="status">
+        <h2>Could not load tasks</h2>
+        <button className="secondary" onClick={() => void load()}>
+          Try again
+        </button>
+      </section>
+    );
+  if (!tasks || tasks.length === 0)
+    return showEmpty ? (
+      <section className="empty" role="status">
+        <h2>{funds.length > 0 && tasks === null ? "Loading tasks..." : "No pending tasks"}</h2>
+        <Link className="secondary" to="/">
+          View funds
+        </Link>
+      </section>
+    ) : null;
   return (
     <section className="section inbox">
       <div className="section-title">
-        <h2>Việc cần làm</h2>
+        <h2>Pending actions</h2>
         <span className="pill amber">{tasks.length}</span>
       </div>
       <div className="inbox-list">
@@ -155,7 +224,7 @@ export function Inbox({
                 {task.fundName} · {task.action}
               </small>
             </div>
-            <span className={`pill ${task.tone}`}>Mở →</span>
+            <span className={`pill ${task.tone}`}>Open →</span>
           </Link>
         ))}
       </div>

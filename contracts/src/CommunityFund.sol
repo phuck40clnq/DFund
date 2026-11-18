@@ -86,7 +86,7 @@ contract CommunityFund is ReentrancyGuard, EIP712 {
     string public name;
     Policy public policy;
 
-    address[] private _members;
+    address[] internal _members;
     Proposal[] private _proposals;
     mapping(address => bool) public isMember;
     mapping(address => uint256) public contributions;
@@ -226,13 +226,13 @@ contract CommunityFund is ReentrancyGuard, EIP712 {
 
     /// @notice What `member` would receive if they left or were removed right now: the current balance split in
     ///         proportion to what each member contributed.
-    function shareOf(address member) public view returns (uint256) {
+    function shareOf(address member) public view virtual returns (uint256) {
         uint256 total = totalContributions;
         if (total == 0) return 0;
         return token.balanceOf(address(this)) * contributions[member] / total;
     }
 
-    function contribute(uint256 amount) external onlyMember nonReentrant {
+    function contribute(uint256 amount) external virtual onlyMember nonReentrant {
         if (amount == 0) revert InvalidAmount();
         contributions[msg.sender] += amount;
         totalContributions += amount;
@@ -246,7 +246,7 @@ contract CommunityFund is ReentrancyGuard, EIP712 {
     /// @dev Deliberately uncapped: every lookup is by index, so a long proposal list costs other members
     ///      nothing, while a lifetime cap would let one member exhaust it and strand the remaining balance.
     function createProposal(Kind kind, address target, uint256 value, string calldata description)
-        external
+        public
         onlyMember
         returns (uint256 id)
     {
@@ -384,7 +384,7 @@ contract CommunityFund is ReentrancyGuard, EIP712 {
 
     /// @notice Leave without a vote and take your share while another member remains. The final member can
     ///         spend the remaining balance with a 1-of-1 vote, but cannot leave an empty fund.
-    function leave() external onlyMember nonReentrant {
+    function leave() external virtual onlyMember nonReentrant {
         if (_members.length <= 1) revert InvalidMemberChange();
         _removeMember(msg.sender, true);
     }
@@ -467,7 +467,7 @@ contract CommunityFund is ReentrancyGuard, EIP712 {
     }
 
     /// @dev Moves the seat and the contribution record to the new address; the balance does not change.
-    function _replaceMember(address oldMember, address newMember) private {
+    function _replaceMember(address oldMember, address newMember) internal virtual {
         isMember[oldMember] = false;
         isMember[newMember] = true;
         contributions[newMember] = contributions[oldMember];
@@ -493,7 +493,7 @@ contract CommunityFund is ReentrancyGuard, EIP712 {
     }
 
     /// @dev Pays the leaving member their share, so a majority can never remove someone and keep their money.
-    function _removeMember(address member, bool voluntary) private {
+    function _removeMember(address member, bool voluntary) internal virtual {
         uint256 refund = shareOf(member);
         totalContributions -= contributions[member];
         contributions[member] = 0;

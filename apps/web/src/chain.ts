@@ -1,3 +1,4 @@
+import { api } from "./api";
 import {
   BaseError,
   ContractFunctionRevertedError,
@@ -15,7 +16,7 @@ import {
   type Hex,
 } from "viem";
 import { baseSepolia, foundry } from "viem/chains";
-import { mnemonicToAccount } from "viem/accounts";
+import type { PrivateKeyAccount } from "viem/accounts";
 import {
   contractErrorAbi,
   factoryAbi,
@@ -27,6 +28,7 @@ import {
   proposalStateLabels,
   tokenAbi,
   voteTypedData,
+  treasuryAbi,
 } from "@dfund/shared";
 
 export { factoryAbi, fundAbi, tokenAbi, shortAddress } from "@dfund/shared";
@@ -34,84 +36,49 @@ export { factoryAbi, fundAbi, tokenAbi, shortAddress } from "@dfund/shared";
 export const localDemo = import.meta.env.VITE_DEMO_LOCAL === "1";
 export const chain = localDemo ? foundry : baseSepolia;
 export const explorer = localDemo ? null : "https://sepolia.basescan.org";
+// Resolve same-origin RPC paths before viem constructs its Request objects.
+const rpcUrl = new URL(
+  import.meta.env.VITE_RPC_URL ??
+    (localDemo ? "http://127.0.0.1:8545" : "https://sepolia.base.org"),
+  window.location.origin,
+).href;
 export const publicClient = createPublicClient({
   chain,
-  transport: http(
-    import.meta.env.VITE_RPC_URL ??
-      (localDemo ? "http://127.0.0.1:8545" : "https://sepolia.base.org"),
-  ),
+  transport: http(rpcUrl),
   // Anvil mines instantly; the 4 s default receipt polling would make every demo click feel slow.
   pollingInterval: localDemo ? 300 : 2_000,
 });
 
-/**
- * Demo only: moves Anvil's clock past `deadline` and mines a block, so an expired proposal can be
- * shown in class without waiting days. Public networks reject these RPC methods.
- */
-export async function skipPastDeadline(deadline: bigint) {
-  if (!localDemo) throw new Error("Chỉ dùng được trên Anvil cục bộ");
-  const block = await publicClient.getBlock({ blockTag: "latest" });
-  await skipSeconds(Number(deadline - block.timestamp) + 1);
-}
-
-/** Demo only: moves Anvil's clock forward by `seconds` (if positive) and mines a block. */
-export async function skipSeconds(seconds: number) {
-  if (!localDemo) throw new Error("Chỉ dùng được trên Anvil cục bộ");
-  const rpc = publicClient.request as (args: {
-    method: string;
-    params: unknown[];
-  }) => Promise<unknown>;
-  if (seconds > 0) await rpc({ method: "evm_increaseTime", params: [seconds] });
-  await rpc({ method: "evm_mine", params: [] });
-}
-
-const demoMnemonic = "test test test test test test test test test test test junk";
-export const demoNames = ["An · Người tạo quỹ", "Bình · Thành viên", "Chi · Thành viên"];
-export function createDemoWallet(index: number): EvmWallet {
-  const account = mnemonicToAccount(demoMnemonic, { addressIndex: index });
-  return {
-    address: account.address,
-    chainId: `eip155:${foundry.id}`,
-    switchChain: async () => {},
-    getEthereumProvider: async () => {
-      throw new Error("Ví demo chỉ dùng trên Anvil cục bộ");
-    },
-    sign: (message) => account.signMessage({ message }),
-    localAccount: account,
-  };
-}
-
 const errorMessages: Record<string, string> = {
-  InvalidConfig: "Cấu hình quỹ không hợp lệ.",
-  NotMember: "Bạn không phải thành viên của quỹ này.",
-  InvalidAmount: "Số tiền phải lớn hơn 0.",
-  InvalidRecipient: "Địa chỉ người nhận không hợp lệ (không thể là chính địa chỉ quỹ).",
-  InvalidDescription: "Mô tả phải dài 1–280 byte.",
-  UnknownProposal: "Không tìm thấy đề xuất này.",
-  NotActive:
-    "Đề xuất không còn ở trạng thái đang bỏ phiếu (đã đủ phiếu, hết hạn hoặc bị thay thế).",
-  NotApproved: "Đề xuất chưa đủ phiếu duyệt, hoặc đã bị bác, hết hạn hay bị thay thế.",
-  NotApprover: "Chỉ thành viên đã bỏ phiếu đồng ý mới có thể thực thi đề xuất này.",
-  AlreadyVoted: "Bạn đã bỏ phiếu cho đề xuất này rồi.",
-  InsufficientFundBalance: "Quỹ chưa đủ số dư để chi khoản này.",
-  InvalidMemberChange:
-    "Thay đổi thành viên không hợp lệ (đã là thành viên, không phải thành viên, hoặc quỹ sẽ không còn ai / vượt 20 người).",
+  NoWithdrawalRights: "Contributions to organization funds are donations, not withdrawable shares.",
+  InvalidConfig: "Invalid fund settings.",
+  NotMember: "You are not an approver for this fund.",
+  InvalidAmount: "Enter an amount greater than zero.",
+  InvalidRecipient: "Enter a valid recipient address other than the fund itself.",
+  InvalidDescription: "The description must be between 1 and 280 UTF-8 bytes.",
+  UnknownProposal: "Proposal not found.",
+  NotActive: "Voting has closed for this proposal.",
+  NotApproved: "This proposal is not approved or is no longer valid.",
+  NotApprover: "Only an approver who voted to approve can execute this proposal.",
+  AlreadyVoted: "You have already voted on this proposal.",
+  InsufficientFundBalance: "The fund does not have enough tokens for this payment.",
+  InvalidMemberChange: "Invalid approver change. Check the address and the 20-approver limit.",
   InvalidThreshold:
-    "Ngưỡng duyệt phải là đa số của số thành viên hiện tại và khác ngưỡng đang dùng.",
+    "Approvals must be a strict majority of the current approvers and differ from the current setting.",
   InvalidPolicy:
-    "Chính sách duyệt chi không hợp lệ hoặc trùng với chính sách đang dùng (kiểm tra tỷ lệ, số phiếu, thời gian chờ và phủ quyết).",
-  TimelockDisabled: "Quỹ này không có thời gian chờ nên không cần xếp hàng; thực thi thẳng.",
-  TimelockActive: "Chưa hết thời gian chờ. Hãy quay lại sau khi đồng hồ đếm ngược kết thúc.",
-  MustQueueFirst: "Quỹ có thời gian chờ: cần bấm xếp hàng trước, rồi thực thi sau khi hết giờ chờ.",
-  NotQueued: "Đề xuất không ở trong hàng chờ nên không thể phủ quyết.",
-  VetoDisabled: "Quỹ này không bật quyền phủ quyết.",
-  VetoWindowClosed: "Đã hết thời gian chờ nên không thể phủ quyết nữa.",
-  NotProposer: "Chỉ người tạo đề xuất mới hủy được đề xuất này.",
-  InvalidSignature: "Chữ ký phiếu không hợp lệ. Hãy thử ký lại.",
-  InvalidEvidence: "Chứng từ không hợp lệ (mã băm trống hoặc nhãn dài quá 80 byte).",
-  MintAmountExceedsCap: "Số tiền mint vượt quá giới hạn mỗi lần.",
-  ERC20InsufficientBalance: "Số dư token không đủ cho giao dịch này.",
-  ERC20InsufficientAllowance: "Chưa cấp đủ quyền sử dụng token cho quỹ.",
+    "Invalid or unchanged approval policy. Check amounts, approvals, waiting period and veto settings.",
+  TimelockDisabled: "This fund has no waiting period. Execute the approved proposal directly.",
+  TimelockActive: "The waiting period has not ended yet.",
+  MustQueueFirst: "Queue this proposal first, then execute it after the waiting period.",
+  NotQueued: "Only a queued proposal can be vetoed.",
+  VetoDisabled: "Vetoes are disabled for this fund.",
+  VetoWindowClosed: "The veto window has closed.",
+  NotProposer: "Only the proposer can cancel this proposal.",
+  InvalidSignature: "Invalid vote signature. Please sign again.",
+  InvalidEvidence: "Invalid attachment hash or label. Labels must not exceed 80 UTF-8 bytes.",
+  MintAmountExceedsCap: "This amount exceeds the test-token limit per request.",
+  ERC20InsufficientBalance: "Your wallet does not have enough tokens.",
+  ERC20InsufficientAllowance: "Approve the fund to use enough tokens first.",
 };
 
 function explainRevert(cause: unknown): string {
@@ -120,12 +87,12 @@ function explainRevert(cause: unknown): string {
     if (revert instanceof ContractFunctionRevertedError) {
       const name = revert.data?.errorName;
       if (name && errorMessages[name]) return errorMessages[name];
-      if (name && name !== "Error" && name !== "Panic") return `Hợp đồng từ chối: ${name}`;
-      if (revert.reason) return `Giao dịch bị từ chối: ${revert.reason}`;
+      if (name && name !== "Error" && name !== "Panic") return `Contract error: ${name}`;
+      if (revert.reason) return `Transaction rejected: ${revert.reason}`;
     }
     return cause.shortMessage;
   }
-  return cause instanceof Error ? cause.message : "Giao dịch thất bại trên blockchain";
+  return cause instanceof Error ? cause.message : "The blockchain transaction failed";
 }
 
 export type EvmWallet = {
@@ -134,7 +101,8 @@ export type EvmWallet = {
   switchChain: (id: number) => Promise<void>;
   getEthereumProvider: () => Promise<unknown>;
   sign: (message: string) => Promise<string>;
-  localAccount?: ReturnType<typeof mnemonicToAccount>;
+  localAccount?: PrivateKeyAccount;
+  getAccount?: () => Promise<PrivateKeyAccount>;
 };
 
 export const money = formatToken;
@@ -159,6 +127,7 @@ export async function send(
   args: readonly unknown[],
   onStage?: (stage: TxStage) => void,
 ) {
+  if (localDemo) await api("/wallet/local-gas", { method: "POST" });
   const account = wallet.localAccount ?? getAddress(wallet.address);
   onStage?.({ step: "checking" });
   try {
@@ -175,14 +144,15 @@ export async function send(
     throw new Error(message, { cause });
   }
   const data = encodeFunctionData({ abi, functionName, args });
-  onStage?.({ step: "signing" });
   let hash: Hex;
   try {
-    if (wallet.localAccount) {
+    const localAccount = wallet.localAccount ?? (await wallet.getAccount?.());
+    onStage?.({ step: "signing" });
+    if (localAccount) {
       const client = createWalletClient({
-        account: wallet.localAccount,
+        account: localAccount,
         chain,
-        transport: http(import.meta.env.VITE_RPC_URL ?? "http://127.0.0.1:8545"),
+        transport: http(rpcUrl),
       });
       hash = await client.sendTransaction({ to, data });
     } else {
@@ -200,7 +170,7 @@ export async function send(
       cause instanceof BaseError &&
       cause.walk((error) => error instanceof UserRejectedRequestError);
     const message = rejected
-      ? "Bạn đã từ chối ký giao dịch. Không có gì được gửi lên blockchain."
+      ? "You declined the signature. No transaction was sent."
       : explainRevert(cause);
     onStage?.({ step: "failed", message });
     throw new Error(message, { cause });
@@ -208,7 +178,7 @@ export async function send(
   onStage?.({ step: "confirming", hash });
   const receipt = await publicClient.waitForTransactionReceipt({ hash });
   if (receipt.status !== "success") {
-    const message = "Giao dịch bị hoàn tác (revert) trên blockchain";
+    const message = "The transaction was reverted on the blockchain";
     onStage?.({ step: "failed", message, hash });
     throw new Error(message);
   }
@@ -220,7 +190,8 @@ export async function send(
 export async function signVote(wallet: EvmWallet, fund: Address, id: bigint, approve: boolean) {
   const voter = getAddress(wallet.address);
   const typed = voteTypedData(fund, chain.id, id, approve, voter);
-  if (wallet.localAccount) return wallet.localAccount.signTypedData(typed);
+  const localAccount = wallet.localAccount ?? (await wallet.getAccount?.());
+  if (localAccount) return localAccount.signTypedData(typed);
   if (wallet.chainId !== `eip155:${chain.id}`) await wallet.switchChain(chain.id);
   const provider = await wallet.getEthereumProvider();
   const client = createWalletClient({
@@ -270,13 +241,28 @@ export async function readFund(address: Address) {
     publicClient.readContract({ address, abi: fundAbi, functionName: "epoch" }),
     publicClient.readContract({ address, abi: fundAbi, functionName: "policy" }),
   ]);
+  const treasury =
+    (await publicClient
+      .readContract({ address, abi: treasuryAbi, functionName: "treasuryVersion" })
+      .catch(() => 0n)) === 2n;
   const policy: FundPolicy = {
     largeSpendBps: Number(rawPolicy[0]),
     largeThreshold: Number(rawPolicy[1]),
     timelock: Number(rawPolicy[2]),
     vetoThreshold: Number(rawPolicy[3]),
   };
-  return { name, members, threshold, votingDuration, token, proposalCount, balance, epoch, policy };
+  return {
+    name,
+    members,
+    threshold,
+    votingDuration,
+    token,
+    proposalCount,
+    balance,
+    epoch,
+    policy,
+    treasury,
+  };
 }
 
 export async function readProposal(address: Address, id: bigint) {

@@ -1,5 +1,6 @@
+import { fundDisplayName } from "../fundDisplayName";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { getAddress, type Address, type Hex } from "viem";
 import {
   MAX_MEMBERS,
@@ -14,9 +15,8 @@ import {
   type FundPolicy,
 } from "@dfund/shared";
 import { PolicyEditor } from "../components/PolicyEditor";
-import { CopyButton, Notice, TxProgress } from "../ui";
+import { AddressDetails, CopyButton, Notice, TxProgress } from "../ui";
 import { askConfirm } from "../confirm";
-import { switchDemoRole } from "../demoRole";
 import { useAutoRefresh } from "../hooks";
 import { copyText } from "../clipboard";
 import { api, json, type Draft, type DraftMember } from "../api";
@@ -28,10 +28,7 @@ import {
   localDemo,
   publicClient,
   send,
-  shortAddress,
   validAddress,
-  createDemoWallet,
-  demoNames,
   type EvmWallet,
   type TxStage,
 } from "../chain";
@@ -40,6 +37,14 @@ export function DraftPage({ wallet }: { wallet: EvmWallet }) {
   const { id } = useParams();
   const navigate = useNavigate();
   const [draft, setDraft] = useState<Draft | null>(null);
+  const [readiness, setReadiness] = useState<{
+    ready: boolean;
+    reason: string | null;
+    inProgress?: boolean;
+  }>({
+    ready: false,
+    reason: null,
+  });
   const [members, setMembers] = useState<DraftMember[]>([]);
   const [threshold, setThreshold] = useState(2);
   const [busy, setBusy] = useState(false);
@@ -52,9 +57,14 @@ export function DraftPage({ wallet }: { wallet: EvmWallet }) {
   const policyTouched = useRef(false);
   const refresh = useCallback(async () => {
     if (!id) return;
-    const data = await api<{ draft: Draft; members: DraftMember[] }>(`/drafts/${id}`);
+    const data = await api<{
+      draft: Draft;
+      members: DraftMember[];
+      activation: { ready: boolean; reason: string | null; inProgress?: boolean };
+    }>(`/drafts/${id}`);
     const confirmedCount = data.members.filter((member) => member.accepted_at).length;
     setDraft(data.draft);
+    setReadiness(data.activation);
     setMembers(data.members);
     if (!policyTouched.current)
       setPolicy({
@@ -100,13 +110,9 @@ export function DraftPage({ wallet }: { wallet: EvmWallet }) {
       });
       await refresh();
       const copied = await copyText(inviteLink(result.inviteToken));
-      setStatus(
-        copied
-          ? "Đã tạo và sao chép liên kết mời. Gửi liên kết cho người được mời."
-          : "Đã tạo liên kết mời. Sao chép liên kết trong danh sách bên dưới.",
-      );
+      setStatus(copied ? "Invite link copied." : "Invite created.");
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Không thể tạo lời mời");
+      setError(cause instanceof Error ? cause.message : "Could not create the invite");
     } finally {
       setBusy(false);
     }
@@ -118,9 +124,9 @@ export function DraftPage({ wallet }: { wallet: EvmWallet }) {
     try {
       await api(`/drafts/${id}/invites/${token}`, { method: "DELETE" });
       await refresh();
-      setStatus("Đã hủy lời mời chưa nhận.");
+      setStatus("Unused invite cancelled.");
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Không thể hủy lời mời");
+      setError(cause instanceof Error ? cause.message : "Could not cancel the invite");
     } finally {
       setBusy(false);
     }
@@ -133,9 +139,9 @@ export function DraftPage({ wallet }: { wallet: EvmWallet }) {
       await api(`/drafts/${id}/threshold`, { method: "PATCH", body: json({ threshold }) });
       thresholdTouched.current = false;
       await refresh();
-      setStatus("Đã lưu ngưỡng phiếu.");
+      setStatus("Approvals saved.");
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Không thể lưu ngưỡng phiếu");
+      setError(cause instanceof Error ? cause.message : "Could not save the approval threshold");
     } finally {
       setBusy(false);
     }
@@ -148,9 +154,9 @@ export function DraftPage({ wallet }: { wallet: EvmWallet }) {
       await api(`/drafts/${id}/policy`, { method: "PATCH", body: json(shownPolicy) });
       policyTouched.current = false;
       await refresh();
-      setStatus("Đã lưu chính sách duyệt chi.");
+      setStatus("Approval policy saved.");
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Không thể lưu chính sách");
+      setError(cause instanceof Error ? cause.message : "Could not save the policy");
     } finally {
       setBusy(false);
     }
@@ -158,56 +164,126 @@ export function DraftPage({ wallet }: { wallet: EvmWallet }) {
   async function finishDeployment(hash: Hex, factory: Address) {
     if (!id) return;
     const receipt = await publicClient.getTransactionReceipt({ hash });
+    if (receipt.status !== "success") {
+      const token = localStorage.getItem(`dfund-activation-${id}`);
+      if (token) await releaseActivation(token);
+      localStorage.removeItem(`dfund-deploy-${id}`);
+      throw new Error("The activation transaction reverted. Review setup and try again.");
+    }
     const fundAddress = createdFund(receipt.logs, factory);
-    if (!fundAddress) throw new Error("Không tìm thấy địa chỉ quỹ trong giao dịch");
+    if (!fundAddress) throw new Error("Fund address not found in the transaction");
     await api(`/drafts/${id}/deployed`, {
       method: "POST",
-      body: json({ fundAddress, transactionHash: hash }),
+      body: json({
+        fundAddress,
+        transactionHash: hash,
+        activationToken: localStorage.getItem(`dfund-activation-${id}`) ?? undefined,
+      }),
     });
     localStorage.removeItem(`dfund-deploy-${id}`);
+    localStorage.removeItem(`dfund-activation-${id}`);
     navigate(`/fund/${fundAddress}`);
   }
-  async function deploy() {
-    if (!id || !draft) return;
-    setError("");
-    setStatus("");
-    const addresses = confirmed.map((member) => getAddress(member.address ?? ""));
+  async function releaseActivation(token: string) {
+    if (!id) return;
+    await api(`/drafts/${id}/activation`, {
+      method: "DELETE",
+      body: json({ activationToken: token }),
+    });
+    localStorage.removeItem(`dfund-activation-${id}`);
+    await refresh();
+  }
+  async function cancelActivation() {
+    if (!id || localStorage.getItem(`dfund-deploy-${id}`)) return;
+    const token = localStorage.getItem(`dfund-activation-${id}`);
+    if (!token) return;
     const ok = await askConfirm({
-      title: `Triển khai quỹ "${draft.name}"`,
-      rows: [
-        ...confirmed.map((member, index): [string, string] => [
-          `Thành viên ${index + 1}`,
-          `${member.display_name ?? "Thành viên"} · ${getAddress(member.address ?? "")}`,
-        ]),
-        ["Ngưỡng duyệt", `${threshold} / ${confirmed.length} phiếu đồng ý`],
-        ["Hạn mỗi đề xuất", formatDuration(draft.voting_duration)],
-        [
-          "Khoản chi lớn",
-          shownPolicy.largeSpendBps
-            ? `trên ${shownPolicy.largeSpendBps / 100}% số dư cần ${shownPolicy.largeThreshold} phiếu`
-            : "không phân tầng",
-        ],
-        [
-          "Thời gian chờ",
-          shownPolicy.timelock ? formatDuration(shownPolicy.timelock) : "không chờ",
-        ],
-        [
-          "Quyền phủ quyết",
-          shownPolicy.vetoThreshold ? `${shownPolicy.vetoThreshold} phiếu` : "không có",
-        ],
-      ],
-      message:
-        "Sau khi triển khai, danh sách thành viên và quy tắc không thể sửa. Kiểm tra kỹ từng địa chỉ.",
-      confirmLabel: "Ký và triển khai",
+      title: "Cancel activation?",
+      message: "Only cancel if no activation transaction was sent.",
+      confirmLabel: "Cancel activation",
     });
     if (!ok) return;
     setBusy(true);
-    let failedInTx = false;
+    setError("");
     try {
+      await releaseActivation(token);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not cancel activation.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function deploy() {
+    if (!id || !draft || busy) return;
+    setBusy(true);
+    setError("");
+    setStatus("");
+    let token = "",
+      signing = false;
+    try {
+      const latest = await api<{ draft: Draft; members: DraftMember[]; activationToken: string }>(
+        `/drafts/${id}/activation`,
+        { method: "POST" },
+      );
+      token = latest.activationToken;
+      localStorage.setItem(`dfund-activation-${id}`, token);
+      const latestPolicy = {
+        largeSpendBps: latest.draft.large_spend_bps,
+        largeThreshold: latest.draft.large_threshold,
+        timelock: latest.draft.timelock,
+        vetoThreshold: latest.draft.veto_threshold,
+      };
+      const addressesOf = (items: DraftMember[]) =>
+        items
+          .filter((member) => member.address && member.accepted_at)
+          .map((member) => member.address?.toLowerCase() ?? "")
+          .sort()
+          .join(",");
+      if (
+        latest.draft.name !== draft.name ||
+        latest.draft.threshold !== threshold ||
+        latest.draft.voting_duration !== draft.voting_duration ||
+        !samePolicy(latestPolicy, shownPolicy) ||
+        addressesOf(latest.members) !== addressesOf(confirmed)
+      )
+        throw new Error("Setup changed. Review the approvers and rules before activation.");
+      const addresses = confirmed.map((member) => getAddress(member.address ?? ""));
+      const ok = await askConfirm({
+        title: `Activate fund "${draft.name}"`,
+        rows: [
+          ...confirmed.map((member, index): [string, string] => [
+            `Approver ${index + 1}`,
+            `${member.display_name ?? "Approver"} · ${getAddress(member.address ?? "")}`,
+          ]),
+          ["Required approvals", `${threshold} / ${confirmed.length} approvals`],
+          ["Voting period", formatDuration(draft.voting_duration)],
+          [
+            "Large payments",
+            shownPolicy.largeSpendBps
+              ? `Over ${shownPolicy.largeSpendBps / 100}% of the balance require ${shownPolicy.largeThreshold} votes`
+              : "no payment tiers",
+          ],
+          [
+            "Waiting period",
+            shownPolicy.timelock ? formatDuration(shownPolicy.timelock) : "no waiting period",
+          ],
+          [
+            "Veto threshold",
+            shownPolicy.vetoThreshold ? `${shownPolicy.vetoThreshold} votes` : "none",
+          ],
+        ],
+        message:
+          "Check each wallet address. Future changes to approvers or approval rules require a vote.",
+        confirmLabel: "Sign and activate",
+      });
+      if (!ok) {
+        await releaseActivation(token);
+        return;
+      }
       const config = await api<{ factoryAddress: string | null }>("/config");
       if (!config.factoryAddress || !validAddress(config.factoryAddress))
         throw new Error(
-          `Chưa cấu hình FundFactory trên ${localDemo ? "Anvil cục bộ" : "Base Sepolia"}`,
+          `Fund factory not configured on ${localDemo ? "Local Anvil" : "Base Sepolia"}`,
         );
       const factory = getAddress(config.factoryAddress);
       const result = await send(
@@ -229,17 +305,29 @@ export function DraftPage({ wallet }: { wallet: EvmWallet }) {
         ],
         (stage) => {
           setTx(stage);
-          if (stage.step === "failed") failedInTx = true;
+          if (stage.step === "signing") signing = true;
           // Remember the hash before confirmation, so a reload recovers it instead of deploying twice.
           if (stage.step === "confirming") localStorage.setItem(`dfund-deploy-${id}`, stage.hash);
         },
       );
-      setStatus("Giao dịch đã xác nhận, đang lưu địa chỉ quỹ…");
+      setStatus("Transaction confirmed. Saving your fund…");
       await finishDeployment(result.hash, factory);
     } catch (cause) {
-      if (!failedInTx) setError(cause instanceof Error ? cause.message : "Không thể tạo quỹ");
+      setError(cause instanceof Error ? cause.message : "Could not activate the fund.");
+      // Before signing, no chain transaction exists. After signing, keep the
+      // durable lock/hash so an uncertain network outcome is not mistaken for failure.
+      if (token && !signing && !localStorage.getItem(`dfund-deploy-${id}`)) {
+        try {
+          await releaseActivation(token);
+        } catch {
+          setError(
+            "Activation is paused. Cancel it or finish the saved transaction before editing setup.",
+          );
+        }
+      }
     } finally {
       setBusy(false);
+      await refresh().catch(() => undefined);
     }
   }
   async function retrySave() {
@@ -251,10 +339,10 @@ export function DraftPage({ wallet }: { wallet: EvmWallet }) {
     try {
       const config = await api<{ factoryAddress: string | null }>("/config");
       if (!config.factoryAddress || !validAddress(config.factoryAddress))
-        throw new Error("Thiếu địa chỉ Factory");
+        throw new Error("Factory address is missing");
       await finishDeployment(hash as Hex, getAddress(config.factoryAddress));
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Không thể lưu giao dịch");
+      setError(cause instanceof Error ? cause.message : "Could not save the transaction");
     } finally {
       setBusy(false);
     }
@@ -262,41 +350,58 @@ export function DraftPage({ wallet }: { wallet: EvmWallet }) {
   if (!draft)
     return (
       <div className="narrow">
-        {error ? <Notice message={error} kind="error" /> : "Đang tải bản nháp…"}
+        {error ? <Notice message={error} kind="error" /> : "Loading fund draft…"}
+      </div>
+    );
+  if (draft.fund_address)
+    return (
+      <div className="narrow">
+        <h1>{fundDisplayName(draft.name)}</h1>
+        <span className="pill green">Active</span>
+        <Link className="primary" to={`/fund/${draft.fund_address}`}>
+          Open fund
+        </Link>
       </div>
     );
   return (
     <div className="narrow">
+      <Link className="back-link" to="/">
+        Back to workspace
+      </Link>
       <div className="page-heading">
         <div>
-          <span className="eyebrow">BƯỚC 2 / 3 · MỜI VÀ XÁC NHẬN</span>
-          <h1>{draft.name}</h1>
-          <p>{draft.description}</p>
+          <span className="pill amber">Draft</span>
+          <h1>{fundDisplayName(draft.name)}</h1>
         </div>
+        <Link
+          className="secondary-link"
+          to={draft.organization_id ? `/organizations/${draft.organization_id}` : "/organizations"}
+        >
+          Organizations
+        </Link>
       </div>
       <div className="card form-card">
         <div className="section-title">
-          <h2>Thành viên</h2>
+          <h2>
+            Approvers <span className="pill">{confirmed.length}</span>
+          </h2>
           <button
             className="secondary"
-            disabled={busy || members.length >= MAX_MEMBERS}
+            disabled={busy || readiness.inProgress || members.length >= MAX_MEMBERS}
             onClick={invite}
           >
-            + Tạo liên kết mời
+            Invite
           </button>
         </div>
-        <p>Mọi thành viên phải đăng nhập và xác minh ví trước khi quỹ được triển khai.</p>
         <div className="member-list">
           {members.map((member, index) => (
             <div className="member-row" key={member.address ?? member.invite_token ?? index}>
               <div>
-                <strong>{member.display_name ?? `Lời mời ${index + 1}`}</strong>
-                <small title={member.address ?? undefined}>
-                  {member.address ? shortAddress(member.address) : "Chưa có địa chỉ ví"}
-                </small>
+                <strong>{member.display_name ?? `Invite ${index + 1}`}</strong>
+                {member.address && <AddressDetails value={member.address} />}
               </div>
               <span className={`pill ${member.accepted_at ? "green" : "amber"}`}>
-                {member.accepted_at ? "Đã xác nhận" : "Đang chờ"}
+                {member.accepted_at ? "Confirmed" : "Pending"}
               </span>
               {member.invite_token && !member.accepted_at && (
                 <div className="member-actions">
@@ -304,62 +409,34 @@ export function DraftPage({ wallet }: { wallet: EvmWallet }) {
                     className="invite-link"
                     readOnly
                     value={inviteLink(member.invite_token)}
-                    aria-label="Liên kết mời"
+                    aria-label="Invite link"
                     onFocus={(event) => event.target.select()}
                   />
-                  <CopyButton value={inviteLink(member.invite_token)} label="Sao chép link" />
-                  {localDemo &&
-                    demoNames.map((name, role) => {
-                      const address = createDemoWallet(role).address.toLowerCase();
-                      if (members.some((item) => item.address?.toLowerCase() === address))
-                        return null;
-                      return (
-                        <button
-                          key={name}
-                          className="chip"
-                          title="Chỉ có trong demo: đổi sang vai trò này và mở liên kết mời"
-                          onClick={() => switchDemoRole(role, `/invite/${member.invite_token}`)}
-                        >
-                          Mở với vai trò {name.split(" · ")[0]}
-                        </button>
-                      );
-                    })}
+                  <CopyButton value={inviteLink(member.invite_token)} label="Copy link" />
                   <button
                     className="text-button"
-                    disabled={busy}
+                    disabled={busy || readiness.inProgress}
                     onClick={() => cancelInvite(member.invite_token!)}
                   >
-                    Hủy lời mời
+                    Cancel invite
                   </button>
                 </div>
               )}
             </div>
           ))}
         </div>
-        <button
-          className="text-button"
-          onClick={() => refresh().catch((cause: Error) => setError(cause.message))}
-        >
-          ↻ Cập nhật danh sách
-        </button>
       </div>
       <div className="card form-card">
-        <span className="eyebrow">BƯỚC 3 / 3</span>
-        <h2>Xem lại quy tắc</h2>
+        <h2>Approval rules</h2>
         <div className="review-grid">
-          <span>Token</span>
-          <strong>tUSD thử nghiệm</strong>
-          <span>Thành viên đã xác nhận</span>
-          <strong>{confirmed.length}</strong>
-          <span>Thời hạn mỗi đề xuất</span>
+          <span>Voting period</span>
           <strong>{formatDuration(draft.voting_duration)}</strong>
         </div>
-        {confirmed.length < 2 ? (
-          <Notice message="Cần ít nhất 2 thành viên đã xác nhận để chọn ngưỡng phiếu. Tạo liên kết mời ở trên." />
-        ) : (
+        {confirmed.length >= 2 && (
           <label>
-            Phiếu đồng ý cần để chi
+            Approvals required
             <select
+              disabled={busy || readiness.inProgress}
               value={threshold}
               onChange={(event) => {
                 thresholdTouched.current = true;
@@ -371,71 +448,79 @@ export function DraftPage({ wallet }: { wallet: EvmWallet }) {
                 (_, offset) => lowestThreshold + offset,
               ).map((value) => (
                 <option value={value} key={value}>
-                  {value} / {confirmed.length} phiếu
-                  {value === confirmed.length ? " (tất cả phải đồng ý)" : ""}
+                  {value} of {confirmed.length}
                 </option>
               ))}
             </select>
           </label>
         )}
-        {confirmed.length >= 2 && (
+        {confirmed.length >= 2 && unsavedThreshold && (
           <button
             className="secondary"
-            disabled={busy || !unsavedThreshold}
+            disabled={busy || readiness.inProgress || !unsavedThreshold}
             onClick={saveThreshold}
           >
-            Lưu ngưỡng phiếu
+            Save approvals
           </button>
-        )}
-        {unsavedThreshold && (
-          <Notice message="Ngưỡng phiếu chưa được lưu. Hãy lưu trước khi triển khai quỹ." />
         )}
         {confirmed.length >= 2 && (
           <>
-            <h3>Cách duyệt khoản chi</h3>
-            <p>
-              Ngoài ngưỡng phiếu, quỹ có thể phân tầng theo mức chi, bắt buộc chờ một thời gian
-              trước khi chi và cho phép phủ quyết. Chọn một mẫu hoặc chỉnh từng mục. Sau khi triển
-              khai vẫn đổi được, nhưng phải bỏ phiếu.
-            </p>
-            <PolicyEditor
-              value={shownPolicy}
-              onChange={(next) => {
-                policyTouched.current = true;
-                setPolicy(next);
-              }}
-              members={confirmed.length}
-              threshold={threshold}
-              disabled={busy}
-            />
-            <button
-              className="secondary"
-              disabled={busy || !unsavedPolicy || Boolean(invalidPolicy)}
-              onClick={savePolicy}
-            >
-              Lưu chính sách duyệt chi
-            </button>
-            {unsavedPolicy && (
-              <Notice message="Chính sách chưa được lưu. Hãy lưu trước khi triển khai quỹ." />
-            )}
+            <details className="advanced-rules">
+              <summary>Advanced rules</summary>
+              <PolicyEditor
+                value={shownPolicy}
+                onChange={(next) => {
+                  policyTouched.current = true;
+                  setPolicy(next);
+                }}
+                members={confirmed.length}
+                threshold={threshold}
+                disabled={busy || readiness.inProgress}
+              />
+              {unsavedPolicy && (
+                <button
+                  className="secondary"
+                  disabled={
+                    busy || readiness.inProgress || !unsavedPolicy || Boolean(invalidPolicy)
+                  }
+                  onClick={savePolicy}
+                >
+                  Save advanced rules
+                </button>
+              )}
+            </details>
           </>
         )}
-        <Notice message="Sau khi ký triển khai, danh sách thành viên không thể sửa trực tiếp; mọi thay đổi luật phải được bỏ phiếu. Hãy kiểm tra kỹ địa chỉ ví bên trên." />
-        {pending.length > 0 && (
-          <Notice message={`Còn ${pending.length} lời mời chưa được xác nhận.`} />
+        {(unsavedThreshold || unsavedPolicy || invalidPolicy || readiness.reason) && (
+          <Notice
+            message={
+              unsavedThreshold || unsavedPolicy
+                ? "Save rule changes before activation."
+                : (invalidPolicy ?? readiness.reason ?? "")
+            }
+          />
         )}
-        <TxProgress stage={tx} label="Triển khai quỹ" />
+        {readiness.inProgress &&
+          id &&
+          localStorage.getItem(`dfund-activation-${id}`) &&
+          !localStorage.getItem(`dfund-deploy-${id}`) && (
+            <button className="text-button" disabled={busy} onClick={() => void cancelActivation()}>
+              Cancel activation
+            </button>
+          )}
+        <TxProgress stage={tx} label="Activate fund" />
         {status && <Notice message={status} kind="success" />}
         {error && <Notice message={error} kind="error" />}
         {id && localStorage.getItem(`dfund-deploy-${id}`) ? (
           <button className="primary" disabled={busy} onClick={retrySave}>
-            Khôi phục giao dịch đã tạo quỹ
+            Finish activation
           </button>
         ) : (
           <button
             className="primary"
             disabled={
               busy ||
+              !readiness.ready ||
               confirmed.length < 2 ||
               pending.length > 0 ||
               unsavedThreshold ||
@@ -445,7 +530,7 @@ export function DraftPage({ wallet }: { wallet: EvmWallet }) {
             }
             onClick={deploy}
           >
-            {busy ? "Đang xử lý…" : "Ký và triển khai quỹ"}
+            {busy ? "Processing..." : "Activate fund"}
           </button>
         )}
       </div>
@@ -475,50 +560,35 @@ export function InvitePage() {
       await api(`/invites/${token}/accept`, { method: "POST" });
       setDone(true);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Không thể nhận lời mời");
+      setError(cause instanceof Error ? cause.message : "Could not accept the invite");
     }
   }
   return (
     <div className="narrow">
       <div className="card invitation">
-        <span className="eyebrow">LỜI MỜI THAM GIA QUỸ</span>
         {invite ? (
           <>
-            <h1>{invite.name}</h1>
+            <h1>{fundDisplayName(invite.name)}</h1>
             <p>{invite.description}</p>
             <div className="review-grid">
-              <span>Người mời</span>
+              <span>Invited by</span>
               <strong>{invite.inviter}</strong>
-              <span>Mạng</span>
-              <strong>{localDemo ? "Anvil cục bộ" : "Base Sepolia"}</strong>
             </div>
             {invite.accepted_at || invite.fund_address || done ? (
               <>
                 <Notice
-                  message="Lời mời đã được xác nhận. Người tạo sẽ triển khai quỹ sau khi đủ thành viên."
+                  message="Joined. The creator can activate the fund when setup is ready."
                   kind="success"
                 />
-                {localDemo &&
-                  demoNames.map((name, role) =>
-                    name.startsWith(`${invite.inviter} `) ? (
-                      <button
-                        key={name}
-                        className="secondary"
-                        onClick={() => switchDemoRole(role, "/")}
-                      >
-                        Quay lại vai trò {invite.inviter} để triển khai →
-                      </button>
-                    ) : null,
-                  )}
               </>
             ) : (
               <button className="primary" onClick={accept}>
-                Xác nhận tham gia bằng ví này
+                Join fund
               </button>
             )}
           </>
         ) : (
-          <p>Đang tải lời mời…</p>
+          <p>Loading invite…</p>
         )}
         {error && <Notice message={error} kind="error" />}
       </div>

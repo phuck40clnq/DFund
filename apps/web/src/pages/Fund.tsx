@@ -1,8 +1,9 @@
+import { fundDisplayName, fundDisplayDescription } from "../fundDisplayName";
+import { AddressDetails } from "../ui";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { getAddress, type Address } from "viem";
 import {
-  ProposalState,
   describePolicy,
   fitPolicy,
   formatDuration,
@@ -15,7 +16,9 @@ import {
   samePolicy,
   type FundPolicy,
 } from "@dfund/shared";
+import { proposalPage, proposalStates } from "../proposalData";
 import { PolicyEditor } from "../components/PolicyEditor";
+import { Breadcrumbs } from "../components/Breadcrumbs";
 import { ReportTab } from "../components/Report";
 import { CopyButton, ExplorerLink, Notice, TxProgress } from "../ui";
 import { askConfirm } from "../confirm";
@@ -44,11 +47,16 @@ import {
 } from "../chain";
 import { changesRules, proposalSummary, statePills } from "../proposalText";
 import { ProposalPage } from "./Proposal";
+import { TestFunding } from "../components/TestFunding";
+import { MemberCount } from "../components/MemberCount";
+import { FundArt } from "../components/FundArt";
+import { Requests } from "./Requests";
+import { Organizations } from "./Organizations";
 
 type FundInfo = Awaited<ReturnType<typeof readFund>>;
 type ProposalInfo = Awaited<ReturnType<typeof readProposal>>;
 type FundCard = Draft & { fund_address: string };
-const date = (seconds: bigint | number) => new Date(Number(seconds) * 1000).toLocaleString("vi-VN");
+const date = (seconds: bigint | number) => new Date(Number(seconds) * 1000).toLocaleString("en-GB");
 const OTHER_RECIPIENT = "other";
 
 export function FundPage({ wallet }: { wallet: EvmWallet }) {
@@ -59,6 +67,8 @@ export function FundPage({ wallet }: { wallet: EvmWallet }) {
   const [metadata, setMetadata] = useState<FundCard | null>(null);
   const [names, setNames] = useState<Map<string, string>>(new Map());
   const [contributions, setContributions] = useState<Map<string, bigint>>(new Map());
+  const [proposalLimit, setProposalLimit] = useState(30);
+  const [openCount, setOpenCount] = useState(0);
   const [proposals, setProposals] = useState<{ id: bigint; value: ProposalInfo }[]>([]);
   const [deposit, setDeposit] = useState("");
   const [recipientChoice, setRecipientChoice] = useState("");
@@ -83,7 +93,45 @@ export function FundPage({ wallet }: { wallet: EvmWallet }) {
     setTx({ label, stage });
   };
   const [readAt, setReadAt] = useState<Date | null>(null);
-  const tab = searchParams.get("tab") ?? "overview";
+  const [proposalFormOpen, setProposalFormOpen] = useState(false);
+  const rawTab = searchParams.get("tab") ?? "overview";
+  const requestedTab = rawTab === "requests" && fund?.treasury === false ? "proposals" : rawTab;
+  const tab = [
+    "overview",
+    "requests",
+    "proposals",
+    "members",
+    "organizations",
+    "history",
+    "report",
+    "verify",
+  ].includes(requestedTab)
+    ? requestedTab
+    : "overview";
+  const navigation = [
+    { label: "Overview", pages: [["overview", "Overview"]] },
+    {
+      label: "Funding",
+      pages: [...(fund?.treasury ? [["requests", "Requests"]] : []), ["proposals", "Proposals"]],
+    },
+    {
+      label: "People",
+      pages: [
+        ["members", "Approvers"],
+        ["organizations", "Organizations"],
+      ],
+    },
+    {
+      label: "Records",
+      pages: [
+        ["history", "Activity"],
+        ["report", "Reports"],
+        ["verify", "Verify"],
+      ],
+    },
+  ];
+  const activeGroup =
+    navigation.find((group) => group.pages.some(([value]) => value === tab)) ?? navigation[0]!;
   const refresh = useCallback(async () => {
     if (!address) return;
     const info = await readFund(address);
@@ -98,7 +146,7 @@ export function FundPage({ wallet }: { wallet: EvmWallet }) {
       publicClient.getBalance({ address: getAddress(wallet.address) }),
       api<{ funds: FundCard[] }>("/funds"),
       fetchMemberNames(address).catch(() => new Map<string, string>()),
-      readContributions(address, info.members),
+      readContributions(address, [...new Set([...info.members, getAddress(wallet.address)])]),
       info.members.some((member) => member.toLowerCase() === wallet.address.toLowerCase())
         ? readShare(address, getAddress(wallet.address))
         : Promise.resolve(0n),
@@ -111,15 +159,14 @@ export function FundPage({ wallet }: { wallet: EvmWallet }) {
     setMetadata(
       list.funds.find((item) => item.fund_address.toLowerCase() === address.toLowerCase()) ?? null,
     );
-    const start = info.proposalCount > 30n ? info.proposalCount - 30n : 0n;
-    const ids = Array.from(
-      { length: Number(info.proposalCount - start) },
-      (_, index) => start + BigInt(index),
-    );
-    const values = await Promise.all(ids.map((id) => readProposal(address, id)));
-    setProposals(ids.map((id, index) => ({ id, value: values[index]! })).reverse());
+    const [rows, states] = await Promise.all([
+      proposalPage(address, info.proposalCount, proposalLimit),
+      proposalStates(address, info.proposalCount),
+    ]);
+    setProposals(rows);
+    setOpenCount(states.filter(({ state }) => [0, 1, 6].includes(state)).length);
     setReadAt(new Date());
-  }, [address, wallet.address]);
+  }, [address, wallet.address, proposalLimit]);
   useEffect(() => {
     queueMicrotask(() => {
       refresh().catch((cause: Error) => setError(cause.message));
@@ -138,29 +185,24 @@ export function FundPage({ wallet }: { wallet: EvmWallet }) {
     } catch (cause) {
       // A failed transaction already explains itself inside the progress panel.
       if (!txFailed.current)
-        setError(cause instanceof Error ? cause.message : "Giao dịch thất bại");
+        setError(cause instanceof Error ? cause.message : "Transaction failed");
     } finally {
       setBusy(false);
     }
   }
-  if (!address) return <Notice message="Địa chỉ quỹ không hợp lệ" kind="error" />;
-  if (!fund)
-    return error ? (
-      <Notice message={error} kind="error" />
-    ) : (
-      <div>Đang đọc dữ liệu quỹ trên blockchain…</div>
-    );
+  if (!address) return <Notice message="Invalid fund address" kind="error" />;
+  if (!fund) return error ? <Notice message={error} kind="error" /> : <div>Loading fund data…</div>;
   const currentFund = fund;
   const nameOf = (member: string) =>
     names.get(member.toLowerCase()) ??
-    (member.toLowerCase() === wallet.address.toLowerCase() ? "Bạn" : shortAddress(member));
+    (member.toLowerCase() === wallet.address.toLowerCase()
+      ? "You"
+      : fund.members.some((item) => item.toLowerCase() === member.toLowerCase())
+        ? `Approver ${fund.members.findIndex((item) => item.toLowerCase() === member.toLowerCase()) + 1}`
+        : "External wallet");
   const myContribution = contributions.get(wallet.address.toLowerCase()) ?? 0n;
   // Open items: still being voted on, or approved and waiting to be queued or executed.
-  const pendingCount = proposals.filter(({ value }) =>
-    [ProposalState.Active, ProposalState.Approved, ProposalState.Queued].some(
-      (open) => open === value.state,
-    ),
-  ).length;
+  const pendingCount = openCount;
   const serverMembers = [...names.keys()].sort();
   const chainMembers = fund.members.map((member) => member.toLowerCase()).sort();
   const membersMatch =
@@ -178,23 +220,28 @@ export function FundPage({ wallet }: { wallet: EvmWallet }) {
     switch (kind) {
       case Kind.AddMember: {
         if (!validAddress(newMember.trim()))
-          throw new Error("Nhập địa chỉ ví hợp lệ của thành viên mới");
+          throw new Error("Enter a valid wallet address for the new approver");
         const target = getAddress(newMember.trim());
         if (currentFund.members.some((member) => member.toLowerCase() === target.toLowerCase()))
-          throw new Error("Địa chỉ này đã là thành viên của quỹ");
-        if (memberCount >= 20) throw new Error("Quỹ đã đạt tối đa 20 thành viên");
-        return { target, value: 0n, rows: [["Thêm thành viên", `${nameOf(target)} · ${target}`]] };
+          throw new Error("This wallet is already an approver");
+        if (memberCount >= 20) throw new Error("This fund already has 20 approvers");
+        return { target, value: 0n, rows: [["Add approver", `${nameOf(target)} · ${target}`]] };
       }
       case Kind.RemoveMember: {
-        if (!validAddress(memberChoice)) throw new Error("Chọn thành viên cần loại");
-        if (memberCount <= 1) throw new Error("Không thể loại thành viên cuối cùng");
+        if (!validAddress(memberChoice)) throw new Error("Select an approver to remove");
+        if (memberCount <= 1) throw new Error("The final approver cannot be removed");
         const target = getAddress(memberChoice);
         return {
           target,
           value: 0n,
           rows: [
-            ["Loại thành viên", `${nameOf(target)} · ${target}`],
-            ["Họ được hoàn", "phần số dư quỹ theo tỷ lệ số tiền đã góp"],
+            ["Remove approver", `${nameOf(target)} · ${target}`],
+            [
+              "Refund",
+              currentFund.treasury
+                ? "None. Donations remain in the treasury."
+                : "their proportional share of the current balance",
+            ],
           ],
         };
       }
@@ -202,33 +249,37 @@ export function FundPage({ wallet }: { wallet: EvmWallet }) {
         const value = Number(newThreshold);
         if (!isValidThreshold(value, memberCount))
           throw new Error(
-            `Ngưỡng phải từ ${minThreshold(memberCount)} đến ${memberCount} phiếu (đa số của ${memberCount} thành viên)`,
+            `Required approvals must be between ${minThreshold(memberCount)} and ${memberCount} (a majority of ${memberCount} approvers)`,
           );
-        if (BigInt(value) === currentFund.threshold) throw new Error("Đây đang là ngưỡng hiện tại");
+        if (BigInt(value) === currentFund.threshold)
+          throw new Error("This is already the current threshold");
         return {
           target: "0x0000000000000000000000000000000000000000",
           value: BigInt(value),
-          rows: [["Ngưỡng mới", `${value} / ${memberCount} phiếu`]],
+          rows: [["New threshold", `${value} / ${memberCount} votes`]],
         };
       }
       case Kind.ReplaceMember: {
-        if (!validAddress(memberChoice)) throw new Error("Chọn thành viên cần thay ví");
-        if (!validAddress(newMember.trim())) throw new Error("Nhập địa chỉ ví mới hợp lệ");
-        if (memberCount < 3)
-          throw new Error("Thay ví cần ít nhất 3 thành viên (hai người còn lại đồng ý)");
+        if (!validAddress(memberChoice))
+          throw new Error("Select the approver whose wallet will be replaced");
+        if (!validAddress(newMember.trim())) throw new Error("Enter a valid new wallet address");
+        if (memberCount < 3) throw new Error("Wallet replacement requires at least 3 approvers");
         const old = getAddress(memberChoice);
         const fresh = getAddress(newMember.trim());
         if (currentFund.members.some((member) => member.toLowerCase() === fresh.toLowerCase()))
-          throw new Error("Ví mới đã là thành viên của quỹ");
+          throw new Error("The new wallet is already an approver");
         return {
           target: old,
           value: BigInt(fresh),
           rows: [
-            ["Ví cũ (mất khóa)", `${nameOf(old)} · ${old}`],
-            ["Ví mới", fresh],
-            ["Phần góp của họ", "chuyển sang ví mới, số dư quỹ không đổi"],
+            ["Old wallet", `${nameOf(old)} · ${old}`],
+            ["New wallet", fresh],
             [
-              "Thời gian chờ",
+              "Contribution record",
+              "The new wallet becomes an approver; the fund balance stays the same",
+            ],
+            [
+              "Waiting period",
               formatDuration(Math.max(currentFund.policy.timelock, RECOVERY_DELAY)),
             ],
           ],
@@ -243,114 +294,121 @@ export function FundPage({ wallet }: { wallet: EvmWallet }) {
         const problem = policyError(next);
         if (problem) throw new Error(problem);
         if (samePolicy(next, currentFund.policy))
-          throw new Error("Đây đang là chính sách hiện tại. Hãy chỉnh ít nhất một mục.");
+          throw new Error("These are already the current settings. Change at least one value.");
         return {
           target: "0x0000000000000000000000000000000000000000",
           value: packPolicy(next),
           rows: describePolicy(next, memberCount, Number(currentFund.threshold)).map(
-            (line, index): [string, string] => [index === 0 ? "Chính sách mới" : "", line],
+            (line, index): [string, string] => [index === 0 ? "New policy" : "", line],
           ),
         };
       }
       default: {
-        if (!validAddress(recipient)) throw new Error("Hãy chọn hoặc nhập người nhận hợp lệ");
+        if (!validAddress(recipient)) throw new Error("Select or enter a valid recipient");
         if (recipient.toLowerCase() === address!.toLowerCase())
-          throw new Error("Người nhận không thể là chính địa chỉ quỹ");
+          throw new Error("The recipient cannot be the fund itself");
         const value = amount(proposalAmount);
         return {
           target: getAddress(recipient),
           value,
           rows: [
-            ["Số tiền", money(value)],
-            ["Người nhận", `${nameOf(recipient)} · ${getAddress(recipient)}`],
+            ["Amount", money(value)],
+            ["Recipient", `${nameOf(recipient)} · ${getAddress(recipient)}`],
           ],
         };
       }
     }
   }
   return (
-    <>
+    <div className="fund-page">
+      <Breadcrumbs
+        items={[{ label: "Workspace", to: "/" }, { label: fundDisplayName(fund.name) }]}
+      />
       <div className="page-heading fund-heading">
         <div>
-          <Link className="back-link" to="/">
-            ← Quỹ của tôi
-          </Link>
-          <span className="eyebrow">
-            QUỸ CỘNG ĐỒNG · {localDemo ? "ANVIL CỤC BỘ" : "BASE SEPOLIA"}
-          </span>
-          <h1>{fund.name}</h1>
-          <p>{metadata?.description ?? "Dữ liệu quỹ được đọc trực tiếp từ blockchain."}</p>
-          <div className="address-inline">
-            <span className="address-chip" title={address}>
-              Contract {shortAddress(address)}
-              <CopyButton value={address} className="" />
-            </span>
-            {explorer && (
-              <ExplorerLink type="address" value={address}>
-                Explorer
-              </ExplorerLink>
-            )}
+          <div className="fund-heading-title">
+            <FundArt seed={address} />
+            <h1>{fundDisplayName(fund.name)}</h1>
+          </div>
+          {metadata?.description && fundDisplayDescription(metadata.description) && (
+            <p>{fundDisplayDescription(metadata.description)}</p>
+          )}
+          <div className="fund-heading-meta">
+            <MemberCount count={metadata?.member_count} />
+            <AddressDetails value={address} label="Details" />
           </div>
         </div>
         <button
-          className="secondary"
+          className="text-button fund-refresh"
           onClick={() => refresh().catch((cause: Error) => setError(cause.message))}
         >
-          ↻ Đọc lại từ blockchain
+          Refresh
         </button>
       </div>
       <div className="stats">
         <div className="stat primary-stat">
-          <span>Số dư quỹ trên chuỗi</span>
+          <span>Balance</span>
           <strong>{money(fund.balance)}</strong>
-          <small>Bạn đã góp {money(myContribution)}</small>
+          <small>Your contributions: {money(myContribution)}</small>
         </div>
         <div className="stat">
-          <span>Quy tắc chi</span>
+          <span>Approval rules</span>
           <strong>
             {fund.threshold.toString()} / {fund.members.length}
           </strong>
-          <small>phiếu đồng ý</small>
+          <small>approvals</small>
         </div>
         <div className="stat">
-          <span>Đề xuất</span>
+          <span>Proposals</span>
           <strong>{fund.proposalCount.toString()}</strong>
-          <small>{pendingCount} đang mở</small>
+          <small>
+            {pendingCount} open {pendingCount === 1 ? "proposal" : "proposals"}
+          </small>
         </div>
       </div>
-      <div className="tabs" role="tablist" aria-label="Thông tin quỹ">
-        {[
-          ["overview", "Tổng quan"],
-          ["proposals", "Đề xuất"],
-          ["members", "Thành viên"],
-          ["history", "Lịch sử"],
-          ["report", "Báo cáo"],
-          ["verify", "Xác minh"],
-        ].map(([value, label]) => (
+      <nav className="tabs fund-navigation" aria-label="Fund navigation">
+        {navigation.map((group) => (
           <button
-            key={value}
-            role="tab"
-            aria-selected={tab === value}
-            className={tab === value ? "selected" : ""}
-            onClick={() => setSearchParams({ tab: value! })}
+            key={group.label}
+            aria-current={activeGroup === group ? "true" : undefined}
+            className={activeGroup === group ? "selected" : ""}
+            onClick={() => setSearchParams({ tab: group.pages[0]![0]! })}
           >
-            {label}
+            {group.label}
           </button>
         ))}
-      </div>
+      </nav>
+      {activeGroup.pages.length > 1 && (
+        <nav className="fund-subnavigation" aria-label={`${activeGroup.label} navigation`}>
+          {activeGroup.pages.map(([value, label]) => (
+            <button
+              key={value}
+              className={tab === value ? "selected" : ""}
+              aria-current={tab === value ? "page" : undefined}
+              onClick={() => setSearchParams({ tab: value! })}
+            >
+              {label}
+            </button>
+          ))}
+        </nav>
+      )}
       {status && <Notice message={status} kind="success" />}
       {error && <Notice message={error} kind="error" />}
       <TxProgress stage={tx?.stage ?? null} label={tx?.label} />
       {tab === "overview" && (
-        <div className="two-columns">
-          <section className="card form-card">
-            <h2>Góp vào quỹ</h2>
+        <div className="fund-overview">
+          <section className="card form-card fund-contribute">
+            <h2>Contribute</h2>
             <p>
-              Ví của bạn: <strong>{money(walletBalance)}</strong> · Gas:{" "}
-              {gasBalance === 0n ? "Chưa có ETH thử nghiệm" : "Đã có ETH"}
+              Your wallet: <strong>{money(walletBalance)}</strong> · Gas:{" "}
+              {localDemo
+                ? "Provided automatically"
+                : gasBalance === 0n
+                  ? "No test ETH"
+                  : "Test ETH available"}
             </p>
             <label>
-              Số tiền tUSD
+              Amount (tUSD)
               <input
                 inputMode="decimal"
                 value={deposit}
@@ -358,19 +416,22 @@ export function FundPage({ wallet }: { wallet: EvmWallet }) {
                 placeholder="100"
               />
             </label>
-            <small className="field-help">
-              Lần đầu góp cần 2 giao dịch: cấp quyền cho quỹ dùng token (approve), rồi chuyển token
-              vào quỹ.
-            </small>
+            <details className="fund-help">
+              <summary>About contributions</summary>
+              <small className="field-help">
+                Your first contribution may need two signatures: approve token access, then
+                contribute.
+              </small>
+            </details>
             <button
               className="primary"
-              disabled={busy || !deposit || gasBalance === 0n}
+              disabled={busy || !deposit || (!localDemo && gasBalance === 0n)}
               onClick={() =>
                 action(async () => {
                   const value = amount(deposit);
                   if (value > walletBalance)
                     throw new Error(
-                      `Ví chỉ có ${money(walletBalance)}. Bấm "Nhận 100 tUSD thử nghiệm" để có thêm.`,
+                      `Your wallet has ${money(walletBalance)}. Get test tokens first.`,
                     );
                   const allowance = await publicClient.readContract({
                     address: currentFund.token,
@@ -380,16 +441,17 @@ export function FundPage({ wallet }: { wallet: EvmWallet }) {
                   });
                   const needsApproval = allowance < value;
                   const ok = await askConfirm({
-                    title: `Góp ${money(value)} vào quỹ`,
+                    title: `Contribute ${money(value)} to the fund`,
                     rows: [
-                      ["Quỹ", currentFund.name],
-                      ["Số tiền", money(value)],
-                      ["Ví còn lại", money(walletBalance - value)],
-                      ["Số giao dịch", needsApproval ? "2 (cấp quyền + góp)" : "1"],
+                      ["Fund", fundDisplayName(currentFund.name)],
+                      ["Amount", money(value)],
+                      ["Remaining wallet balance", money(walletBalance - value)],
+                      ["Transactions", needsApproval ? "2 (token approval + contribution)" : "1"],
                     ],
-                    message:
-                      "Token chuyển vào contract của quỹ và chỉ ra khỏi quỹ khi một đề xuất đủ phiếu.",
-                    confirmLabel: needsApproval ? "Cấp quyền và góp" : "Ký và góp",
+                    message: currentFund.treasury
+                      ? "This contribution cannot be withdrawn and does not grant voting rights. Payments require the fund's approval."
+                      : "Tokens are held in the fund contract. Payments require the fund's approval.",
+                    confirmLabel: needsApproval ? "Approve and contribute" : "Sign and contribute",
                   });
                   if (!ok) return;
                   if (needsApproval) {
@@ -399,7 +461,7 @@ export function FundPage({ wallet }: { wallet: EvmWallet }) {
                       tokenAbi,
                       "approve",
                       [address, value],
-                      track("Bước 1/2 · Cấp quyền dùng token"),
+                      track("Step 1 of 2 · Approve token access"),
                     );
                   }
                   await send(
@@ -408,105 +470,108 @@ export function FundPage({ wallet }: { wallet: EvmWallet }) {
                     fundAbi,
                     "contribute",
                     [value],
-                    track(needsApproval ? "Bước 2/2 · Góp vào quỹ" : "Góp vào quỹ"),
+                    track(needsApproval ? "Step 2 of 2 · Contribute" : "Contribute"),
                   );
-                  setStatus(`Đã góp ${money(value)} vào quỹ.`);
+                  setStatus(`Contributed ${money(value)} to the fund.`);
                   setDeposit("");
                 })
               }
             >
-              {busy ? "Đang xử lý…" : "Góp tiền"}
+              {busy ? "Processing…" : "Contribute"}
             </button>
-            <div className="help-row">
-              <button
-                className="text-button"
-                disabled={busy}
-                onClick={() =>
-                  action(async () => {
-                    await send(
-                      wallet,
-                      currentFund.token,
-                      tokenAbi,
-                      "mint",
-                      [getAddress(wallet.address), 100n * 10n ** 6n],
-                      track("Nhận tUSD thử nghiệm"),
-                    );
-                    setStatus("Đã nhận 100 tUSD thử nghiệm.");
-                  })
-                }
-              >
-                Nhận 100 tUSD thử nghiệm
-              </button>
-              {!localDemo && (
+            {fund.treasury && <TestFunding onFunded={refresh} />}
+            {!localDemo && gasBalance === 0n && (
+              <p className="field-help">
+                Test ETH is needed for contributions and proposal transactions.{" "}
                 <a
                   href="https://docs.base.org/base-chain/tools/network-faucets"
                   target="_blank"
                   rel="noreferrer"
                 >
-                  Cần ETH thử nghiệm? ↗
+                  Get test ETH ↗
                 </a>
-              )}
-            </div>
-          </section>
-          <section className="card form-card">
-            <h2>Đề xuất gần đây</h2>
-            {proposals.length ? (
-              proposals.slice(0, 4).map(({ id, value }) => (
-                <ProposalRow key={id.toString()} fund={address} id={id} value={value}>
-                  {proposalSummary(value.proposal, nameOf)}
-                </ProposalRow>
-              ))
-            ) : (
-              <p>Chưa có đề xuất nào. Hãy tạo đề xuất đầu tiên.</p>
+              </p>
             )}
-            <button className="text-button" onClick={() => setSearchParams({ tab: "proposals" })}>
-              Xem tất cả →
-            </button>
+            {!fund.treasury && (
+              <div className="help-row">
+                <button
+                  className="text-button"
+                  disabled={busy}
+                  onClick={() =>
+                    action(async () => {
+                      await send(
+                        wallet,
+                        currentFund.token,
+                        tokenAbi,
+                        "mint",
+                        [getAddress(wallet.address), 100n * 10n ** 6n],
+                        track("Get test tokens"),
+                      );
+                      setStatus("Added 100 test tUSD to your wallet.");
+                    })
+                  }
+                >
+                  Get 100 test tUSD
+                </button>
+                {!localDemo && (
+                  <a
+                    href="https://docs.base.org/base-chain/tools/network-faucets"
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    Need test ETH? ↗
+                  </a>
+                )}
+              </div>
+            )}
           </section>
         </div>
       )}
       {tab === "proposals" && (
-        <div className="two-columns">
-          <section className="card form-card">
-            <h2>Tạo đề xuất</h2>
+        <div className="two-columns fund-proposals">
+          <details
+            className="card form-card fund-disclosure"
+            open={proposalFormOpen}
+            onToggle={(event) => setProposalFormOpen(event.currentTarget.open)}
+          >
+            <summary>
+              <h2>Create proposal</h2>
+              <span>New proposal</span>
+            </summary>
             {!isMember && (
-              <Notice message="Bạn không còn là thành viên của quỹ này nên chỉ xem được." />
+              <Notice message="Only current approvers can create on-chain proposals." />
             )}
             <label>
-              Loại đề xuất
+              Proposal type
               <select value={kind} onChange={(event) => setKind(Number(event.target.value))}>
-                <option value={Kind.Spend}>Chi tiền cho một người</option>
-                <option value={Kind.AddMember}>Thêm thành viên</option>
-                <option value={Kind.RemoveMember}>Loại thành viên</option>
-                <option value={Kind.SetThreshold}>Đổi ngưỡng duyệt</option>
-                <option value={Kind.ReplaceMember}>
-                  Thay ví thành viên (mất khóa, đổi sang ví mới)
-                </option>
-                <option value={Kind.SetPolicy}>
-                  Đổi chính sách duyệt chi (tầng, thời gian chờ, phủ quyết)
-                </option>
+                <option value={Kind.Spend}>Send a payment</option>
+                <option value={Kind.AddMember}>Add approver</option>
+                <option value={Kind.RemoveMember}>Remove approver</option>
+                <option value={Kind.SetThreshold}>Change required approvals</option>
+                <option value={Kind.ReplaceMember}>Replace an approver's wallet</option>
+                <option value={Kind.SetPolicy}>Update approval policy</option>
               </select>
             </label>
             {kind === Kind.Spend && (
               <>
                 <label>
-                  Người nhận
+                  Recipient
                   <select
                     value={recipientChoice}
                     onChange={(event) => setRecipientChoice(event.target.value)}
                   >
-                    <option value="">Chọn người nhận…</option>
+                    <option value="">Choose a recipient…</option>
                     {fund.members.map((member) => (
                       <option key={member} value={member}>
-                        {nameOf(member)} · {shortAddress(member)}
+                        {nameOf(member)}
                       </option>
                     ))}
-                    <option value={OTHER_RECIPIENT}>Địa chỉ khác…</option>
+                    <option value={OTHER_RECIPIENT}>Another wallet…</option>
                   </select>
                 </label>
                 {recipientChoice === OTHER_RECIPIENT && (
                   <label>
-                    Địa chỉ ví người nhận
+                    Recipient wallet address
                     <input
                       value={customRecipient}
                       onChange={(event) => setCustomRecipient(event.target.value)}
@@ -515,7 +580,7 @@ export function FundPage({ wallet }: { wallet: EvmWallet }) {
                   </label>
                 )}
                 <label>
-                  Số tiền tUSD
+                  Amount (tUSD)
                   <input
                     inputMode="decimal"
                     value={proposalAmount}
@@ -526,71 +591,73 @@ export function FundPage({ wallet }: { wallet: EvmWallet }) {
             )}
             {kind === Kind.AddMember && (
               <label>
-                Địa chỉ ví thành viên mới
+                New approver's wallet address
                 <input
                   value={newMember}
                   onChange={(event) => setNewMember(event.target.value)}
                   placeholder="0x…"
                 />
                 <small className="field-help">
-                  Người này trở thành thành viên ngay khi đề xuất được thực thi, không cần lời mời.
-                  Quỹ tối đa 20 thành viên.
+                  This wallet becomes an approver when the proposal is executed. Funds support up to
+                  20 approvers.
                 </small>
               </label>
             )}
             {kind === Kind.RemoveMember && (
               <label>
-                Thành viên cần loại
+                Approver to remove
                 <select
                   value={memberChoice}
                   onChange={(event) => setMemberChoice(event.target.value)}
                 >
-                  <option value="">Chọn thành viên…</option>
+                  <option value="">Choose an approver…</option>
                   {fund.members.map((member) => (
                     <option key={member} value={member}>
-                      {nameOf(member)} · {shortAddress(member)}
+                      {nameOf(member)}
                     </option>
                   ))}
                 </select>
                 <small className="field-help">
-                  Người bị loại luôn nhận lại phần của mình. Đa số không thể giữ tiền của họ.
+                  {fund.treasury
+                    ? "Removing an approver does not transfer treasury assets or refund donations."
+                    : "The removed member receives their proportional share of this legacy shared fund."}
                 </small>
               </label>
             )}
             {kind === Kind.ReplaceMember && (
               <>
                 <label>
-                  Thành viên mất ví
+                  Approver whose wallet is lost
                   <select
                     value={memberChoice}
                     onChange={(event) => setMemberChoice(event.target.value)}
                   >
-                    <option value="">Chọn thành viên…</option>
+                    <option value="">Choose an approver…</option>
                     {fund.members.map((member) => (
                       <option key={member} value={member}>
-                        {nameOf(member)} · {shortAddress(member)}
+                        {nameOf(member)}
                       </option>
                     ))}
                   </select>
                 </label>
                 <label>
-                  Địa chỉ ví mới của họ
+                  Their new wallet address
                   <input
                     value={newMember}
                     onChange={(event) => setNewMember(event.target.value)}
                     placeholder="0x…"
                   />
                   <small className="field-help">
-                    Cần mọi thành viên còn lại đồng ý và luôn chờ ít nhất{" "}
-                    {formatDuration(Math.max(fund.policy.timelock, RECOVERY_DELAY))}; chủ ví cũ phủ
-                    quyết một mình là chặn được. Quỹ cần ít nhất 3 thành viên.
+                    All other approvers must agree. The waiting period is at least{" "}
+                    {formatDuration(Math.max(fund.policy.timelock, RECOVERY_DELAY))}; the old wallet
+                    can veto its replacement. At least 3 approvers are required.
                   </small>
                 </label>
               </>
             )}
             {kind === Kind.SetThreshold && (
               <label>
-                Số phiếu đồng ý cần có
+                Required approvals
                 <input
                   inputMode="numeric"
                   value={newThreshold}
@@ -598,8 +665,8 @@ export function FundPage({ wallet }: { wallet: EvmWallet }) {
                   placeholder={`${minThreshold(memberCount)}–${memberCount}`}
                 />
                 <small className="field-help">
-                  Hiện là {fund.threshold.toString()} / {memberCount}. Phải là đa số của số thành
-                  viên.
+                  Currently {fund.threshold.toString()} / {memberCount}. This must be a strict
+                  majority of approvers.
                 </small>
               </label>
             )}
@@ -613,20 +680,20 @@ export function FundPage({ wallet }: { wallet: EvmWallet }) {
               />
             )}
             <label>
-              Mô tả
+              Description
               <textarea
                 value={description}
                 onChange={(event) => setDescription(event.target.value)}
                 maxLength={280}
                 rows={3}
-                placeholder="Đề xuất này để làm gì?"
+                placeholder="What is this proposal for?"
               />
             </label>
             <Notice
               message={
                 changesRules(kind)
-                  ? `Khi được thực thi, luật quỹ đổi nên mọi đề xuất khác đang mở sẽ bị thay thế và phải bỏ phiếu lại. Mọi thành viên có ${formatDuration(Number(fund.votingDuration))} để bỏ phiếu.`
-                  : `Mọi thành viên sẽ có ${formatDuration(Number(fund.votingDuration))} để bỏ phiếu. Bạn không tự nhận một phiếu khi tạo.`
+                  ? `Executing a rule change invalidates other open proposals. Approvers have ${formatDuration(Number(fund.votingDuration))} to vote.`
+                  : `Approvers have ${formatDuration(Number(fund.votingDuration))} to vote. Creating a proposal does not count as a vote.`
               }
             />
             <button
@@ -634,19 +701,19 @@ export function FundPage({ wallet }: { wallet: EvmWallet }) {
               disabled={busy || !isMember}
               onClick={() =>
                 action(async () => {
-                  if (!description.trim()) throw new Error("Cần mô tả đề xuất");
+                  if (!description.trim()) throw new Error("Enter a proposal description");
                   if (new TextEncoder().encode(description.trim()).length > 280)
-                    throw new Error("Mô tả phải dài tối đa 280 byte UTF-8");
+                    throw new Error("The description must not exceed 280 UTF-8 bytes");
                   const { target, value, rows } = buildProposal();
                   const ok = await askConfirm({
-                    title: `Tạo đề xuất: ${kindLabels[kind]}`,
+                    title: `Create proposal: ${kindLabels[kind]}`,
                     rows: [
-                      ["Quỹ", currentFund.name],
+                      ["Fund", fundDisplayName(currentFund.name)],
                       ...rows,
-                      ["Mô tả", description.trim()],
-                      ["Hạn bỏ phiếu", formatDuration(Number(currentFund.votingDuration))],
+                      ["Description", description.trim()],
+                      ["Voting deadline", formatDuration(Number(currentFund.votingDuration))],
                     ],
-                    message: `Cần ${
+                    message: `Requires ${
                       kind === Kind.ReplaceMember
                         ? memberCount - 1
                         : requiredApprovals(
@@ -657,8 +724,8 @@ export function FundPage({ wallet }: { wallet: EvmWallet }) {
                               ? { amount: value, balance: currentFund.balance }
                               : null,
                           )
-                    } phiếu đồng ý. Bạn không tự được tính một phiếu khi tạo.`,
-                    confirmLabel: "Ký và tạo đề xuất",
+                    } approvals. Creating a proposal does not count as a vote.`,
+                    confirmLabel: "Sign and create proposal",
                   });
                   if (!ok) return;
                   await send(
@@ -667,9 +734,9 @@ export function FundPage({ wallet }: { wallet: EvmWallet }) {
                     fundAbi,
                     "createProposal",
                     [kind, target, value, description.trim()],
-                    track("Tạo đề xuất"),
+                    track("Create proposal"),
                   );
-                  setStatus("Đã tạo đề xuất. Mở đề xuất để bỏ phiếu.");
+                  setStatus("Proposal created. Open it to cast your vote.");
                   setRecipientChoice("");
                   setCustomRecipient("");
                   setProposalAmount("");
@@ -681,30 +748,35 @@ export function FundPage({ wallet }: { wallet: EvmWallet }) {
                 })
               }
             >
-              {busy ? "Đang xử lý…" : "Ký và tạo đề xuất"}
+              {busy ? "Processing…" : "Sign and create proposal"}
             </button>
-          </section>
+          </details>
           <section className="card form-card">
-            <h2>Tất cả đề xuất</h2>
+            <h2>All proposals</h2>
+            {BigInt(proposals.length) < fund.proposalCount && (
+              <button className="secondary" onClick={() => setProposalLimit((value) => value + 30)}>
+                Load older proposals
+              </button>
+            )}
             {proposals.length ? (
               proposals.map(({ id, value }) => (
                 <ProposalRow key={id.toString()} fund={address} id={id} value={value} numbered>
-                  {proposalSummary(value.proposal, nameOf)} · hạn {date(value.proposal.deadline)}
+                  {proposalSummary(value.proposal, nameOf)} · deadline{" "}
+                  {date(value.proposal.deadline)}
                 </ProposalRow>
               ))
             ) : (
-              <p>Chưa có đề xuất.</p>
+              <p>No proposals yet.</p>
             )}
           </section>
         </div>
       )}
       {tab === "members" && (
         <section className="card form-card">
-          <h2>Thành viên và quy tắc</h2>
+          <h2>Approvers and rules</h2>
           <p>
-            Thành viên, ngưỡng duyệt và mọi khoản chi chỉ đổi bằng đề xuất được bỏ phiếu. Bất kỳ ai
-            cũng có thể tự rời quỹ và nhận lại phần của mình khi quỹ còn ít nhất hai người. Số tiền
-            đã góp được đọc từ contract.
+            Approver changes, approval rules and payments require an on-chain vote. Organization
+            membership does not grant approval rights.
           </p>
           <div className="member-list">
             {fund.members.map((member) => (
@@ -712,99 +784,105 @@ export function FundPage({ wallet }: { wallet: EvmWallet }) {
                 <div>
                   <strong>
                     {nameOf(member)}
-                    {member.toLowerCase() === wallet.address.toLowerCase() && " (bạn)"}
+                    {member.toLowerCase() === wallet.address.toLowerCase() && " (you)"}
                   </strong>
-                  <small title={member}>{member}</small>
+                  <AddressDetails value={member} />
                 </div>
                 <div>
                   <span className="pill">
-                    Đã góp {money(contributions.get(member.toLowerCase()) ?? 0n)}
+                    Contributed {money(contributions.get(member.toLowerCase()) ?? 0n)}
                   </span>
-                  <ExplorerLink type="address" value={member}>
-                    {shortAddress(member)}
-                  </ExplorerLink>
                 </div>
               </div>
             ))}
           </div>
-          <div className="review-grid">
-            <span>Ngưỡng duyệt</span>
-            <strong>
-              {fund.threshold.toString()} / {fund.members.length}
-            </strong>
-            <span>Thời hạn</span>
-            <strong>{formatDuration(Number(fund.votingDuration))}</strong>
-            <span>Khoản chi lớn</span>
-            <strong>
-              {fund.policy.largeSpendBps
-                ? `trên ${fund.policy.largeSpendBps / 100}% số dư · ${fund.policy.largeThreshold} phiếu`
-                : "không phân tầng"}
-            </strong>
-            <span>Thời gian chờ</span>
-            <strong>
-              {fund.policy.timelock ? formatDuration(fund.policy.timelock) : "không chờ"}
-            </strong>
-            <span>Phủ quyết</span>
-            <strong>
-              {fund.policy.vetoThreshold ? `${fund.policy.vetoThreshold} phiếu` : "không có"}
-            </strong>
-            <span>Token</span>
-            <strong>
-              <ExplorerLink type="address" value={fund.token}>
-                tUSD
-              </ExplorerLink>
-            </strong>
-          </div>
-          <h3>Chính sách duyệt chi hiện tại</h3>
-          <ul className="policy-lines">
-            {describePolicy(fund.policy, memberCount, Number(fund.threshold)).map((line) => (
-              <li key={line}>{line}</li>
-            ))}
-          </ul>
+          <details className="fund-rules">
+            <summary>Approval rules and policy</summary>
+            <div className="review-grid">
+              <span>Required approvals</span>
+              <strong>
+                {fund.threshold.toString()} / {fund.members.length}
+              </strong>
+              <span>Voting period</span>
+              <strong>{formatDuration(Number(fund.votingDuration))}</strong>
+              <span>Large payments</span>
+              <strong>
+                {fund.policy.largeSpendBps
+                  ? `Over ${fund.policy.largeSpendBps / 100}% of the balance: ${fund.policy.largeThreshold} approvals`
+                  : "no payment tiers"}
+              </strong>
+              <span>Waiting period</span>
+              <strong>
+                {fund.policy.timelock ? formatDuration(fund.policy.timelock) : "no waiting period"}
+              </strong>
+              <span>Veto threshold</span>
+              <strong>
+                {fund.policy.vetoThreshold
+                  ? `${fund.policy.vetoThreshold} ${fund.policy.vetoThreshold === 1 ? "vote" : "votes"}`
+                  : "none"}
+              </strong>
+              <span>Token</span>
+              <strong>
+                <ExplorerLink type="address" value={fund.token}>
+                  tUSD
+                </ExplorerLink>
+              </strong>
+            </div>
+            <h3>Approval policy</h3>
+            <ul className="policy-lines">
+              {describePolicy(fund.policy, memberCount, Number(fund.threshold)).map((line) => (
+                <li key={line}>{line}</li>
+              ))}
+            </ul>
+          </details>
           <div className="button-row">
             <button
               className="secondary"
               disabled={!isMember}
               onClick={() => {
                 setKind(Kind.SetPolicy);
+                setProposalFormOpen(true);
                 setNewPolicy(null);
                 setSearchParams({ tab: "proposals" });
               }}
             >
-              Đề xuất đổi chính sách duyệt chi
+              Edit approval policy
             </button>
             <button
               className="secondary"
               disabled={!isMember}
               onClick={() => {
                 setKind(Kind.AddMember);
+                setProposalFormOpen(true);
                 setSearchParams({ tab: "proposals" });
               }}
             >
-              + Đề xuất thêm thành viên
+              Add approver
             </button>
             <button
               className="secondary"
               disabled={!isMember}
               onClick={() => {
                 setKind(Kind.SetThreshold);
+                setProposalFormOpen(true);
                 setSearchParams({ tab: "proposals" });
               }}
             >
-              Đề xuất đổi ngưỡng duyệt
+              Change threshold
             </button>
           </div>
-          {isMember && (
+          {isMember && !fund.treasury && (
             <div className="danger-zone">
-              <h3>Rời quỹ</h3>
+              <h3>Leave fund</h3>
               <p>
-                Bạn nhận lại <strong>{money(myShare)}</strong>: số dư quỹ hiện tại chia theo tỷ lệ
-                số tiền mỗi người đã góp. Không cần ai đồng ý. Các đề xuất đang mở sẽ bị thay thế.
+                Your estimated refund is <strong>{money(myShare)}</strong>, based on your share of
+                total contributions. Your original contribution is not guaranteed. Leaving needs no
+                approval and invalidates open proposals.
               </p>
               {memberCount <= 1 && (
                 <p>
-                  Bạn là thành viên cuối cùng. Để chuyển số dư còn lại, hãy tạo đề xuất chi cho ví
-                  của mình, bỏ phiếu đồng ý rồi thực thi với ngưỡng 1/1.
+                  You are the final member. To withdraw the remaining balance, create a payment to
+                  your wallet, approve it and execute it with the 1-of-1 threshold.
                 </p>
               )}
               <button
@@ -813,73 +891,75 @@ export function FundPage({ wallet }: { wallet: EvmWallet }) {
                 onClick={() =>
                   action(async () => {
                     const ok = await askConfirm({
-                      title: "Rời khỏi quỹ?",
+                      title: "Leave this fund?",
                       rows: [
-                        ["Quỹ", currentFund.name],
-                        ["Bạn nhận lại", money(myShare)],
-                        ["Thành viên còn lại", String(memberCount - 1)],
+                        ["Fund", fundDisplayName(currentFund.name)],
+                        ["Estimated refund", money(myShare)],
+                        ["Remaining members", String(memberCount - 1)],
                       ],
                       message:
-                        "Bạn sẽ không còn quyền đề xuất hay bỏ phiếu. Muốn quay lại phải được các thành viên bỏ phiếu thêm vào.",
-                      confirmLabel: "Ký và rời quỹ",
+                        "You will lose proposal and voting rights. Returning requires an approved membership proposal.",
+                      confirmLabel: "Sign and leave",
                       tone: "danger",
                     });
                     if (!ok) return;
-                    await send(wallet, address, fundAbi, "leave", [], track("Rời quỹ"));
-                    setStatus(`Bạn đã rời quỹ và nhận lại ${money(myShare)}.`);
+                    await send(wallet, address, fundAbi, "leave", [], track("Leave fund"));
+                    setStatus(`You left the fund and received ${money(myShare)}.`);
                   })
                 }
               >
-                {memberCount <= 1 ? "Bạn là thành viên cuối cùng" : "Rời quỹ"}
+                {memberCount <= 1 ? "You are the final member" : "Leave fund"}
               </button>
             </div>
           )}
         </section>
       )}
-      {tab === "report" && (
-        <ReportTab key={address} fund={address} nameOf={nameOf} contributions={contributions} />
+      {tab === "report" && <ReportTab key={address} fund={address} nameOf={nameOf} />}
+      {tab === "organizations" && (
+        <Organizations key={address} organizationId={metadata?.organization_id} embedded />
       )}
+      {tab === "requests" && fund.treasury && <Requests key={address} fund={address} />}
       {tab === "history" && <History key={address} address={address} nameOf={nameOf} />}
       {tab === "verify" && (
         <section className="card form-card">
-          <span className="eyebrow">XÁC MINH TRÊN CHUỖI</span>
-          <h2>Đối chiếu dữ liệu quỹ</h2>
+          <span className="eyebrow">ON-CHAIN VERIFICATION</span>
+          <h2>Compare records</h2>
           <p>
-            Cột bên phải được đọc trực tiếp từ contract trên{" "}
-            {localDemo ? "Anvil cục bộ" : "Base Sepolia"}
-            {readAt && ` lúc ${readAt.toLocaleTimeString("vi-VN")}`}; cảnh báo ⚠ xuất hiện khi dữ
-            liệu máy chủ khác với chuỗi.
+            The values on the right are read directly from the contract on{" "}
+            {localDemo ? "Local Anvil" : "Base Sepolia"}
+            {readAt && ` at ${readAt.toLocaleTimeString("en-GB")}`}. A warning appears if server
+            data differs from the blockchain.
           </p>
           <div className="review-grid">
-            <span>Tên quỹ</span>
+            <span>Name</span>
             <strong>
               {fund.name}{" "}
               {metadata && metadata.name !== fund.name && <Mismatch server={metadata.name} />}
             </strong>
-            <span>Thành viên</span>
+            <span>Approvers</span>
             <strong>
               {fund.members.length}{" "}
-              {!membersMatch && <Mismatch server={`${serverMembers.length} địa chỉ khác`} />}
+              {!membersMatch && <Mismatch server={`${serverMembers.length} different addresses`} />}
             </strong>
-            <span>Ngưỡng duyệt</span>
+            <span>Required approvals</span>
             <strong>
               {fund.threshold.toString()}{" "}
               {metadata && metadata.threshold !== Number(fund.threshold) && (
                 <Mismatch server={String(metadata.threshold)} />
               )}
             </strong>
-            <span>Thời hạn bỏ phiếu</span>
+            <span>Voting period</span>
             <strong>
               {formatDuration(Number(fund.votingDuration))}{" "}
               {metadata && metadata.voting_duration !== Number(fund.votingDuration) && (
                 <Mismatch server={formatDuration(metadata.voting_duration)} />
               )}
             </strong>
-            <span>Số dư</span>
+            <span>Balance</span>
             <strong>{money(fund.balance)}</strong>
             <span>Token</span>
             <strong title={fund.token}>{shortAddress(fund.token)}</strong>
-            <span>Địa chỉ contract</span>
+            <span>Contract address</span>
             <strong>
               <span className="address-chip" title={address}>
                 {shortAddress(address)}
@@ -891,24 +971,24 @@ export function FundPage({ wallet }: { wallet: EvmWallet }) {
             className="secondary"
             onClick={() => refresh().catch((cause: Error) => setError(cause.message))}
           >
-            ↻ Đọc lại từ blockchain
+            Refresh
           </button>{" "}
           <Link className="secondary-link" to={`/audit/${address}`}>
-            Mở trang kiểm chứng độc lập (không qua máy chủ) →
+            Run verification
           </Link>{" "}
           {explorer && (
             <ExplorerLink type="address" value={address}>
-              Kiểm tra trên explorer
+              View on explorer
             </ExplorerLink>
           )}
         </section>
       )}
-    </>
+    </div>
   );
 }
 
 function Mismatch({ server }: { server: string }) {
-  return <span className="mismatch">⚠ Máy chủ ghi: {server}</span>;
+  return <span className="mismatch">⚠ Server reports: {server}</span>;
 }
 
 function ProposalRow({
@@ -947,19 +1027,19 @@ type HistoryEvent = {
   args: Record<string, string | boolean>;
 };
 const historyLabels: Record<string, string> = {
-  Contribution: "Đóng góp",
-  ProposalCreated: "Tạo đề xuất",
-  VoteCast: "Bỏ phiếu",
-  ProposalExecuted: "Thực thi",
-  MemberAdded: "Thêm thành viên",
-  MemberRemoved: "Thành viên rời quỹ",
-  ThresholdChanged: "Đổi ngưỡng",
-  ProposalQueued: "Xếp hàng chờ",
-  VetoCast: "Phủ quyết",
-  ProposalCancelled: "Hủy đề xuất",
-  PolicyChanged: "Đổi chính sách",
-  MemberReplaced: "Thay ví thành viên",
-  EvidenceAttached: "Chứng từ",
+  Contribution: "Contribution",
+  ProposalCreated: "Create proposal",
+  VoteCast: "Vote",
+  ProposalExecuted: "Execution",
+  MemberAdded: "Add approver",
+  MemberRemoved: "Member left",
+  ThresholdChanged: "Threshold changed",
+  ProposalQueued: "Queued",
+  VetoCast: "Your withdrawable share",
+  ProposalCancelled: "Cancelled",
+  PolicyChanged: "Policy changed",
+  MemberReplaced: "Wallet replaced",
+  EvidenceAttached: "Attachment",
 };
 
 function historyPage(address: Address, cursor?: string) {
@@ -977,9 +1057,9 @@ function describe(item: HistoryEvent, nameOf: (address: string) => string) {
   const value = typeof args.amount === "string" ? money(BigInt(args.amount)) : "";
   switch (item.event_name) {
     case "Contribution":
-      return `${nameOf(String(args.member))} góp ${value}`;
+      return `${nameOf(String(args.member))} contributed ${value}`;
     case "ProposalCreated":
-      return `${nameOf(String(args.proposer))} đề xuất ${id}: ${proposalSummary(
+      return `${nameOf(String(args.proposer))} proposal ${id}: ${proposalSummary(
         {
           kind: Number(args.kind ?? 0),
           recipient: String(args.recipient),
@@ -988,38 +1068,36 @@ function describe(item: HistoryEvent, nameOf: (address: string) => string) {
         nameOf,
       )}`;
     case "VoteCast":
-      return `${nameOf(String(args.member))} ${args.approve ? "đồng ý" : "từ chối"} đề xuất ${id}`;
+      return `${nameOf(String(args.member))} ${args.approve ? "approved" : "rejected"} proposal ${id}`;
     case "ProposalExecuted":
-      return `${nameOf(String(args.executor))} thực thi ${id}`;
+      return `${nameOf(String(args.executor))} executed ${id}`;
     case "MemberAdded":
-      return `${nameOf(String(args.member))} trở thành thành viên`;
+      return `${nameOf(String(args.member))} became an approver`;
     case "MemberRemoved":
-      return `${nameOf(String(args.member))} ${args.voluntary ? "tự rời quỹ" : "bị loại khỏi quỹ"} và nhận lại ${
-        typeof args.refund === "string" ? money(BigInt(args.refund)) : "phần của mình"
+      return `${nameOf(String(args.member))} ${args.voluntary ? "left the fund" : "was removed"} and received ${
+        typeof args.refund === "string" ? money(BigInt(args.refund)) : "their share"
       }`;
     case "ThresholdChanged":
-      return `Ngưỡng duyệt là ${String(args.threshold)} phiếu`;
+      return `Required approvals: ${String(args.threshold)} votes`;
     case "ProposalQueued":
-      return `${nameOf(String(args.member))} xếp hàng ${id}, cần ${String(args.required)} phiếu và chờ tới ${new Date(
+      return `${nameOf(String(args.member))} queued ${id}, requiring ${String(args.required)} approvals; executable after ${new Date(
         Number(args.executableAt) * 1000,
-      ).toLocaleString("vi-VN")}`;
+      ).toLocaleString("en-GB")}`;
     case "VetoCast":
-      return `${nameOf(String(args.member))} phủ quyết ${id} (${String(args.vetoes)} phiếu phủ quyết)`;
+      return `${nameOf(String(args.member))} vetoes ${id} (${String(args.vetoes)} vetoes)`;
     case "ProposalCancelled":
-      return `${nameOf(String(args.proposer))} hủy đề xuất ${id}`;
+      return `${nameOf(String(args.proposer))} cancelled proposal ${id}`;
     case "MemberReplaced":
-      return `${nameOf(String(args.oldMember))} chuyển sang ví mới ${shortAddress(String(args.newMember))}`;
+      return `${nameOf(String(args.oldMember))} replaced their wallet`;
     case "EvidenceAttached":
-      return `${nameOf(String(args.member))} đính kèm chứng từ "${String(args.label)}" cho đề xuất ${id}`;
+      return `${nameOf(String(args.member))} attached "${String(args.label)}" to proposal ${id}`;
     case "PolicyChanged":
-      return `Chính sách: ${
+      return `Policy: ${
         Number(args.largeSpendBps)
-          ? `chi trên ${Number(args.largeSpendBps) / 100}% số dư cần ${String(args.largeThreshold)} phiếu`
-          : "không phân tầng"
-      }, ${Number(args.timelock) ? `chờ ${formatDuration(Number(args.timelock))}` : "không chờ"}, ${
-        Number(args.vetoThreshold)
-          ? `${String(args.vetoThreshold)} phiếu phủ quyết`
-          : "không phủ quyết"
+          ? `payments over ${Number(args.largeSpendBps) / 100}% of the balance require ${String(args.largeThreshold)} votes`
+          : "no payment tiers"
+      }, ${Number(args.timelock) ? `wait ${formatDuration(Number(args.timelock))}` : "no waiting period"}, ${
+        Number(args.vetoThreshold) ? `${String(args.vetoThreshold)} vetoes` : "vetoes disabled"
       }`;
     default:
       return item.event_name;
@@ -1069,7 +1147,7 @@ function History({ address, nameOf }: { address: Address; nameOf: (address: stri
       });
       setNextCursor(result.nextCursor);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Không thể tải thêm lịch sử");
+      setError(cause instanceof Error ? cause.message : "Could not load more activity");
     } finally {
       setLoadingMore(false);
     }
@@ -1084,23 +1162,23 @@ function History({ address, nameOf }: { address: Address; nameOf: (address: stri
   return (
     <section className="card form-card">
       <div className="section-title">
-        <h2>Lịch sử trên blockchain</h2>
+        <h2>Blockchain activity</h2>
         <button
           className="text-button"
           onClick={() => refresh().catch((cause: Error) => setError(cause.message))}
         >
-          ↻ Làm mới
+          Refresh
         </button>
       </div>
       <p>
-        Đồng bộ tới block {syncedTo ?? "đang chờ"}
-        {stale && " (nút blockchain phản hồi chậm, dữ liệu có thể chưa mới nhất)"};{" "}
+        Synced through block {syncedTo ?? "pending"}
+        {stale && "(blockchain response is slow; data may be out of date)"};{" "}
         {localDemo
-          ? "hash giao dịch có thể đối chiếu với nút Anvil."
-          : "mở giao dịch để kiểm tra trực tiếp."}
+          ? "transaction hashes can be checked against local Anvil."
+          : "open the transaction to verify it."}
       </p>
-      <div className="filter-row" role="group" aria-label="Lọc hoạt động">
-        {[["all", "Tất cả"], ...Object.entries(historyLabels)].map(([value, label]) => (
+      <div className="filter-row" role="group" aria-label="Filter activity">
+        {[["all", "All"], ...Object.entries(historyLabels)].map(([value, label]) => (
           <button
             key={value}
             className={`chip ${filter === value ? "selected" : ""}`}
@@ -1121,25 +1199,25 @@ function History({ address, nameOf }: { address: Address; nameOf: (address: stri
               <span className="history-text">{describe(item, nameOf)}</span>
               <small>
                 {item.block_time
-                  ? new Date(item.block_time).toLocaleString("vi-VN")
-                  : "Chưa rõ thời điểm"}{" "}
+                  ? new Date(item.block_time).toLocaleString("en-GB")
+                  : "Time unavailable"}{" "}
                 · Block #{item.block_number}
               </small>
             </div>
             <ExplorerLink type="tx" value={item.transaction_hash}>
-              {localDemo ? undefined : "Xem giao dịch"}
+              {localDemo ? undefined : "View transaction"}
             </ExplorerLink>
           </div>
         ))
       ) : (
         <p>
-          {items.length ? "Không có hoạt động thuộc loại này." : "Chưa có hoạt động nào."}{" "}
-          <Link to={`/fund/${address}`}>Về tổng quan quỹ</Link>
+          {items.length ? "No matching activity." : "No activity yet."}{" "}
+          <Link to={`/fund/${address}`}>Back to overview</Link>
         </p>
       )}
       {nextCursor && (
         <button className="secondary" disabled={loadingMore} onClick={() => void loadMore()}>
-          {loadingMore ? "Đang tải…" : "Xem hoạt động cũ hơn"}
+          {loadingMore ? "Loading…" : "Load older activity"}
         </button>
       )}
     </section>

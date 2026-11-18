@@ -37,12 +37,10 @@ jobs:
 
       - run: pnpm test:local
 
-  # Drives the real UI in headless Chrome (governance, audit page, mobile). Slow and
-  # browser-dependent, so it reports without blocking merges.
+  # Password-account and three-account V2 workflow, audit and responsive layouts.
   ui:
     runs-on: ubuntu-latest
     timeout-minutes: 25
-    continue-on-error: true
     steps:
       - uses: actions/checkout@v4
         with:
@@ -60,6 +58,22 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
-      - run: pnpm test:ui
+      - name: Start demo and run browser checks
+        run: |
+          pnpm demo > "$RUNNER_TEMP/dfund-ui.log" 2>&1 &
+          demo_pid=$!
+          trap 'kill "$demo_pid" 2>/dev/null || true' EXIT
+          node scripts/wait-for-demo.mjs
+          pnpm test:ui
         env:
           CHROME_PATH: /usr/bin/google-chrome
+
+      - name: Upload browser screenshots and demo log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-checks
+          path: |
+            .demo/screens-v2/
+            ${{ runner.temp }}/dfund-ui.log
+          if-no-files-found: ignore

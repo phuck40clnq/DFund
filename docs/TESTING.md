@@ -1,34 +1,76 @@
-# DFund — kiểm thử
+# DFund checks
 
-Mọi lớp kiểm thử dưới đây chạy cục bộ, miễn phí, không cần tài khoản dịch vụ. Cần Node 24, pnpm 11 và Foundry 1.8.1 (xem [FREE_DEPLOY.md](FREE_DEPLOY.md)); trình duyệt Chrome hoặc Edge cho lớp cuối.
+Current scope: password accounts and V2 organization treasuries, shared from this
+computer using `share.cmd`. All money in this workflow is local test tokens.
 
-| Lớp                              | Lệnh                                                                      | Kiểm tra gì                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| -------------------------------- | ------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1. Kiểu, lint, định dạng         | `pnpm typecheck && pnpm lint && pnpm lint:contracts && pnpm format:check` | TypeScript chặt, ESLint, Prettier, `forge fmt`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| 2. Contract: đơn vị và fuzz      | `pnpm test:contracts`                                                     | Duyệt theo tầng, xếp hàng và thời gian chờ, phủ quyết, hủy đề xuất, đổi chính sách bằng bỏ phiếu, chữ ký phiếu EIP-712 (phát lại, sai khóa, sai đề xuất, sai quỹ), chứng từ, thay ví và quyền phủ quyết của chủ ví. Bỏ phiếu, đủ/không đủ ngưỡng, bị bác, hết hạn, thực thi đúng một lần, chỉ người đã đồng ý được thực thi, thêm/loại thành viên, đổi ngưỡng, quỹ 2 người tự rời về 1 người và người cuối chi số dư, hoàn tiền theo tỷ lệ, đề xuất bị thay thế khi luật đổi, spam 600 đề xuất không chặn được khoản chi, fuzz số tiền                                                                                |
-| 3. Contract: bất biến ngẫu nhiên | (cùng lệnh trên)                                                          | 10 bất biến (thêm: chính sách luôn hợp lệ, số phiếu yêu cầu luôn là đa số tuyệt đối, không thực thi nào bỏ qua hoặc cắt ngắn thời gian chờ). Các bước ngẫu nhiên gồm xếp hàng, phủ quyết, hủy, đổi chính sách, thay ví. Trước đó 7 bất biến sau hàng chục nghìn thao tác ngẫu nhiên, gồm cả bước chạy trọn một đề xuất đổi luật: số thành viên 1–20 sau triển khai, ngưỡng luôn là đa số tuyệt đối, danh sách khớp `isMember`, tổng góp khớp, tổng phần rút ≤ số dư, không thực thi hai lần, epoch không giảm                                                                                                         |
-| 4. Phân tích tĩnh                | xem [SECURITY_REVIEW.md](../contracts/SECURITY_REVIEW.md)                 | Slither 102 detector, rà soát thủ công                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| 5. Đơn vị TypeScript             | `pnpm test`                                                               | Kiểm tra dữ liệu vào backend, giới hạn tần suất, định dạng token, giải mã lỗi contract, quy tắc chính sách và dữ liệu ký EIP-712, và **bộ test cho kiểm chứng độc lập** (lịch sử trung thực đạt mọi kiểm tra; tiền biến mất, phiếu sai, thực thi hai lần, người ngoài hành động, bỏ phiếu đôi, thiếu đa số, ngưỡng sai, thiếu sự kiện, thực thi trước hạn chờ, bỏ qua hàng chờ, thực thi dù bị phủ quyết hoặc đã hủy, thay ví sai luật, chứng từ giả đều bị phát hiện)                                                                                                                                                |
-| 6. Đầu cuối qua API và chuỗi     | `pnpm test:local`                                                         | Khởi động Anvil, backend, ba ví thật: đăng nhập bằng chữ ký, tạo quỹ, lời mời, triển khai, góp, đề xuất, phiếu, chi tiền, nhánh bị bác, chặn người chưa đồng ý thực thi, thêm thành viên bằng phiếu (backend tự nhận người mới theo chuỗi), người mới góp rồi rời quỹ nhận đúng phần, mất quyền truy cập ngay, chính sách duyệt chi (xếp hàng, tua thời gian, phủ quyết, hủy, đổi chính sách), phiếu ký gửi qua relayer (cả chữ ký giả và phát lại), chứng từ (tải lên, neo mã băm, tải về, chặn người ngoài), thay ví thành viên sau 3 ngày, và cuối cùng chạy bộ kiểm chứng độc lập (17 kiểm tra) trên chính quỹ đó |
-| 7. Đầu cuối qua giao diện        | `pnpm test:ui`                                                            | Trình duyệt thật (puppeteer-core + Chrome/Edge có sẵn) đi qua toàn bộ luồng bằng chuột và bàn phím: tạo quỹ, mời, góp, chi tiền, đổi ngưỡng, đề xuất bị thay thế, thêm/loại thành viên, rời quỹ, trang `/audit` không đăng nhập, chính sách Cân bằng, xếp hàng, phủ quyết, hủy, phiếu không tốn gas, chứng từ, khôi phục ví và hộp "Việc cần làm", tab Báo cáo, và kiểm tra không tràn ngang ở 390 px. Ảnh chụp lưu ở `.demo/screens` (Git bỏ qua). Mất khoảng 4 phút                                                                                                                                                 |
+## Offline checks
 
-`pnpm check` gộp các lớp 1, 2, 3, 5 và build. CI (`.github/workflows/ci.yml`) chạy `pnpm check` và `pnpm test:local`; job giao diện chạy riêng và không chặn merge vì phụ thuộc trình duyệt của máy chạy CI.
-
-Lịch sử quỹ được trả theo từng trang tối đa 200 sự kiện; nút **Xem hoạt động cũ hơn** dùng vị trí block và log để lấy các trang trước mà không bỏ sót khi có giao dịch mới.
-
-## Kiểm tra độc lập một quỹ bất kỳ
-
-```bash
-pnpm verify:fund <địa chỉ quỹ>                      # Anvil cục bộ
-pnpm verify:fund <địa chỉ quỹ> --rpc https://sepolia.base.org
+```powershell
+node scripts/check.mjs --share
 ```
 
-hoặc mở `/audit/<địa chỉ quỹ>` trên web (không cần đăng nhập). Cả hai đọc thẳng từ nút blockchain, dựng lại lịch sử từ sự kiện và báo ✔/✖ cho từng kiểm tra. Lệnh thoát với mã 1 nếu có kiểm tra không đạt.
+On Windows, `check.cmd` runs the same command. `pnpm check` uses the same direct
+runner with the normal frontend environment; append `--share` for sharing mode.
+The direct command remains usable when the pnpm launcher cannot open its cache.
+Dependencies must already be installed; Node 24 and Foundry are required.
 
-## Bằng chứng kiểm thử thực sự bắt được lỗi
+The runner stops at the first failed phase. It builds shared exports first,
+checks TypeScript, ESLint, Prettier and Solidity formatting, runs backend/shared/
+web unit tests and Foundry tests, then builds the backend and frontend. Its web
+output goes to `.demo/check-web`, so verification never replaces the bundle
+currently served by `share.cmd`. This is not a live service or browser check.
 
-Trong quá trình làm, các lớp trên đã tự bắt những lỗi có thật:
+Backend integration tests use an isolated temporary PGlite database and fixture
+chain reads. They cover authorization, draft activation/recovery, organization
+membership, request revision/linking, outcomes and idempotent test payments.
+Concurrency regressions verify that twelve simultaneous payment attempts reserve
+only ten hourly slots, retries work at the limit, and conflicting details sharing
+one payment key receive HTTP 409. These tests do not submit real transactions.
 
-- Lớp 7 và bộ kiểm chứng độc lập (kiểm tra "mọi khoản chi đủ đa số") phát hiện thêm thành viên vào quỹ 2/3 làm ngưỡng thành 2/4, không còn là đa số tuyệt đối. Đã sửa trong contract, thêm test hồi quy, và xác nhận test bất biến hỏng khi bỏ bản sửa.
-- Các vòng tự rà soát trước đó phát hiện `execute` cho phép thành viên không bỏ phiếu đồng ý thực thi, và giới hạn 500 đề xuất trọn đời có thể bị một người làm cạn (đã sửa, có test).
-- Lớp 7 phát hiện trình chạy kiểm thử làm treo Anvil do đọc pipe không đúng cách và một lỗi chính tả trong giao diện.
+Foundry separately tests the real contracts, including voting, permissions,
+donations, payout execution, policy tiers, queues, vetoes, cancellation, wallet
+replacement and invariant/fuzz scenarios. V1 regression coverage remains distinct
+from the V2 donation model; leaving V2 cannot refund donations.
+
+## Browser checks on the shared link
+
+Start `share.cmd`, wait for readiness and keep it running. In a second terminal:
+
+```powershell
+node scripts/ui-test.mjs --share
+```
+
+The runner reads the saved HTTPS origin from `.demo/share.json`. Chrome or Edge
+must be installed; set `CHROME_PATH` if it is elsewhere. Alternatively set
+`UI_BASE` explicitly. For a normal running `pnpm demo`, `pnpm test:ui` defaults
+to `http://127.0.0.1:5173`. Do not use localhost HTTP for shared-mode secure cookies.
+
+| Suite                            | Coverage                                                                                                                                                                                                                          |
+| -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `auth.test.mjs`                  | Inline credential feedback, registration/login/logout, saved draft, invitations, activation, session restoration, lazy unlock cancellation/retry, named/manual recipients and navigation through Verify.                          |
+| `v2.test.mjs`                    | Three separate password accounts, organization invitation, saved draft, approver invitation, activation and unlock, test top-up, contribution, request revision, two approvals, one payout, outcome report and independent audit. |
+| Layout assertions in both suites | Horizontal overflow, readable labels and non-overlapping fund/account content. The V2 suite also opens Wallet, checks panel bounds and checks confirmation stacking at 1366, 1024, 768, 390 and 320 px.                           |
+
+Runs add five accounts across both suites and their own organization/funds; they
+do not reset, stop or delete existing user/chain data. Full workflow screenshots
+and failure captures are saved in `.demo/screens-v2/<run>/`. The old
+`e2e/ui.test.mjs` entry point forwards to the current V2 scenario.
+
+CI runs the offline checks, local-chain smoke flow and both browser suites.
+Browser failures fail the UI job; its screenshots and demo log are uploaded as
+artifacts. Editing CI configuration does not prove a successful GitHub run.
+
+## API + real local-chain smoke check
+
+`pnpm test:local` starts its own stack. Run it only when demo ports are available;
+do not start a second stack over an existing shared session. The smoke scenario
+uses explicit test-process wallet fixtures; those auth routes are disabled in
+normal shared production-cookie mode.
+
+## Recording results
+
+Record offline, browser, live chain and remote-phone results separately in
+`DEPLOYMENT_STATUS.md`. A passing fixture test or successful build is not proof
+that the sharing link, screenshots or browser-to-chain flow work. If the sandbox
+blocks browser startup or local sockets, record that gap and run the browser
+command from a normal Windows terminal. Never reset user data to make a test pass.

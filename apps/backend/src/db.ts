@@ -11,7 +11,9 @@ export type QueryClient = {
 };
 
 const local = process.env.DEMO_LOCAL === "1";
-const embedded = local ? new PGlite(resolve(import.meta.dirname, "../../../.demo/pgdata")) : null;
+const embedded = local
+  ? new PGlite(process.env.DEMO_DATA_DIR ?? resolve(import.meta.dirname, "../../../.demo/pgdata"))
+  : null;
 const pool =
   !local && process.env.DATABASE_URL
     ? new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 10 })
@@ -48,11 +50,18 @@ export async function initializeDatabase() {
     CREATE TABLE IF NOT EXISTS users (address text PRIMARY KEY, display_name text NOT NULL);
     CREATE TABLE IF NOT EXISTS challenges (address text PRIMARY KEY, nonce text NOT NULL, expires_at timestamptz NOT NULL);
     CREATE TABLE IF NOT EXISTS sessions (token_hash text PRIMARY KEY, address text NOT NULL REFERENCES users(address), expires_at timestamptz NOT NULL);
+    ALTER TABLE sessions ADD COLUMN IF NOT EXISTS auth_provider text NOT NULL DEFAULT 'wallet';
+    CREATE TABLE IF NOT EXISTS password_accounts (
+      username text PRIMARY KEY, address text UNIQUE NOT NULL REFERENCES users(address),
+      salt text NOT NULL, password_hash text NOT NULL, wallet_cipher text NOT NULL,
+      wallet_iv text NOT NULL, wallet_tag text NOT NULL
+    );
     CREATE TABLE IF NOT EXISTS drafts (
       id uuid PRIMARY KEY, owner_address text NOT NULL REFERENCES users(address), name text NOT NULL,
       description text NOT NULL, threshold integer NOT NULL, voting_duration integer NOT NULL,
       fund_address text UNIQUE, transaction_hash text, created_at timestamptz NOT NULL DEFAULT now()
     );
+    ALTER TABLE drafts ADD COLUMN IF NOT EXISTS activation_token_hash text;
     CREATE TABLE IF NOT EXISTS draft_members (
       id uuid PRIMARY KEY, draft_id uuid NOT NULL REFERENCES drafts(id) ON DELETE CASCADE,
       address text, display_name text, invite_token uuid UNIQUE, accepted_at timestamptz,
@@ -77,7 +86,47 @@ export async function initializeDatabase() {
     ALTER TABLE drafts ADD COLUMN IF NOT EXISTS large_threshold integer NOT NULL DEFAULT 0;
     ALTER TABLE drafts ADD COLUMN IF NOT EXISTS timelock integer NOT NULL DEFAULT 0;
     ALTER TABLE drafts ADD COLUMN IF NOT EXISTS veto_threshold integer NOT NULL DEFAULT 0;
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS id uuid NOT NULL DEFAULT gen_random_uuid();
+    CREATE UNIQUE INDEX IF NOT EXISTS users_id ON users(id);
+    CREATE TABLE IF NOT EXISTS organizations (
+      id uuid PRIMARY KEY, name text NOT NULL, description text NOT NULL,
+      created_at timestamptz NOT NULL DEFAULT now()
+    );
+    CREATE TABLE IF NOT EXISTS organization_members (
+      organization_id uuid NOT NULL REFERENCES organizations(id), address text NOT NULL REFERENCES users(address),
+      role text NOT NULL CHECK (role IN ('admin','member')), joined_at timestamptz NOT NULL DEFAULT now(),
+      PRIMARY KEY(organization_id,address)
+    );
+    CREATE TABLE IF NOT EXISTS organization_invites (
+      token uuid PRIMARY KEY, organization_id uuid NOT NULL REFERENCES organizations(id),
+      expires_at timestamptz NOT NULL DEFAULT now() + interval '7 days', accepted_by text REFERENCES users(address)
+    );
+    ALTER TABLE drafts ADD COLUMN IF NOT EXISTS organization_id uuid REFERENCES organizations(id);
+    CREATE TABLE IF NOT EXISTS test_payments (
+      id uuid PRIMARY KEY, payment_key uuid UNIQUE NOT NULL, address text NOT NULL REFERENCES users(address),
+      amount integer NOT NULL CHECK(amount BETWEEN 1 AND 1000), scenario text NOT NULL, status text NOT NULL,
+      created_at timestamptz NOT NULL DEFAULT now()
+    );
+    CREATE TABLE IF NOT EXISTS funding_requests (
+      id uuid PRIMARY KEY, fund_address text NOT NULL, creator text NOT NULL REFERENCES users(address),
+      title text NOT NULL, details text NOT NULL, amount text NOT NULL, recipient text NOT NULL,
+      version integer NOT NULL DEFAULT 1, digest text NOT NULL,
+      status text NOT NULL DEFAULT 'submitted' CHECK (status IN ('submitted','changes_requested','ready','declined','linked')),
+      review_note text NOT NULL DEFAULT '', proposal_id text, result text NOT NULL DEFAULT '',
+      created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(),
+      UNIQUE(fund_address,proposal_id)
+    );
+    CREATE INDEX IF NOT EXISTS funding_requests_by_fund ON funding_requests(fund_address,created_at DESC);
+    CREATE TABLE IF NOT EXISTS request_comments (
+      id uuid PRIMARY KEY, request_id uuid NOT NULL REFERENCES funding_requests(id), author text NOT NULL REFERENCES users(address),
+      body text NOT NULL, created_at timestamptz NOT NULL DEFAULT now()
+    );
   `;
   if (embedded) await embedded.exec(schema);
   else if (pool) await pool.query(schema);
+}
+
+export async function closeDatabase() {
+  if (embedded) await embedded.close();
+  if (pool) await pool.end();
 }

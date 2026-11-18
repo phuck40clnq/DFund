@@ -1,67 +1,74 @@
+import { fundDisplayName, fundDisplayDescription } from "../fundDisplayName";
 import { useEffect, useState, type FormEvent } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Notice } from "../ui";
 import { api, json, type Draft } from "../api";
 import { getAddress } from "viem";
-import { Inbox } from "../components/Inbox";
-import { fundAbi, money, publicClient, readFund, shortAddress, type EvmWallet } from "../chain";
+import { proposalStates } from "../proposalData";
+import { Breadcrumbs } from "../components/Breadcrumbs";
+import { MemberCount } from "../components/MemberCount";
+import { FundArt } from "../components/FundArt";
+import { money, readFund } from "../chain";
 
 type Fund = Draft & { fund_address: string };
 
 /** Balance and open proposals come from the contract, not from the backend's copy. */
 function FundStats({ address }: { address: string }) {
-  const [stats, setStats] = useState<{ balance: bigint; open: number; threshold: bigint } | null>(
-    null,
-  );
+  const [failed, setFailed] = useState(false);
+  const [stats, setStats] = useState<{ balance: bigint; open: number } | null>(null);
   useEffect(() => {
     let cancelled = false;
     const fund = getAddress(address);
     readFund(fund)
       .then(async (info) => {
-        const start = info.proposalCount > 30n ? info.proposalCount - 30n : 0n;
-        const states = await Promise.all(
-          Array.from({ length: Number(info.proposalCount - start) }, (_, index) =>
-            publicClient.readContract({
-              address: fund,
-              abi: fundAbi,
-              functionName: "state",
-              args: [start + BigInt(index)],
-            }),
-          ),
-        );
+        const states = (await proposalStates(fund, info.proposalCount)).map((row) => row.state);
         if (!cancelled)
           setStats({
             balance: info.balance,
             // Still being voted on, or approved and waiting to be queued or executed.
             open: states.filter((state) => state === 0 || state === 1 || state === 6).length,
-            threshold: info.threshold,
           });
       })
-      .catch(() => undefined);
+      .catch(() => {
+        if (!cancelled) setFailed(true);
+      });
     return () => {
       cancelled = true;
     };
   }, [address]);
-  if (!stats) return <div className="fund-balance muted">Đang đọc số dư…</div>;
+  if (!stats)
+    return (
+      <div className="fund-balance muted">
+        {failed ? "Balance unavailable" : "Loading balance…"}
+      </div>
+    );
   return (
-    <>
+    <div className="fund-card-stats">
+      <span className="fund-balance-label">Balance</span>
       <div className="fund-balance">{money(stats.balance)}</div>
-      {stats.open > 0 && <span className="pill amber">{stats.open} đề xuất đang mở</span>}
-      <span className="pill">{stats.threshold.toString()} phiếu để duyệt</span>
-    </>
+      {stats.open > 0 && (
+        <span className="pill amber">
+          {stats.open} open {stats.open === 1 ? "proposal" : "proposals"}
+        </span>
+      )}
+    </div>
   );
 }
 
-export function Home({ wallet }: { wallet: EvmWallet }) {
+export function Home() {
+  const [searchParams] = useSearchParams();
   const [funds, setFunds] = useState<Fund[]>([]);
   const [drafts, setDrafts] = useState<Draft[]>([]);
   const [error, setError] = useState("");
   const [query, setQuery] = useState("");
   const [loading, setLoading] = useState(true);
-  const search = query.trim().toLocaleLowerCase("vi");
+  const search = query.trim().toLocaleLowerCase("en");
+  const allFunds: Draft[] = [...drafts, ...funds].sort((a, b) =>
+    b.created_at.localeCompare(a.created_at),
+  );
   const visibleFunds = search
-    ? funds.filter((fund) => fund.name.toLocaleLowerCase("vi").includes(search))
-    : funds;
+    ? allFunds.filter((fund) => fundDisplayName(fund.name).toLocaleLowerCase("en").includes(search))
+    : allFunds;
   useEffect(() => {
     Promise.all([api<{ funds: Fund[] }>("/funds"), api<{ drafts: Draft[] }>("/drafts")])
       .then(([fundResult, draftResult]) => {
@@ -72,46 +79,46 @@ export function Home({ wallet }: { wallet: EvmWallet }) {
       .finally(() => setLoading(false));
   }, []);
   return (
-    <>
-      <section className="page-heading">
-        <div>
-          <span className="eyebrow">KHÔNG GIAN CỦA BẠN</span>
-          <h1>Quỹ của tôi</h1>
-          <p>Cùng theo dõi và quyết định những khoản chi của nhóm.</p>
+    <div className="fund-workspace">
+      <header className="workspace-heading workspace-garden">
+        <div className="workspace-garden-copy">
+          <h1>Workspace</h1>
+          <Link to="/create" className="primary">
+            Create
+          </Link>
         </div>
-        <Link to="/create" className="primary">
-          + Tạo quỹ mới
-        </Link>
-      </section>
+      </header>
       {error && <Notice message={error} kind="error" />}
-      <Inbox funds={funds} wallet={wallet} />
-      {drafts.length > 0 && (
-        <section className="section">
-          <h2>Bản nháp đang chuẩn bị</h2>
-          <div className="cards">
-            {drafts.map((draft) => (
-              <Link className="fund-card draft-card" to={`/draft/${draft.id}`} key={draft.id}>
-                <span className="pill amber">Chờ triển khai</span>
-                <h3>{draft.name}</h3>
-                <p>{draft.description}</p>
-                <span className="card-link">Tiếp tục chuẩn bị →</span>
-              </Link>
-            ))}
-          </div>
-        </section>
+      {drafts.some((draft) => draft.id === searchParams.get("created")) && (
+        <Notice message="Draft saved." kind="success" />
       )}
-      <section className="section">
+      <section className="section fund-collection">
         <div className="section-title">
-          <h2>Quỹ đang tham gia</h2>
-          {funds.length > 3 && (
-            <input
-              className="search"
-              type="search"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="Tìm quỹ theo tên…"
-              aria-label="Tìm quỹ theo tên"
-            />
+          <div>
+            <h2>Collection {!loading && <span className="pill">{allFunds.length}</span>}</h2>
+          </div>
+          {allFunds.length > 3 && (
+            <div className="fund-search">
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.6"
+                aria-hidden="true"
+              >
+                <circle cx="10.5" cy="10.5" r="6.5" />
+                <path d="m16 16 4 4" />
+              </svg>
+              <input
+                className="search"
+                type="search"
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                aria-label="Search by name"
+              />
+            </div>
           )}
         </div>
         {loading ? (
@@ -123,38 +130,55 @@ export function Home({ wallet }: { wallet: EvmWallet }) {
         ) : visibleFunds.length ? (
           <div className="cards">
             {visibleFunds.map((fund) => (
-              <Link className="fund-card" to={`/fund/${fund.fund_address}`} key={fund.id}>
+              <Link
+                className="fund-card"
+                to={fund.fund_address ? `/fund/${fund.fund_address}` : `/draft/${fund.id}`}
+                key={fund.id}
+              >
                 <div className="fund-card-top">
-                  <FundStats address={fund.fund_address} />
+                  <FundArt seed={fund.fund_address ?? fund.id} />
+                  <h3>{fundDisplayName(fund.name)}</h3>
+                  <span className={fund.fund_address ? "fund-status" : "pill amber"}>
+                    {fund.fund_address ? "Active" : "Draft"}
+                  </span>
                 </div>
-                <h3>{fund.name}</h3>
-                <p>{fund.description}</p>
-                <div className="fund-meta">
-                  <span>{shortAddress(fund.fund_address)}</span>
+                {fundDisplayDescription(fund.description) && (
+                  <div className="fund-card-copy">
+                    <p title={fund.description}>{fundDisplayDescription(fund.description)}</p>
+                  </div>
+                )}
+                {fund.fund_address && <FundStats address={fund.fund_address} />}
+
+                <div className="fund-card-footer">
+                  <MemberCount count={fund.member_count} />
+                  {!fund.fund_address && (
+                    <span className="card-link">
+                      Set up
+                      <span aria-hidden="true">↗</span>
+                    </span>
+                  )}
                 </div>
-                <span className="card-link">Xem quỹ →</span>
               </Link>
             ))}
           </div>
-        ) : funds.length ? (
-          <p className="muted">Không có quỹ nào khớp “{query}”.</p>
+        ) : allFunds.length ? (
+          <p className="muted">No matches for “{query}”.</p>
         ) : (
           <div className="empty">
-            <div className="empty-icon">◎</div>
-            <h3>Chưa có quỹ nào</h3>
-            <p>Tạo quỹ đầu tiên hoặc mở liên kết mời từ bạn bè.</p>
+            <h3>Nothing here yet</h3>
             <Link to="/create" className="secondary">
-              Tạo quỹ
+              Create
             </Link>
           </div>
         )}
       </section>
-    </>
+    </div>
   );
 }
 
 export function CreateDraft() {
   const navigate = useNavigate();
+  const [params] = useSearchParams();
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [days, setDays] = useState(7);
@@ -167,38 +191,50 @@ export function CreateDraft() {
     try {
       const result = await api<{ id: string }>("/drafts", {
         method: "POST",
-        body: json({ name, description, votingDuration: days * 86400 }),
+        body: json({
+          name,
+          description,
+          votingDuration: days * 86400,
+          organizationId: params.get("organization") || undefined,
+        }),
       });
-      navigate(`/draft/${result.id}`);
+      const organization = params.get("organization");
+      navigate(
+        organization
+          ? `/organizations/${organization}?created=${result.id}`
+          : `/?created=${result.id}`,
+      );
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Không thể tạo bản nháp");
+      setError(cause instanceof Error ? cause.message : "Could not create the fund");
     } finally {
       setBusy(false);
     }
   }
   return (
     <div className="narrow">
+      <Breadcrumbs items={[{ label: "Workspace", to: "/" }, { label: "Create" }]} />
       <div className="page-heading">
         <div>
-          <span className="eyebrow">BƯỚC 1 / 3</span>
-          <h1>Tạo quỹ mới</h1>
-          <p>Đặt tên và quy tắc bỏ phiếu. Bạn sẽ mời thành viên trước khi triển khai.</p>
+          <h1>Create a fund</h1>
         </div>
+        <Link className="secondary-link" to="/organizations">
+          Organizations
+        </Link>
       </div>
       <form className="card form-card" onSubmit={submit}>
         <label>
-          Tên quỹ
+          Name
           <input
             value={name}
             onChange={(event) => setName(event.target.value)}
             minLength={2}
             maxLength={80}
             required
-            placeholder="Ví dụ: Chuyến đi Đà Lạt"
+            placeholder="For example: Community learning fund"
           />
         </label>
         <label>
-          Mô tả
+          Description
           <textarea
             value={description}
             onChange={(event) => setDescription(event.target.value)}
@@ -206,23 +242,23 @@ export function CreateDraft() {
             maxLength={500}
             required
             rows={3}
-            placeholder="Quỹ này dùng để làm gì?"
+            placeholder="What will this support?"
           />
         </label>
         <label>
-          Thời hạn bỏ phiếu cho mỗi đề xuất
+          Voting period
           <select value={days} onChange={(event) => setDays(Number(event.target.value))}>
-            <option value={1}>1 ngày</option>
-            <option value={3}>3 ngày</option>
-            <option value={7}>7 ngày</option>
-            <option value={14}>14 ngày</option>
-            <option value={30}>30 ngày</option>
+            <option value={1}>1 day</option>
+            <option value={3}>3 days</option>
+            <option value={7}>7 days</option>
+            <option value={14}>14 days</option>
+            <option value={30}>30 days</option>
           </select>
         </label>
-        <Notice message="Sau khi triển khai, thành viên và quy tắc sẽ không thể sửa." />
+
         {error && <Notice message={error} kind="error" />}
         <button className="primary" disabled={busy}>
-          {busy ? "Đang lưu…" : "Tiếp tục mời thành viên →"}
+          {busy ? "Creating..." : "Create"}
         </button>
       </form>
     </div>

@@ -11,10 +11,12 @@
     "create:deployer": "tsx scripts/create-deployer.ts",
     "deploy:testnet": "tsx scripts/deploy.ts",
     "deploy:local": "tsx scripts/deploy-local.ts",
-    "smoke:local": "tsx scripts/smoke-local.ts",
+    "smoke:local": "tsx scripts/smoke-v2.ts",
     "verify:fund": "tsx scripts/verify-fund.ts",
     "typecheck": "tsc --noEmit",
-    "test": "tsx --test src/*.test.ts"
+    "test": "tsx --test src/*.test.ts scripts/*.test.ts",
+    "deploy:check": "tsx scripts/preflight.ts",
+    "deploy:verify": "tsx scripts/verify-public.ts"
   },
   "dependencies": {
     "@dfund/shared": "workspace:*",

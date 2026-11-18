@@ -1,45 +1,46 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { createPublicClient, createWalletClient, http, type Abi, type Hex } from "viem";
-import { privateKeyToAccount } from "viem/accounts";
 import { baseSepolia } from "viem/chains";
+import { checkDeploymentNetwork, deploymentAccount, loadDeploymentEnv } from "./deploy-config.js";
 
 const root = resolve(import.meta.dirname, "../../..");
 const walletFile = resolve(root, ".env.deployer");
 const output = resolve(root, "deployments/base-sepolia.json");
-if (!existsSync(walletFile)) throw new Error("Run scripts/create-deployer.ts first");
+if (!existsSync(walletFile) && !process.env.DEPLOYER_PRIVATE_KEY)
+  throw new Error("Run scripts/create-deployer.ts first or supply DEPLOYER_PRIVATE_KEY");
 if (existsSync(output))
   throw new Error("Deployment record already exists; refusing to redeploy automatically");
-process.loadEnvFile(walletFile);
-const privateKey = process.env.DEPLOYER_PRIVATE_KEY;
-if (!privateKey || !/^0x[0-9a-fA-F]{64}$/.test(privateKey))
-  throw new Error("Invalid deployer private key");
-const account = privateKeyToAccount(privateKey as Hex);
+loadDeploymentEnv(root);
+const account = deploymentAccount(process.env.DEPLOYER_PRIVATE_KEY, "DEPLOYER_PRIVATE_KEY");
+const issuer = process.env.RELAYER_PRIVATE_KEY
+  ? deploymentAccount(process.env.RELAYER_PRIVATE_KEY, "RELAYER_PRIVATE_KEY")
+  : account;
 const rpc = process.env.RPC_URL ?? "https://sepolia.base.org";
-const transport = http(rpc);
+const transport = http(rpc, { timeout: 15_000, retryCount: 0 });
 const publicClient = createPublicClient({ chain: baseSepolia, transport });
 const walletClient = createWalletClient({ chain: baseSepolia, transport, account });
-const balance = await publicClient.getBalance({ address: account.address });
-if (balance === 0n)
-  throw new Error(`Deployer ${account.address} needs Base Sepolia test ETH from a faucet`);
+await checkDeploymentNetwork(publicClient, account.address);
 
 type Artifact = { abi: Abi; bytecode: { object: Hex } };
 const artifact = (name: string) =>
   JSON.parse(
     readFileSync(resolve(root, `contracts/out/${name}.sol/${name}.json`), "utf8"),
   ) as Artifact;
-const tokenArtifact = artifact("TestUSD");
-const factoryArtifact = artifact("FundFactory");
+const tokenArtifact = artifact("TreasuryTestUSD");
+const factoryArtifact = artifact("TreasuryFactory");
 
 const tokenHash = await walletClient.deployContract({
   abi: tokenArtifact.abi,
   bytecode: tokenArtifact.bytecode.object,
+  args: [issuer.address],
 });
 const tokenReceipt = await publicClient.waitForTransactionReceipt({ hash: tokenHash });
 if (tokenReceipt.status !== "success" || !tokenReceipt.contractAddress)
-  throw new Error("TestUSD deployment failed");
+  throw new Error("TreasuryTestUSD deployment failed");
 const tokenAddress = tokenReceipt.contractAddress;
-console.log(`TestUSD deployed: ${tokenAddress}`);
+console.log(`TreasuryTestUSD deployed: ${tokenAddress}`);
+console.log(`Test-token issuer: ${issuer.address}`);
 
 const factoryHash = await walletClient.deployContract({
   abi: factoryArtifact.abi,
@@ -48,7 +49,7 @@ const factoryHash = await walletClient.deployContract({
 });
 const factoryReceipt = await publicClient.waitForTransactionReceipt({ hash: factoryHash });
 if (factoryReceipt.status !== "success" || !factoryReceipt.contractAddress)
-  throw new Error("FundFactory deployment failed");
+  throw new Error("TreasuryFactory deployment failed");
 
 mkdirSync(resolve(root, "deployments"), { recursive: true });
 writeFileSync(
@@ -67,5 +68,5 @@ writeFileSync(
   ) + "\n",
   { flag: "wx" },
 );
-console.log(`FundFactory deployed: ${factoryReceipt.contractAddress}`);
+console.log(`TreasuryFactory deployed: ${factoryReceipt.contractAddress}`);
 console.log(`Addresses saved in ${output}`);

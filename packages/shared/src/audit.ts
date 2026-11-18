@@ -1,4 +1,5 @@
 import type { Address, Hex, PublicClient } from "viem";
+import { treasuryAbi } from "./treasury.js";
 import { fundAbi, fundEventAbi } from "./abi.js";
 import { MAX_MEMBERS, minThreshold, samePolicy, type FundPolicy } from "./format.js";
 
@@ -48,6 +49,7 @@ export type FundEvent = Position &
   );
 
 export type FundSnapshot = {
+  treasury?: boolean;
   members: readonly Address[];
   threshold: bigint;
   policy?: FundPolicy;
@@ -129,12 +131,12 @@ export function checkFund(snapshot: FundSnapshot, unsorted: readonly FundEvent[]
   let weakExecution = "";
   let doubleVote = "";
   const requireMember = (who: Address, what: string) => {
-    if (!outsider && !members.has(lower(who))) outsider = `${what} bởi ${who}`;
+    if (!outsider && !members.has(lower(who))) outsider = `${what} by ${who}`;
   };
   for (const event of events) {
     switch (event.name) {
       case "Contribution":
-        requireMember(event.member, "góp tiền");
+        if (!snapshot.treasury) requireMember(event.member, "contribution");
         contributed.set(
           lower(event.member),
           (contributed.get(lower(event.member)) ?? 0n) + event.amount,
@@ -142,7 +144,7 @@ export function checkFund(snapshot: FundSnapshot, unsorted: readonly FundEvent[]
         contributedTotal += event.amount;
         break;
       case "ProposalCreated":
-        requireMember(event.proposer, `đề xuất #${event.id}`);
+        requireMember(event.proposer, `proposal #${event.id}`);
         created.set(event.id.toString(), {
           kind: event.kind,
           size: members.size,
@@ -152,17 +154,17 @@ export function checkFund(snapshot: FundSnapshot, unsorted: readonly FundEvent[]
         });
         break;
       case "VoteCast": {
-        requireMember(event.member, `bỏ phiếu #${event.id}`);
+        requireMember(event.member, `vote on #${event.id}`);
         const key = `${event.id}:${lower(event.member)}`;
         if (!doubleVote && seenVote.has(key))
-          doubleVote = `${event.member} bỏ phiếu hai lần cho #${event.id}`;
+          doubleVote = `${event.member} duplicate vote on #${event.id}`;
         seenVote.add(key);
         const tally = event.approve ? approvalsSeen : rejectionsSeen;
         tally.set(event.id.toString(), (tally.get(event.id.toString()) ?? 0) + 1);
         break;
       }
       case "ProposalQueued": {
-        requireMember(event.member, `xếp hàng #${event.id}`);
+        requireMember(event.member, `queued #${event.id}`);
         const key = event.id.toString();
         const approvals = approvalsSeen.get(key) ?? 0;
         if (
@@ -170,41 +172,42 @@ export function checkFund(snapshot: FundSnapshot, unsorted: readonly FundEvent[]
           (BigInt(approvals) < event.required ||
             event.required <= BigInt(Math.floor(members.size / 2)))
         )
-          queueViolation = `#${event.id} xếp hàng với ${approvals} phiếu, yêu cầu ${event.required} trên ${members.size} thành viên`;
+          queueViolation = `#${event.id} queued with ${approvals} approvals; requires ${event.required} of ${members.size} approvers`;
         queued.set(key, { required: event.required, executableAt: event.executableAt, approvals });
         break;
       }
       case "VetoCast": {
-        requireMember(event.member, `phủ quyết #${event.id}`);
+        requireMember(event.member, `vetoed #${event.id}`);
         const key = event.id.toString();
         const who = `${key}:${lower(event.member)}`;
         if (!vetoViolation && seenVeto.has(who))
-          vetoViolation = `${event.member} phủ quyết hai lần cho #${event.id}`;
+          vetoViolation = `${event.member} duplicate veto on #${event.id}`;
         seenVeto.add(who);
         vetoers.set(key, (vetoers.get(key) ?? new Set()).add(lower(event.member)));
         vetoesSeen.set(key, (vetoesSeen.get(key) ?? 0) + 1);
         break;
       }
       case "ProposalCancelled":
-        requireMember(event.proposer, `hủy #${event.id}`);
+        requireMember(event.proposer, `cancelled #${event.id}`);
         cancelled.add(event.id.toString());
         break;
       case "PolicyChanged":
         policy = event.policy;
         break;
       case "EvidenceAttached":
-        requireMember(event.member, `đính kèm chứng từ cho #${event.id}`);
+        requireMember(event.member, `attachment for #${event.id}`);
         if (!evidenceViolation && !created.has(event.id.toString()))
-          evidenceViolation = `chứng từ cho đề xuất #${event.id} chưa từng được tạo`;
+          evidenceViolation = `attachment for proposal #${event.id} was never created`;
         ++evidenceCount;
         break;
       case "MemberReplaced": {
         const from = lower(event.oldMember);
         const to = lower(event.newMember);
         if (!members.has(from) || members.has(to))
-          requireMember(event.oldMember, `thay ví ${event.oldMember}`);
+          requireMember(event.oldMember, `wallet replacement ${event.oldMember}`);
         members.delete(from);
         members.add(to);
+        if (snapshot.treasury) break;
         const moved = contributed.get(from) ?? 0n;
         contributed.delete(from);
         contributed.set(to, moved);
@@ -218,10 +221,10 @@ export function checkFund(snapshot: FundSnapshot, unsorted: readonly FundEvent[]
         const selfChange =
           (origin?.kind === 2 || origin?.kind === 5) &&
           lower(origin.recipient) === lower(event.executor);
-        if (!selfChange) requireMember(event.executor, `thực thi #${event.id}`);
+        if (!selfChange) requireMember(event.executor, `executed #${event.id}`);
         executions.set(key, (executions.get(key) ?? 0) + 1);
         if (!cancelViolation && cancelled.has(key))
-          cancelViolation = `#${event.id} đã bị hủy nhưng vẫn được thực thi`;
+          cancelViolation = `#${event.id} was cancelled but executed`;
         // Rules cannot change while a proposal is open, so judge it by the rules it was created under. A
         // policy proposal emits PolicyChanged just before its own ProposalExecuted.
         const rules = created.get(key)?.policy ?? policy;
@@ -231,33 +234,33 @@ export function checkFund(snapshot: FundSnapshot, unsorted: readonly FundEvent[]
           const approvalsNeeded = origin.size - 1;
           const wait = queued.get(key);
           if (!recoveryViolation && (approvalsSeen.get(key) ?? 0) < approvalsNeeded)
-            recoveryViolation = `#${event.id} thay ví với ${approvalsSeen.get(key) ?? 0} phiếu, cần ${approvalsNeeded}`;
+            recoveryViolation = `#${event.id} wallet replacement with ${approvalsSeen.get(key) ?? 0} approvals; requires ${approvalsNeeded}`;
           if (!recoveryViolation && !wait)
-            recoveryViolation = `#${event.id} thay ví mà không qua hàng chờ`;
+            recoveryViolation = `#${event.id} wallet replacement without a queue`;
           if (!recoveryViolation && vetoers.get(key)?.has(lower(origin.recipient)))
-            recoveryViolation = `#${event.id} thay ví dù chủ ví đã phủ quyết`;
+            recoveryViolation = `#${event.id} wallet replacement despite an owner veto`;
         }
         if (rules && rules.timelock > 0) {
           const wait = queued.get(key);
           if (!queueViolation && !wait)
-            queueViolation = `#${event.id} thực thi mà không qua hàng chờ dù quỹ có thời gian chờ`;
+            queueViolation = `#${event.id} executed without the required waiting period`;
           else if (
             !queueViolation &&
             wait &&
             event.timestamp !== undefined &&
             event.timestamp < wait.executableAt
           )
-            queueViolation = `#${event.id} thực thi sớm ${wait.executableAt - event.timestamp} giây so với hạn chờ`;
+            queueViolation = `#${event.id} executed early by ${wait.executableAt - event.timestamp} seconds`;
         }
         if (!vetoViolation && rules && rules.vetoThreshold > 0) {
           const vetoes = vetoesSeen.get(key) ?? 0;
           if (vetoes >= Math.min(rules.vetoThreshold, members.size))
-            vetoViolation = `#${event.id} thực thi dù đã có ${vetoes} phiếu phủ quyết`;
+            vetoViolation = `#${event.id} executed despite ${vetoes} vetoes`;
         }
         if (origin?.kind === 0) spent += event.amount;
         const approvals = approvalsSeen.get(key) ?? 0;
         if (!weakExecution && origin && approvals <= Math.floor(origin.size / 2))
-          weakExecution = `#${event.id} chỉ có ${approvals} phiếu đồng ý trên ${origin.size} thành viên`;
+          weakExecution = `#${event.id} only ${approvals} approvals out of ${origin.size} approvers`;
         break;
       }
       case "MemberAdded":
@@ -265,8 +268,12 @@ export function checkFund(snapshot: FundSnapshot, unsorted: readonly FundEvent[]
         break;
       case "MemberRemoved":
         members.delete(lower(event.member));
-        contributedTotal -= contributed.get(lower(event.member)) ?? 0n;
-        contributed.delete(lower(event.member));
+        if (!snapshot.treasury) {
+          contributedTotal -= contributed.get(lower(event.member)) ?? 0n;
+          contributed.delete(lower(event.member));
+        } else if (event.refund !== 0n || event.voluntary) {
+          outsider = "Organization treasuries must not refund approver shares";
+        }
         refunded += event.refund;
         break;
       case "ThresholdChanged":
@@ -277,17 +284,15 @@ export function checkFund(snapshot: FundSnapshot, unsorted: readonly FundEvent[]
 
   add(
     "actors",
-    "Chỉ thành viên mới góp tiền, đề xuất, bỏ phiếu và thực thi",
+    "Only authorized approvers propose, vote and execute",
     !outsider,
-    outsider
-      ? `Vi phạm: ${outsider}`
-      : `Đã kiểm ${events.length} sự kiện theo đúng thứ tự thời gian`,
+    outsider ? `Violation: ${outsider}` : `Checked ${events.length} events in chronological order`,
   );
   add(
     "one-vote",
-    "Mỗi thành viên chỉ một phiếu cho mỗi đề xuất",
+    "One vote per approver per proposal",
     !doubleVote,
-    doubleVote || "Không có phiếu trùng",
+    doubleVote || "No duplicate votes",
   );
 
   // 3. Money: what came in, what went out.
@@ -296,30 +301,30 @@ export function checkFund(snapshot: FundSnapshot, unsorted: readonly FundEvent[]
   const balanceExpected = gross - spent - refunded;
   add(
     "balance",
-    "Số dư quỹ = tổng đã góp − tổng đã chi − tổng đã hoàn cho người rời quỹ",
+    "Balance equals contributions minus payments and refunds",
     snapshot.balance >= balanceExpected,
     snapshot.balance === balanceExpected
-      ? "Khớp tuyệt đối"
+      ? "Exact match"
       : snapshot.balance > balanceExpected
-        ? `Dư ${snapshot.balance - balanceExpected} đơn vị nhỏ nhất do có token được chuyển thẳng vào quỹ`
-        : `Thiếu ${balanceExpected - snapshot.balance} đơn vị nhỏ nhất: tiền đã rời quỹ ngoài các sự kiện`,
+        ? `Surplus: ${snapshot.balance - balanceExpected} base units from tokens transferred directly to the fund`
+        : `Missing: ${balanceExpected - snapshot.balance} base units: tokens left without matching events`,
   );
 
   let contributionMismatch = "";
-  for (const member of snapshot.members) {
+  for (const member of new Set([...snapshot.members.map(lower), ...contributed.keys()])) {
     const onChain = snapshot.contributions.get(lower(member)) ?? 0n;
     const fromEvents = contributed.get(lower(member)) ?? 0n;
     if (!contributionMismatch && onChain !== fromEvents)
-      contributionMismatch = `${member}: contract ghi ${onChain}, sự kiện cho ${fromEvents}`;
+      contributionMismatch = `${member}: contract reports ${onChain}, events report ${fromEvents}`;
   }
   add(
     "contributions",
-    "Số tiền mỗi thành viên đã góp khớp với các sự kiện Contribution",
+    "Contribution records match contribution events",
     !contributionMismatch && snapshot.totalContributions === contributedTotal,
     contributionMismatch ||
       (snapshot.totalContributions === contributedTotal
-        ? "Khớp, gồm cả tổng số tiền đã góp"
-        : `Tổng góp: contract ${snapshot.totalContributions}, sự kiện ${contributedTotal}`),
+        ? "Contribution records and total match"
+        : `Contract total: ${snapshot.totalContributions}, events: ${contributedTotal}`),
   );
 
   // 4. Proposals.
@@ -330,70 +335,68 @@ export function checkFund(snapshot: FundSnapshot, unsorted: readonly FundEvent[]
     const approvals = approvalsSeen.get(key) ?? 0;
     const rejections = rejectionsSeen.get(key) ?? 0;
     if (!tallyMismatch && (approvals !== proposal.approvals || rejections !== proposal.rejections))
-      tallyMismatch = `#${id}: contract ${proposal.approvals}/${proposal.rejections}, sự kiện ${approvals}/${rejections}`;
+      tallyMismatch = `#${id}: contract ${proposal.approvals}/${proposal.rejections}, events: ${approvals}/${rejections}`;
     const times = executions.get(key) ?? 0;
     if (!executedMismatch && (times > 1 || (times === 1) !== proposal.executed))
-      executedMismatch = `#${id}: thực thi ${times} lần trong sự kiện, cờ trên contract là ${proposal.executed}`;
+      executedMismatch = `#${id}: executions: ${times} ; contract execution flag: ${proposal.executed}`;
   });
   add(
     "proposals",
-    "Có đủ sự kiện tạo cho mọi đề xuất",
+    "Every proposal has a creation event",
     created.size === snapshot.proposals.length,
     created.size === snapshot.proposals.length
-      ? `${created.size} đề xuất`
-      : `Contract có ${snapshot.proposals.length}, sự kiện có ${created.size}`,
+      ? `${created.size} proposal`
+      : `Contract reports ${snapshot.proposals.length}, events report ${created.size}`,
   );
   add(
     "tally",
-    "Số phiếu đồng ý và từ chối khớp với các sự kiện VoteCast",
+    "Vote totals match vote events",
     !tallyMismatch,
-    tallyMismatch || "Khớp cho mọi đề xuất",
+    tallyMismatch || "All proposal totals match",
   );
   add(
     "executed-once",
-    "Mỗi đề xuất được thực thi tối đa một lần",
+    "Each proposal is executed at most once",
     !executedMismatch,
-    executedMismatch || "Không có khoản nào thực thi hai lần",
+    executedMismatch || "No duplicate executions",
   );
   add(
     "majority-exec",
-    "Mọi đề xuất đã thực thi đều đủ đa số phiếu đồng ý",
+    "Every executed proposal received majority approval",
     !weakExecution,
-    weakExecution || "Đủ đa số theo số thành viên lúc tạo đề xuất",
+    weakExecution || "Majority of the approvers at proposal creation",
   );
 
   add(
     "queue",
-    "Khoản chờ được xếp hàng đủ phiếu, và chỉ thực thi sau thời gian chờ",
+    "Queued proposals had enough approvals and respected the waiting period",
     !queueViolation,
     queueViolation ||
-      (queued.size
-        ? `${queued.size} đề xuất đã qua hàng chờ`
-        : "Quỹ chưa có đề xuất nào qua hàng chờ"),
+      (queued.size ? `${queued.size} queued proposals checked` : "No queued proposals yet"),
   );
   add(
     "veto",
-    "Không đề xuất nào thực thi khi đã đủ phiếu phủ quyết, và không ai phủ quyết hai lần",
+    "Vetoed proposals cannot execute; each approver can veto once",
     !vetoViolation,
-    vetoViolation || "Không vi phạm",
+    vetoViolation || "No violations",
   );
   add(
     "recovery",
-    "Thay ví thành viên cần mọi thành viên còn lại, phải chờ, và chủ ví phủ quyết được",
+    "Wallet replacement requires approval, a waiting period and an owner veto window",
     !recoveryViolation,
-    recoveryViolation || "Không vi phạm",
+    recoveryViolation || "No violations",
   );
   add(
     "evidence",
-    "Chứng từ chỉ do thành viên đính kèm vào đề xuất có thật",
+    "Attachments come from approvers and reference existing proposals",
     !evidenceViolation,
-    evidenceViolation || `${evidenceCount} chứng từ được neo trên chuỗi`,
+    evidenceViolation || `${evidenceCount} attachments recorded on-chain`,
   );
   add(
     "cancel",
-    "Đề xuất đã bị người đề xuất hủy thì không bao giờ được thực thi",
+    "Cancelled proposals are never executed",
     !cancelViolation,
-    cancelViolation || `${cancelled.size} đề xuất đã hủy, không cái nào được thực thi`,
+    cancelViolation || `${cancelled.size} cancelled proposals; none executed`,
   );
 
   // 5. Rules.
@@ -404,37 +407,38 @@ export function checkFund(snapshot: FundSnapshot, unsorted: readonly FundEvent[]
     memberList.length <= MAX_MEMBERS;
   add(
     "roster",
-    `Quỹ có 2–${MAX_MEMBERS} thành viên khác nhau`,
+    `Fund has 2–${MAX_MEMBERS} distinct approvers`,
     rosterOk,
-    `${memberList.length} thành viên`,
+    `${memberList.length} approvers`,
   );
   add(
     "threshold",
-    "Ngưỡng duyệt luôn là đa số của số thành viên hiện tại",
+    "Required approvals remain a strict majority",
     snapshot.threshold >= BigInt(minThreshold(memberList.length)) &&
       snapshot.threshold <= BigInt(memberList.length),
     `${snapshot.threshold} / ${memberList.length}`,
   );
   add(
     "policy-log",
-    "Chính sách duyệt chi hiện tại khớp với sự kiện PolicyChanged gần nhất",
+    "Current approval policy matches the latest policy event",
     !snapshot.policy || policy === null || samePolicy(policy, snapshot.policy),
     policy === null || !snapshot.policy
-      ? "Không có sự kiện chính sách"
+      ? "No policy event"
       : samePolicy(policy, snapshot.policy)
-        ? "Khớp"
-        : "Contract và sự kiện ghi chính sách khác nhau",
+        ? "Match"
+        : "Contract and event policies differ",
   );
   add(
     "threshold-log",
-    "Ngưỡng hiện tại khớp với sự kiện ThresholdChanged gần nhất",
+    "Current threshold matches the latest threshold event",
     lastThreshold === null || lastThreshold === snapshot.threshold,
-    lastThreshold === null ? "Ngưỡng chưa từng đổi" : `Sự kiện gần nhất ghi ${lastThreshold}`,
+    lastThreshold === null ? "Threshold has not changed" : `Latest event reports ${lastThreshold}`,
   );
   return checks;
 }
 
 export type AuditReport = {
+  treasury: boolean;
   fund: Address;
   name: string;
   token: Address;
@@ -491,19 +495,30 @@ export async function auditFund(
   options: { fromBlock?: bigint; chunk?: bigint; onProgress?: (message: string) => void } = {},
 ): Promise<AuditReport> {
   const say = options.onProgress ?? (() => undefined);
+  const atBlock = await client.getBlockNumber({ cacheTime: 0 });
   const read = <T extends string>(functionName: T, args?: readonly unknown[]) =>
     client.readContract({
       address: fund,
+      blockNumber: atBlock,
       abi: fundAbi,
       functionName: functionName as never,
       args: args as never,
     }) as Promise<never>;
 
-  say("Đọc trạng thái hiện tại của contract…");
+  say("Reading contract state…");
   const code = await client.getCode({ address: fund });
   if (!code || code === "0x")
-    throw new Error("Không có contract nào ở địa chỉ này trên mạng đang kết nối");
-  const latest = await client.getBlockNumber({ cacheTime: 0 });
+    throw new Error("No contract found at this address on the selected network");
+  const latest = atBlock;
+  const treasury =
+    (await client
+      .readContract({
+        address: fund,
+        abi: treasuryAbi,
+        functionName: "treasuryVersion",
+        blockNumber: latest,
+      })
+      .catch(() => 0n)) === 2n;
   const [
     name,
     token,
@@ -554,6 +569,7 @@ export async function auditFund(
     ] as const,
     functionName: "balanceOf",
     args: [fund],
+    blockNumber: atBlock,
   })) as bigint;
 
   const perMember = await Promise.all(
@@ -612,13 +628,13 @@ export async function auditFund(
       });
   }
 
-  say("Tìm block đầu tiên của contract…");
+  say("Finding the deployment block…");
   const fromBlock = options.fromBlock ?? (await firstBlockWithCode(client, fund, latest));
   const chunk = options.chunk ?? 5_000n;
   const events: FundEvent[] = [];
   for (let start = fromBlock; start <= latest; start += chunk) {
     const end = start + chunk - 1n > latest ? latest : start + chunk - 1n;
-    say(`Đọc sự kiện từ block ${start} đến ${end}…`);
+    say(`Reading events from block ${start} to ${end}…`);
     const logs = await client.getLogs({
       address: fund,
       events: fundEventAbi,
@@ -759,13 +775,37 @@ export async function auditFund(
     event.timestamp = time;
   }
 
+  const contributionRecords = new Map(
+    perMember.map((item) => [lower(item.address), item.contributed]),
+  );
+  if (treasury) {
+    const donors = [
+      ...new Set(
+        events
+          .filter(
+            (event): event is Extract<FundEvent, { name: "Contribution" }> =>
+              event.name === "Contribution",
+          )
+          .map((event) => lower(event.member)),
+      ),
+    ];
+    for (let start = 0; start < donors.length; start += 20) {
+      for (const [donor, value] of await Promise.all(
+        donors
+          .slice(start, start + 20)
+          .map(async (donor) => [donor, (await read("contributions", [donor])) as bigint] as const),
+      ))
+        contributionRecords.set(donor, value);
+    }
+  }
   const snapshot: FundSnapshot = {
+    treasury,
     members,
     threshold,
     policy,
     balance,
     totalContributions,
-    contributions: new Map(perMember.map((item) => [lower(item.address), item.contributed])),
+    contributions: contributionRecords,
     proposals: proposals.map((item) => ({
       approvals: item.approvals,
       rejections: item.rejections,
@@ -774,6 +814,7 @@ export async function auditFund(
     })),
   };
   return {
+    treasury,
     fund,
     name,
     token,

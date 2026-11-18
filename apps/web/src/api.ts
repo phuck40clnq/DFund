@@ -1,11 +1,23 @@
 const base = import.meta.env.VITE_API_URL ?? (import.meta.env.DEV ? "http://localhost:3001" : "");
 
+export class ApiError extends Error {
+  readonly status: number;
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+  }
+}
+
 export interface User {
   address: string;
   displayName: string;
+  username?: string;
 }
 export interface Draft {
   id: string;
+  organization_id?: string | null;
+  member_count?: number;
   owner_address: string;
   name: string;
   description: string;
@@ -38,8 +50,8 @@ export async function api<T>(path: string, options: RequestInit = {}): Promise<T
   const data: unknown = await response.json();
   if (!response.ok) {
     const message =
-      typeof data === "object" && data && "error" in data ? String(data.error) : "Yêu cầu thất bại";
-    throw new Error(message);
+      typeof data === "object" && data && "error" in data ? String(data.error) : "Request failed";
+    throw new ApiError(message, response.status);
   }
   return data as T;
 }
@@ -51,7 +63,7 @@ export async function apiBlob(path: string): Promise<Blob> {
   const response = await fetch(`${base}${path}`, { credentials: "include" });
   if (!response.ok) {
     const data = (await response.json().catch(() => null)) as { error?: string } | null;
-    throw new Error(data?.error ?? "Không tải được tệp");
+    throw new Error(data?.error ?? "Could not download the file");
   }
   return response.blob();
 }

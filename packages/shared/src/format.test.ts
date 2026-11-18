@@ -52,8 +52,8 @@ test("a saved threshold is lifted when more members join", () => {
 
 test("display helpers", () => {
   assert.equal(shortAddress("0x70997970C51812dc3A010C7d01b50e0d17dc79C8"), "0x7099…79C8");
-  assert.equal(formatDuration(7 * 86400), "7 ngày");
-  assert.equal(formatDuration(3600), "1 giờ");
+  assert.equal(formatDuration(7 * 86400), "7 days");
+  assert.equal(formatDuration(3600), "1 hour");
 });
 
 test("contract errors decode by name", () => {

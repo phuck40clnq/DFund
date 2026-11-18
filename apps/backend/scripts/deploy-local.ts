@@ -15,8 +15,8 @@ const artifact = (name: string) =>
   JSON.parse(
     readFileSync(resolve(root, `contracts/out/${name}.sol/${name}.json`), "utf8"),
   ) as Artifact;
-const token = artifact("TestUSD");
-const factory = artifact("FundFactory");
+const token = artifact("TreasuryTestUSD");
+const factory = artifact("TreasuryFactory");
 // The factory's creation code embeds CommunityFund's, so this hash changes with either contract.
 const sourceHash = keccak256(`${token.bytecode.object}${factory.bytecode.object.slice(2)}` as Hex);
 if (existsSync(output)) {
@@ -29,16 +29,20 @@ if (existsSync(output)) {
     throw new Error(
       "Local deployment and Anvil state do not match. Run pnpm demo:reset, then pnpm demo.",
     );
-  if (previous.sourceHash !== sourceHash)
-    throw new Error(
-      "Contracts changed since the local demo was deployed, so existing funds run the old rules. Run pnpm demo:reset, then pnpm demo.",
-    );
-  console.log(`Using existing local FundFactory: ${previous.factoryAddress}`);
-  process.exit(0);
+  if (previous.sourceHash === sourceHash) {
+    console.log(`Using existing treasury factory: ${previous.factoryAddress}`);
+    process.exit(0);
+  }
+  console.log("Deploying a new treasury factory. Existing funds and balances are preserved.");
 }
 const tokenHash = await walletClient.deployContract({
   abi: token.abi,
   bytecode: token.bytecode.object,
+  args: [
+    mnemonicToAccount("test test test test test test test test test test test junk", {
+      addressIndex: 9,
+    }).address,
+  ],
 });
 const tokenReceipt = await publicClient.waitForTransactionReceipt({ hash: tokenHash });
 if (!tokenReceipt.contractAddress || tokenReceipt.status !== "success")

@@ -1,9 +1,18 @@
+import { fundDisplayName } from "../fundDisplayName";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { getAddress } from "viem";
-import { ProposalState, formatDuration, waitFor } from "@dfund/shared";
-import { ExplorerLink, Notice, TxProgress } from "../ui";
+import {
+  ProposalState,
+  formatDuration,
+  waitFor,
+  treasuryAbi,
+  fundingRequestDigest,
+  type FundingRequestContent,
+} from "@dfund/shared";
+import { AddressDetails, ExplorerLink, Notice, TxProgress } from "../ui";
 import { EvidencePanel } from "../components/Evidence";
+import { Breadcrumbs } from "../components/Breadcrumbs";
 import { api, fetchConfig, fetchMemberNames, json } from "../api";
 import { askConfirm } from "../confirm";
 import { useAutoRefresh } from "../hooks";
@@ -22,8 +31,6 @@ import {
   send,
   shortAddress,
   signVote,
-  skipPastDeadline,
-  skipSeconds,
   stateLabels,
   validAddress,
   type EvmWallet,
@@ -32,18 +39,19 @@ import {
 
 type ProposalInfo = Awaited<ReturnType<typeof readProposal>>;
 type FundInfo = Awaited<ReturnType<typeof readFund>>;
-const date = (seconds: bigint | number) => new Date(Number(seconds) * 1000).toLocaleString("vi-VN");
+const date = (seconds: bigint | number) => new Date(Number(seconds) * 1000).toLocaleString("en-GB");
 
 /** Time left until `target`, measured against the chain's clock (which the demo can move forward). */
-function remaining(target: bigint, now: bigint, over = "đã hết hạn") {
+function remaining(target: bigint, now: bigint, over = "expired") {
   const seconds = Number(target - now);
   if (seconds <= 0) return over;
   const days = Math.floor(seconds / 86400);
   const hours = Math.floor((seconds % 86400) / 3600);
   const minutes = Math.floor((seconds % 3600) / 60);
-  if (days) return `còn ${days} ngày ${hours} giờ`;
-  if (hours) return `còn ${hours} giờ ${minutes} phút`;
-  return `còn ${Math.max(minutes, 1)} phút`;
+  const unit = (value: number, name: string) => `${value} ${name}${value === 1 ? "" : "s"}`;
+  if (days) return `${unit(days, "day")}, ${unit(hours, "hour")} left`;
+  if (hours) return `${unit(hours, "hour")}, ${unit(minutes, "minute")} left`;
+  return `${unit(Math.max(minutes, 1), "minute")} left`;
 }
 
 type Action = "vote" | "queue" | "veto" | "cancel" | "execute";
@@ -54,6 +62,11 @@ export function ProposalPage({ wallet }: { wallet: EvmWallet }) {
   const id = rawId && /^\d+$/.test(rawId) ? BigInt(rawId) : null;
   const [value, setValue] = useState<ProposalInfo | null>(null);
   const [fund, setFund] = useState<FundInfo | null>(null);
+  const [requestProof, setRequestProof] = useState<{
+    digest: string;
+    request: FundingRequestContent | null;
+    verified: boolean;
+  } | null>(null);
   const [ballots, setBallots] = useState<{ member: string; vote: number }[]>([]);
   const [names, setNames] = useState<Map<string, string>>(new Map());
   const [chainNow, setChainNow] = useState(0n);
@@ -83,6 +96,28 @@ export function ProposalPage({ wallet }: { wallet: EvmWallet }) {
       publicClient.getBalance({ address: getAddress(wallet.address) }),
       fetchConfig().catch(() => null),
     ]);
+    const digest = info.treasury
+      ? await publicClient.readContract({
+          address,
+          abi: treasuryAbi,
+          functionName: "requestHash",
+          args: [id],
+        })
+      : "0x" + "0".repeat(64);
+    if (digest !== "0x" + "0".repeat(64)) {
+      const linked = await api<{ request: FundingRequestContent | null }>(
+        `/funds/${address}/proposals/${id}/request`,
+      ).catch(() => ({ request: null }));
+      const row = linked.request;
+      const verified =
+        row !== null &&
+        fundingRequestDigest(row) === digest &&
+        row.fund_address.toLowerCase() === address.toLowerCase() &&
+        row.recipient.toLowerCase() === proposal.proposal.recipient.toLowerCase() &&
+        BigInt(row.amount) === proposal.proposal.amount &&
+        proposal.proposal.kind === Kind.Spend;
+      setRequestProof({ digest, request: row, verified });
+    } else setRequestProof(null);
     setGas(balance);
     setRelayEnabled(Boolean(config?.relayer));
     setValue(proposal);
@@ -96,7 +131,13 @@ export function ProposalPage({ wallet }: { wallet: EvmWallet }) {
   const vote =
     ballots.find((ballot) => ballot.member.toLowerCase() === wallet.address.toLowerCase())?.vote ??
     0;
-  const nameOf = (member: string) => names.get(member.toLowerCase()) ?? shortAddress(member);
+  const nameOf = (member: string) => {
+    const known = names.get(member.toLowerCase());
+    if (known) return known;
+    const index =
+      fund?.members.findIndex((item) => item.toLowerCase() === member.toLowerCase()) ?? -1;
+    return index >= 0 ? `Approver ${index + 1}` : "External wallet";
+  };
   useEffect(() => {
     queueMicrotask(() => {
       refresh().catch((cause: Error) => setError(cause.message));
@@ -112,7 +153,7 @@ export function ProposalPage({ wallet }: { wallet: EvmWallet }) {
       await work();
       await refresh();
     } catch (cause) {
-      if (!txFailed.current) setError(cause instanceof Error ? cause.message : "Thao tác thất bại");
+      if (!txFailed.current) setError(cause instanceof Error ? cause.message : "Action failed");
       // The state may have moved on (someone else executed first); show the latest.
       await refresh().catch(() => undefined);
     } finally {
@@ -126,9 +167,9 @@ export function ProposalPage({ wallet }: { wallet: EvmWallet }) {
       setTx({ label, stage });
     }).then(() => undefined);
   }
-  if (!address || id === null) return <Notice message="Đề xuất không hợp lệ" kind="error" />;
+  if (!address || id === null) return <Notice message="Invalid proposal" kind="error" />;
   if (!value || !fund)
-    return error ? <Notice message={error} kind="error" /> : <div>Đang tải đề xuất…</div>;
+    return error ? <Notice message={error} kind="error" /> : <div>Loading proposal…</div>;
   const required = value.required;
   const approvals = value.proposal.approvals;
   const kind = value.proposal.kind;
@@ -149,33 +190,45 @@ export function ProposalPage({ wallet }: { wallet: EvmWallet }) {
   const vetoes = value.proposal.vetoes;
   const shortOfFunds = spends && fund.balance < value.proposal.amount;
   const tiered = policy.largeSpendBps > 0 && required > Number(fund.threshold);
+  const requestBlocked = requestProof !== null && !requestProof.verified;
   const detailRows: [string, string][] = spends
     ? [
-        ["Số tiền", money(value.proposal.amount)],
-        ["Người nhận", nameOf(value.proposal.recipient)],
+        ["Amount", money(value.proposal.amount)],
+        ["Recipient", nameOf(value.proposal.recipient)],
+        ["Recipient wallet", value.proposal.recipient],
       ]
-    : [["Nội dung", summary]];
+    : [
+        ["Details", summary],
+        ...(kind === Kind.AddMember || kind === Kind.RemoveMember || kind === Kind.ReplaceMember
+          ? [["Approver wallet", value.proposal.recipient] as [string, string]]
+          : []),
+        ...(recovering
+          ? [["New wallet", addressOfValue(value.proposal.amount)] as [string, string]]
+          : []),
+      ];
   const titleRow: [string, string] = [
-    "Đề xuất",
+    "Proposal",
     `#${id} · ${kindLabels[kind]} · ${value.proposal.description}`,
   ];
   const castVote = (approve: boolean) =>
     run(async () => {
+      if (approve && requestBlocked)
+        throw new Error("Verify the linked request details before approving");
       const ok = await askConfirm({
-        title: approve ? "Đồng ý đề xuất này?" : "Từ chối đề xuất này?",
+        title: approve ? "Approve this proposal?" : "Reject this proposal?",
         rows: [
           titleRow,
           ...detailRows,
-          ["Phiếu của bạn", approve ? "✓ Đồng ý" : "✕ Từ chối"],
-          ["Phiếu cần để duyệt", `${required} / ${fund.members.length}`],
-          ["Trả gas", relayVote ? "Máy chủ trả hộ (bạn chỉ ký)" : "Ví của bạn"],
+          ["Your vote", approve ? "✓ Approved" : "✕ Rejected"],
+          ["Approvals required", `${required} / ${fund.members.length}`],
+          ["Network fee", relayVote ? "Sponsored (you only sign)" : "Your wallet"],
         ],
-        message: "Mỗi thành viên chỉ có một phiếu và không thể đổi sau khi ký.",
-        confirmLabel: approve ? "Ký phiếu đồng ý" : "Ký phiếu từ chối",
+        message: "Each approver can vote once. Votes cannot be changed after signing.",
+        confirmLabel: approve ? "Sign approval" : "Sign rejection",
         tone: approve ? "primary" : "danger",
       });
       if (!ok) return;
-      const label = approve ? "Bỏ phiếu đồng ý" : "Bỏ phiếu từ chối";
+      const label = approve ? "Approve proposal" : "Reject proposal";
       if (relayVote) {
         // Sign off-chain; the server's relayer submits the vote and pays the gas.
         setTx({ label, stage: { step: "signing" } });
@@ -187,102 +240,100 @@ export function ProposalPage({ wallet }: { wallet: EvmWallet }) {
           });
           setTx({ label, stage: { step: "done", hash: result.transactionHash } });
         } catch (cause) {
-          const message = cause instanceof Error ? cause.message : "Không gửi được phiếu";
+          const message = cause instanceof Error ? cause.message : "Could not submit your vote";
           setTx({ label, stage: { step: "failed", message } });
           txFailed.current = true;
           throw cause;
         }
-        setStatus("Phiếu đã được ký và gửi hộ. Bạn không tốn gas.");
+        setStatus("Your signed vote was submitted. The network fee was sponsored.");
         return;
       }
       await transact(label, "vote", [id, approve]);
-      setStatus("Phiếu của bạn đã được ghi trên blockchain.");
+      setStatus("Your vote was recorded on the blockchain.");
     });
   const queueIt = () =>
     run(async () => {
       const ok = await askConfirm({
-        title: "Xếp hàng chờ thực thi?",
+        title: "Start the waiting period?",
         rows: [
           titleRow,
           ...detailRows,
-          ["Thời gian chờ", formatDuration(delay)],
+          ["Waiting period", formatDuration(delay)],
           [
-            "Trong lúc chờ",
+            "During the waiting period",
             recovering
-              ? "chủ ví bị thay phủ quyết một mình là chặn được"
+              ? "the old wallet can veto its replacement"
               : policy.vetoThreshold
-                ? `${policy.vetoThreshold} thành viên phủ quyết là chặn được`
-                : "không có quyền phủ quyết; thành viên vẫn có thể rời quỹ",
+                ? `Veto votes required to block: ${policy.vetoThreshold}`
+                : "vetoes are disabled",
           ],
         ],
-        message:
-          "Sau khi xếp hàng, kết quả bỏ phiếu được chốt. Chỉ phủ quyết, người đề xuất hủy hoặc thay đổi luật quỹ mới chặn được.",
-        confirmLabel: "Ký và xếp hàng",
+        message: "Once queued, only a veto, cancellation or rule change can stop the proposal.",
+        confirmLabel: "Sign and queue",
       });
       if (!ok) return;
-      await transact("Xếp hàng đề xuất", "queue", [id]);
-      setStatus(`Đã xếp hàng. Có thể thực thi sau ${formatDuration(delay)}.`);
+      await transact("Queue proposal", "queue", [id]);
+      setStatus(`Proposal queued. It can be executed after ${formatDuration(delay)}.`);
     });
   const vetoIt = () =>
     run(async () => {
       const ok = await askConfirm({
-        title: "Phủ quyết đề xuất này?",
+        title: "Veto this proposal?",
         rows: [
           titleRow,
           ...detailRows,
           [
-            "Phiếu phủ quyết hiện có",
-            ownRecovery ? "phủ quyết của chủ ví là đủ" : `${vetoes} / ${vetoLimit}`,
+            "Current vetoes",
+            ownRecovery ? "a veto from the old wallet is sufficient" : `${vetoes} / ${vetoLimit}`,
           ],
         ],
-        message:
-          "Khi đủ số phiếu phủ quyết, đề xuất bị chặn vĩnh viễn. Bạn không thể rút lại phiếu phủ quyết.",
-        confirmLabel: "Ký phiếu phủ quyết",
+        message: "Enough vetoes permanently block the proposal. Your veto cannot be withdrawn.",
+        confirmLabel: "Sign veto",
         tone: "danger",
       });
       if (!ok) return;
-      await transact("Phủ quyết đề xuất", "veto", [id]);
-      setStatus("Phiếu phủ quyết của bạn đã được ghi.");
+      await transact("Veto proposal", "veto", [id]);
+      setStatus("Your veto was recorded.");
     });
   const cancelIt = () =>
     run(async () => {
       const ok = await askConfirm({
-        title: "Hủy đề xuất của bạn?",
+        title: "Cancel your proposal?",
         rows: [titleRow, ...detailRows],
-        message: "Đề xuất sẽ không bao giờ được thực thi. Muốn làm lại phải tạo đề xuất mới.",
-        confirmLabel: "Ký và hủy đề xuất",
+        message: "A cancelled proposal cannot be executed. Create a new proposal if needed.",
+        confirmLabel: "Sign cancellation",
         tone: "danger",
       });
       if (!ok) return;
-      await transact("Hủy đề xuất", "cancel", [id]);
-      setStatus("Đã hủy đề xuất.");
+      await transact("Cancelled", "cancel", [id]);
+      setStatus("Proposal cancelled.");
     });
   const executeIt = () =>
     run(async () => {
       const ok = await askConfirm({
-        title: spends ? "Thực thi khoản chi" : `Thực thi: ${kindLabels[kind]}`,
+        title: spends ? "Send payment" : `Execute: ${kindLabels[kind]}`,
         rows: spends
           ? [
-              ["Quỹ", fund.name],
-              ["Số tiền", money(value.proposal.amount)],
-              ["Người nhận", `${nameOf(value.proposal.recipient)} · ${value.proposal.recipient}`],
-              ["Số dư quỹ sau khi chi", money(fund.balance - value.proposal.amount)],
+              ["Fund", fundDisplayName(fund.name)],
+              ["Amount", money(value.proposal.amount)],
+              ["Recipient", `${nameOf(value.proposal.recipient)} · ${value.proposal.recipient}`],
+              ["Fund balance after payment", money(fund.balance - value.proposal.amount)],
             ]
           : [
-              ["Quỹ", fund.name],
-              ["Nội dung", summary],
+              ["Fund", fundDisplayName(fund.name)],
+              ["Details", summary],
             ],
         message: spends
-          ? "Token chuyển thẳng từ quỹ tới người nhận và không thể hoàn tác."
-          : "Luật quỹ đổi ngay trên blockchain và mọi đề xuất khác đang mở sẽ bị thay thế.",
-        confirmLabel: spends ? "Ký và chi tiền" : "Ký và thực thi",
+          ? "Tokens are sent directly to the recipient. This cannot be undone."
+          : "The rules change on the blockchain and other open proposals become invalid.",
+        confirmLabel: spends ? "Sign and send payment" : "Sign and execute",
       });
       if (!ok) return;
-      await transact("Thực thi đề xuất", "execute", [id]);
+      await transact("Execute proposal", "execute", [id]);
       setStatus(
         spends
-          ? `Đã chi ${money(value.proposal.amount)} tới ${nameOf(value.proposal.recipient)}.`
-          : `Đã thực thi: ${summary}.`,
+          ? `Sent ${money(value.proposal.amount)} to ${nameOf(value.proposal.recipient)}.`
+          : `Executed: ${summary}.`,
       );
     });
   const canCancel =
@@ -290,297 +341,326 @@ export function ProposalPage({ wallet }: { wallet: EvmWallet }) {
     (state === ProposalState.Active ||
       state === ProposalState.Approved ||
       state === ProposalState.Queued);
-  const executeBlocked = busy || vote !== 1 || shortOfFunds;
+  const executeBlocked = busy || vote !== 1 || shortOfFunds || requestBlocked;
   return (
-    <div className="narrow">
-      <Link className="back-link" to={`/fund/${address}?tab=proposals`}>
-        ← Trở lại đề xuất
-      </Link>
-      <section className="card proposal-detail">
-        <div className="section-title">
-          <span className="eyebrow">ĐỀ XUẤT #{id.toString()}</span>
-          <span className={`pill ${statePills[state] ?? ""}`}>{stateLabels[state]}</span>
+    <div className="proposal-workspace">
+      <Breadcrumbs
+        items={[
+          { label: "Workspace", to: "/" },
+          { label: fundDisplayName(fund.name), to: `/fund/${address}?tab=proposals` },
+          { label: `Proposal #${id.toString()}` },
+        ]}
+      />
+      <header className="page-heading proposal-heading">
+        <div>
+          <span className="eyebrow">
+            {fundDisplayName(fund.name)} · {kindLabels[kind]}
+          </span>
+          <h1>{value.proposal.description}</h1>
+          <p>Proposed by {nameOf(value.proposal.proposer)}</p>
         </div>
-        <h1>{value.proposal.description}</h1>
-        {spends ? (
-          <div className="detail-amount">{money(value.proposal.amount)}</div>
-        ) : (
-          <div className="detail-summary">
-            <span className="pill">{kindLabels[kind]}</span> {summary}
-          </div>
-        )}
-        <div
-          className="vote-meter"
-          role="img"
-          aria-label={`${approvals} trên ${required} phiếu đồng ý cần thiết`}
-        >
-          <div className="vote-meter-bar">
-            <span style={{ width: `${Math.min(100, (approvals / required) * 100)}%` }} />
-          </div>
-          <small>
-            {approvals} / {required} phiếu đồng ý cần thiết · {value.proposal.rejections} từ chối
-          </small>
+      </header>
+      <div className="proposal-layout">
+        <div className="proposal-content">
+          <section className="card form-card proposal-intro">
+            <span className="eyebrow">PROPOSAL DETAILS</span>
+            <h2>{kindLabels[kind]}</h2>
+            <p>{summary}</p>
+            <div className="proposal-context">
+              <span>Fund</span>
+              <strong>{fundDisplayName(fund.name)}</strong>
+            </div>
+          </section>
+          {requestProof && (
+            <section className="card form-card">
+              <h2>Funding request</h2>
+              {requestProof.verified && requestProof.request ? (
+                <>
+                  <span className="pill green">Details match the on-chain hash</span>
+                  <h3>{requestProof.request.title}</h3>
+                  <p className="preserve-lines">{requestProof.request.details}</p>
+                  <Link className="secondary-link" to={`/requests/${requestProof.request.id}`}>
+                    Open request and discussion →
+                  </Link>
+                  <small className="field-help">
+                    Verified version {requestProof.request.version}.
+                  </small>
+                </>
+              ) : (
+                <Notice
+                  kind="error"
+                  message="The request is missing or its details do not match the on-chain hash. Approval and payment are paused in this interface. Open the fund's Requests tab to verify or recover the link, then refresh this page."
+                />
+              )}
+            </section>
+          )}
+          <EvidencePanel
+            fund={address}
+            id={id}
+            wallet={wallet}
+            isMember={isMember}
+            nameOf={nameOf}
+            requestDigest={requestProof?.digest}
+          />
+          <section className="card form-card">
+            <h2>Approver votes</h2>
+            <div className="member-list">
+              {ballots.map((ballot) => (
+                <div className="member-row" key={ballot.member}>
+                  <div>
+                    <strong>
+                      {nameOf(ballot.member)}
+                      {ballot.member.toLowerCase() === wallet.address.toLowerCase() && " (you)"}
+                    </strong>
+                    <AddressDetails value={ballot.member} />
+                  </div>
+                  <span
+                    className={`pill ${ballot.vote === 1 ? "green" : ballot.vote === 2 ? "red" : "gray"}`}
+                  >
+                    {ballot.vote === 1
+                      ? "✓ Approved"
+                      : ballot.vote === 2
+                        ? "✕ Rejected"
+                        : "○ Not voted"}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </section>
         </div>
-        {tiered && (
-          <small className="field-help">
-            {spends
-              ? `Khoản chi này vượt ${policy.largeSpendBps / 100}% số dư quỹ nên cần ${required} phiếu thay vì ${fund.threshold.toString()}.`
-              : `Thay đổi luật quỹ luôn cần ${required} phiếu thay vì ${fund.threshold.toString()}.`}
-          </small>
-        )}
-        {kind === Kind.SetPolicy && (
-          <ul className="policy-lines">
-            {policySentences(
-              value.proposal.amount,
-              fund.members.length,
-              Number(fund.threshold),
-            ).map((line) => (
-              <li key={line}>{line}</li>
-            ))}
-          </ul>
-        )}
-        {state === ProposalState.Queued && policy.vetoThreshold > 0 && (
+        <section className="card proposal-detail proposal-sidebar">
+          <div className="section-title">
+            <span className="eyebrow">PROPOSAL #{id.toString()}</span>
+            <span className={`pill ${statePills[state] ?? ""}`}>{stateLabels[state]}</span>
+          </div>
+          <h2>Review and decide</h2>
+          {spends ? (
+            <div className="detail-amount">{money(value.proposal.amount)}</div>
+          ) : (
+            <div className="detail-summary">
+              <span className="pill">{kindLabels[kind]}</span> {summary}
+            </div>
+          )}
           <div
-            className="vote-meter veto-meter"
+            className="vote-meter"
             role="img"
-            aria-label={`${vetoes} trên ${vetoLimit} phiếu phủ quyết`}
+            aria-label={`${approvals} of ${required} approvals required`}
           >
             <div className="vote-meter-bar">
-              <span style={{ width: `${Math.min(100, (vetoes / vetoLimit) * 100)}%` }} />
+              <span style={{ width: `${Math.min(100, (approvals / required) * 100)}%` }} />
             </div>
             <small>
-              {vetoes} / {vetoLimit} phiếu phủ quyết để chặn
+              {approvals} / {required} approvals required · {value.proposal.rejections} rejected
             </small>
           </div>
-        )}
-        <div className="review-grid">
-          {recovering && (
-            <>
-              <span>Ví mới (sẽ nhận phần của thành viên)</span>
-              <strong>
-                {shortAddress(addressOfValue(value.proposal.amount))}
-                <br />
-                <ExplorerLink type="address" value={addressOfValue(value.proposal.amount)}>
-                  {addressOfValue(value.proposal.amount)}
-                </ExplorerLink>
-              </strong>
-            </>
+          {tiered && (
+            <small className="field-help">
+              {spends
+                ? `This payment exceeds ${policy.largeSpendBps / 100}% of the balance and requires ${required} approvals instead of ${fund.threshold.toString()}.`
+                : `Rule changes require ${required} approvals instead of ${fund.threshold.toString()}.`}
+            </small>
           )}
-          {kind !== Kind.SetThreshold && kind !== Kind.SetPolicy && (
-            <>
-              <span>
-                {spends ? "Người nhận" : recovering ? "Thành viên bị thay ví" : "Thành viên"}
-              </span>
-              <strong>
-                {nameOf(value.proposal.recipient)}
-                <br />
-                <ExplorerLink type="address" value={value.proposal.recipient}>
-                  {value.proposal.recipient}
-                </ExplorerLink>
-              </strong>
-            </>
+          {kind === Kind.SetPolicy && (
+            <ul className="policy-lines">
+              {policySentences(
+                value.proposal.amount,
+                fund.members.length,
+                Number(fund.threshold),
+              ).map((line) => (
+                <li key={line}>{line}</li>
+              ))}
+            </ul>
           )}
-          <span>Người đề xuất</span>
-          <strong>{nameOf(value.proposal.proposer)}</strong>
-          <span>Hạn bỏ phiếu</span>
-          <strong>
-            {date(value.proposal.deadline)}
-            {state === ProposalState.Active &&
-              chainNow > 0n &&
-              ` · ${remaining(value.proposal.deadline, chainNow)}`}
-          </strong>
-          {state === ProposalState.Queued && (
-            <>
-              <span>Có thể thực thi từ</span>
-              <strong className="countdown">
-                {date(executableAt)}
-                {chainNow > 0n && ` · ${remaining(executableAt, chainNow, "đã đến giờ")}`}
-              </strong>
-            </>
-          )}
-          <span>Phiếu của bạn</span>
-          <strong>{vote === 1 ? "Đồng ý" : vote === 2 ? "Từ chối" : "Chưa bỏ phiếu"}</strong>
-        </div>
-        {recovering && (
-          <Notice
-            message={
-              ownRecovery
-                ? "Đây là ví CỦA BẠN. Nếu bạn không yêu cầu thay ví, hãy phủ quyết ngay khi đề xuất vào hàng chờ. Nếu bạn vẫn giữ khóa, bạn cũng có thể rời quỹ và nhận phần của mình bất cứ lúc nào."
-                : `Khôi phục ví: cần mọi thành viên còn lại đồng ý, luôn chờ ít nhất ${formatDuration(delay)}, và chủ ví cũ có thể phủ quyết một mình trong thời gian chờ. Phần góp của họ chuyển sang ví mới.`
-            }
-          />
-        )}
-        {state === ProposalState.Active && vote === 0 && (
-          <div className="vote-actions">
-            <Notice message="Bạn chỉ được bỏ một phiếu và không thể đổi sau khi ký." />
-            {relayEnabled && (
-              <label className="check-row">
-                <input
-                  type="checkbox"
-                  checked={relayVote}
-                  onChange={(event) => setRelayChoice(event.target.checked)}
-                />
-                <span>
-                  Ký không tốn gas: máy chủ gửi phiếu hộ bạn
-                  {gas === 0n && " (ví của bạn chưa có ETH)"}
-                </span>
-              </label>
-            )}
-            <button className="primary" disabled={busy} onClick={() => castVote(true)}>
-              Đồng ý
-            </button>
-            <button className="secondary" disabled={busy} onClick={() => castVote(false)}>
-              Từ chối
-            </button>
-          </div>
-        )}
-        {state === ProposalState.Active && vote !== 0 && (
-          <Notice message="Bạn đã bỏ phiếu. Trang tự cập nhật khi các thành viên khác bỏ phiếu." />
-        )}
-        {state === ProposalState.Superseded && (
-          <Notice message="Luật quỹ (thành viên, ngưỡng duyệt hoặc chính sách) đã đổi sau khi đề xuất này được tạo, nên phiếu cũ không còn giá trị. Hãy tạo đề xuất mới nếu vẫn cần." />
-        )}
-        {state === ProposalState.Cancelled && (
-          <Notice message="Người đề xuất đã hủy đề xuất này. Nó sẽ không bao giờ được thực thi." />
-        )}
-        {state === ProposalState.Vetoed && (
-          <Notice message="Đủ số thành viên đã phủ quyết trong thời gian chờ. Đề xuất bị chặn vĩnh viễn." />
-        )}
-        {state === ProposalState.Approved && delay > 0 && (
-          <div className="vote-actions">
-            <Notice
-              message={
-                vote !== 1
-                  ? "Đề xuất đã đủ phiếu. Chỉ thành viên đã đồng ý mới xếp hàng được."
-                  : `Đề xuất đã đủ phiếu. Cần chờ ${formatDuration(delay)}: hãy xếp hàng để bắt đầu đếm ngược${recovering ? " (chủ ví bị thay có thể phủ quyết trong lúc chờ)" : policy.vetoThreshold ? " (thành viên có thể phủ quyết trong lúc chờ)" : ""}.`
-              }
-            />
-            <button className="primary" disabled={busy || vote !== 1} onClick={queueIt}>
-              Xếp hàng chờ thực thi
-            </button>
-          </div>
-        )}
-        {state === ProposalState.Queued && (
-          <div className="vote-actions">
-            <Notice
-              message={
-                !waitOver
-                  ? `Đang chờ: chưa thể thực thi tới ${date(executableAt)}. ${policy.vetoThreshold ? "Mọi thành viên có thể phủ quyết lúc này. " : ownRecovery ? "Bạn có thể phủ quyết lúc này. " : ""}Ai không đồng ý còn có thể rời quỹ và nhận phần của mình.`
-                  : vote !== 1
-                    ? "Đã hết thời gian chờ. Chỉ thành viên đã đồng ý mới thực thi được."
-                    : shortOfFunds
-                      ? `Quỹ chỉ còn ${money(fund.balance)}, chưa đủ để chi. Góp thêm vào quỹ rồi thử lại.`
-                      : changesRules(kind)
-                        ? "Đã hết thời gian chờ. Khi thực thi, mọi đề xuất khác đang mở sẽ bị thay thế."
-                        : "Đã hết thời gian chờ. Bạn đã đồng ý nên có thể thực thi một lần."
-              }
-            />
-            {(policy.vetoThreshold > 0 || ownRecovery) && !waitOver && isMember && (
-              <button className="secondary" disabled={busy || vetoedByMe} onClick={vetoIt}>
-                {vetoedByMe ? "Bạn đã phủ quyết" : "Phủ quyết đề xuất"}
-              </button>
-            )}
-            <button className="primary" disabled={executeBlocked || !waitOver} onClick={executeIt}>
-              {spends ? "Thực thi khoản chi" : "Thực thi đề xuất"}
-            </button>
-          </div>
-        )}
-        {state === ProposalState.Approved && delay === 0 && (
-          <div className="vote-actions">
-            <Notice
-              message={
-                vote !== 1
-                  ? "Đề xuất đã đủ phiếu. Chỉ thành viên đã bỏ phiếu đồng ý mới có thể thực thi."
-                  : shortOfFunds
-                    ? `Quỹ chỉ còn ${money(fund.balance)}, chưa đủ để chi. Góp thêm vào quỹ rồi thử lại.`
-                    : changesRules(kind)
-                      ? "Đề xuất đã đủ phiếu. Khi thực thi, mọi đề xuất khác đang mở sẽ bị thay thế."
-                      : "Đề xuất đã đủ phiếu. Bạn đã đồng ý nên có thể thực thi một lần."
-              }
-            />
-            <button className="primary" disabled={executeBlocked} onClick={executeIt}>
-              {spends ? "Thực thi khoản chi" : "Thực thi đề xuất"}
-            </button>
-          </div>
-        )}
-        {canCancel && (
-          <div className="button-row">
-            <button className="text-button" disabled={busy} onClick={cancelIt}>
-              Hủy đề xuất này (chỉ người đề xuất)
-            </button>
-          </div>
-        )}
-        {localDemo && (state === ProposalState.Active || state === ProposalState.Queued) && (
-          <div className="demo-tools">
-            <span>Công cụ trình bày (chỉ có trên Anvil cục bộ)</span>
-            {state === ProposalState.Active && (
-              <button
-                className="text-button"
-                disabled={busy}
-                onClick={() =>
-                  run(async () => {
-                    const ok = await askConfirm({
-                      title: "Tua thời gian tới sau hạn bỏ phiếu?",
-                      message:
-                        "Đồng hồ của blockchain cục bộ sẽ nhảy qua hạn của đề xuất này. Mọi đề xuất đang mở có hạn sớm hơn cũng sẽ hết hạn. Không thể làm điều này trên mạng thật.",
-                      confirmLabel: "Tua thời gian",
-                    });
-                    if (!ok) return;
-                    await skipPastDeadline(value.proposal.deadline);
-                    setStatus("Đã tua thời gian. Đề xuất chưa đủ phiếu nên đã hết hạn.");
-                  })
-                }
-              >
-                ⏩ Tua tới sau hạn bỏ phiếu
-              </button>
-            )}
-            {state === ProposalState.Queued && !waitOver && (
-              <button
-                className="text-button"
-                disabled={busy}
-                onClick={() =>
-                  run(async () => {
-                    await skipSeconds(Number(executableAt - chainNow) + 1);
-                    setStatus("Đã tua thời gian tới hết thời gian chờ.");
-                  })
-                }
-              >
-                ⏩ Tua tới hết thời gian chờ
-              </button>
-            )}
-          </div>
-        )}
-        <TxProgress stage={tx?.stage ?? null} label={tx?.label} />
-        {status && <Notice message={status} kind="success" />}
-        {error && <Notice message={error} kind="error" />}
-      </section>
-      <EvidencePanel fund={address} id={id} wallet={wallet} isMember={isMember} nameOf={nameOf} />
-      <section className="card form-card">
-        <h2>Phiếu của từng thành viên</h2>
-        <p>Đọc trực tiếp từ contract và tự cập nhật. Phiếu đã bỏ không thể thay đổi.</p>
-        <div className="member-list">
-          {ballots.map((ballot) => (
-            <div className="member-row" key={ballot.member}>
-              <div>
-                <strong>
-                  {nameOf(ballot.member)}
-                  {ballot.member.toLowerCase() === wallet.address.toLowerCase() && " (bạn)"}
-                </strong>
-                <small title={ballot.member}>{shortAddress(ballot.member)}</small>
+          {state === ProposalState.Queued && policy.vetoThreshold > 0 && (
+            <div
+              className="vote-meter veto-meter"
+              role="img"
+              aria-label={`${vetoes} of ${vetoLimit} vetoes`}
+            >
+              <div className="vote-meter-bar">
+                <span style={{ width: `${Math.min(100, (vetoes / vetoLimit) * 100)}%` }} />
               </div>
-              <span
-                className={`pill ${ballot.vote === 1 ? "green" : ballot.vote === 2 ? "red" : "gray"}`}
-              >
-                {ballot.vote === 1
-                  ? "✓ Đồng ý"
-                  : ballot.vote === 2
-                    ? "✕ Từ chối"
-                    : "○ Chưa bỏ phiếu"}
-              </span>
+              <small>
+                {vetoes} / {vetoLimit} vetoes to block
+              </small>
             </div>
-          ))}
-        </div>
-      </section>
+          )}
+          <div className="review-grid">
+            {recovering && (
+              <>
+                <span>New wallet</span>
+                <strong>
+                  {shortAddress(addressOfValue(value.proposal.amount))}
+                  <br />
+                  <ExplorerLink type="address" value={addressOfValue(value.proposal.amount)}>
+                    {addressOfValue(value.proposal.amount)}
+                  </ExplorerLink>
+                </strong>
+              </>
+            )}
+            {kind !== Kind.SetThreshold && kind !== Kind.SetPolicy && (
+              <>
+                <span>
+                  {spends ? "Recipient" : recovering ? "Approver being replaced" : "Approver"}
+                </span>
+                <strong>
+                  {nameOf(value.proposal.recipient)}
+                  <br />
+                  <ExplorerLink type="address" value={value.proposal.recipient}>
+                    {value.proposal.recipient}
+                  </ExplorerLink>
+                </strong>
+              </>
+            )}
+            <span>Proposed by</span>
+            <strong>{nameOf(value.proposal.proposer)}</strong>
+            <span>Voting deadline</span>
+            <strong>
+              {date(value.proposal.deadline)}
+              {state === ProposalState.Active &&
+                chainNow > 0n &&
+                ` · ${remaining(value.proposal.deadline, chainNow)}`}
+            </strong>
+            {state === ProposalState.Queued && (
+              <>
+                <span>Executable after</span>
+                <strong className="countdown">
+                  {date(executableAt)}
+                  {chainNow > 0n && ` · ${remaining(executableAt, chainNow, "ready")}`}
+                </strong>
+              </>
+            )}
+            <span>Your vote</span>
+            <strong>{vote === 1 ? "Approve" : vote === 2 ? "Reject" : "Not voted"}</strong>
+          </div>
+          {recovering && (
+            <Notice
+              message={
+                ownRecovery
+                  ? "This proposal replaces YOUR wallet. If you did not request it, veto it during the waiting period."
+                  : `Wallet replacement requires the other approvers' agreement and a waiting period of at least ${formatDuration(delay)}. The old wallet can veto during that period.`
+              }
+            />
+          )}
+          {state === ProposalState.Active && isMember && vote === 0 && (
+            <div className="vote-actions">
+              {relayEnabled && (
+                <label className="check-row">
+                  <input
+                    type="checkbox"
+                    checked={relayVote}
+                    onChange={(event) => setRelayChoice(event.target.checked)}
+                  />
+                  <span>
+                    Sponsor the network fee
+                    {gas === 0n && "(your wallet has no test ETH)"}
+                  </span>
+                </label>
+              )}
+              <button
+                className="primary"
+                disabled={busy || requestBlocked}
+                onClick={() => castVote(true)}
+              >
+                Approve
+              </button>
+              <button className="secondary" disabled={busy} onClick={() => castVote(false)}>
+                Reject
+              </button>
+            </div>
+          )}
+          {state === ProposalState.Active && !isMember && (
+            <Notice message="Only fund approvers can vote." />
+          )}
+          {state === ProposalState.Active && vote !== 0 && (
+            <Notice message="Your vote is recorded." />
+          )}
+          {state === ProposalState.Superseded && (
+            <Notice message="The approvers or approval rules changed after this proposal was created. Create a new proposal to proceed." />
+          )}
+          {state === ProposalState.Cancelled && (
+            <Notice message="The proposer cancelled this proposal. It cannot be executed." />
+          )}
+          {state === ProposalState.Vetoed && (
+            <Notice message="Enough vetoes were received. This proposal is permanently blocked." />
+          )}
+          {state === ProposalState.Approved && delay > 0 && (
+            <div className="vote-actions">
+              <Notice
+                message={
+                  vote !== 1
+                    ? "Approved. An approver who voted to approve must queue it."
+                    : `Approved. Waiting period: ${formatDuration(delay)}. Queue the proposal to start the countdown${recovering ? " (the old wallet can veto)" : policy.vetoThreshold ? " (approvers can veto)" : ""}.`
+                }
+              />
+              <button
+                className="primary"
+                disabled={busy || vote !== 1 || requestBlocked}
+                onClick={queueIt}
+              >
+                Start waiting period
+              </button>
+            </div>
+          )}
+          {state === ProposalState.Queued && (
+            <div className="vote-actions">
+              <Notice
+                message={
+                  !waitOver
+                    ? `Waiting: cannot execute before ${date(executableAt)}. ${policy.vetoThreshold ? "Approvers can veto now. " : ownRecovery ? "You can veto now. " : ""}Review the proposal before the waiting period ends.`
+                    : vote !== 1
+                      ? "The waiting period has ended. An approver who voted to approve can execute it."
+                      : shortOfFunds
+                        ? `The fund has ${money(fund.balance)}, which is not enough. Add funds and try again.`
+                        : changesRules(kind)
+                          ? "The waiting period has ended. Executing this rule change invalidates other open proposals."
+                          : "The waiting period has ended. You can execute this proposal once."
+                }
+              />
+              {(policy.vetoThreshold > 0 || ownRecovery) && !waitOver && isMember && (
+                <button className="secondary" disabled={busy || vetoedByMe} onClick={vetoIt}>
+                  {vetoedByMe ? "You have vetoed" : "Veto proposal"}
+                </button>
+              )}
+              <button
+                className="primary"
+                disabled={executeBlocked || !waitOver}
+                onClick={executeIt}
+              >
+                {spends ? "Send payment" : "Execute proposal"}
+              </button>
+            </div>
+          )}
+          {state === ProposalState.Approved && delay === 0 && (
+            <div className="vote-actions">
+              <Notice
+                message={
+                  vote !== 1
+                    ? "Approved. An approver who voted to approve can execute it."
+                    : shortOfFunds
+                      ? `The fund has ${money(fund.balance)}, which is not enough. Add funds and try again.`
+                      : changesRules(kind)
+                        ? "Approved. Executing this rule change invalidates other open proposals."
+                        : "Approved. You can execute this proposal once."
+                }
+              />
+              <button className="primary" disabled={executeBlocked} onClick={executeIt}>
+                {spends ? "Send payment" : "Execute proposal"}
+              </button>
+            </div>
+          )}
+          {canCancel && (
+            <div className="button-row">
+              <button className="text-button" disabled={busy} onClick={cancelIt}>
+                Cancel proposal
+              </button>
+            </div>
+          )}
+          <TxProgress stage={tx?.stage ?? null} label={tx?.label} />
+          {status && <Notice message={status} kind="success" />}
+          {error && <Notice message={error} kind="error" />}
+        </section>
+      </div>
     </div>
   );
 }

@@ -131,7 +131,7 @@ export async function syncAllFunds(app: FastifyInstance) {
       }
     }
   } catch (error) {
-    app.log.error({ error }, "Không thể đồng bộ sự kiện blockchain");
+    app.log.error({ error }, "Could not sync blockchain activity");
   }
 }
 
@@ -167,14 +167,14 @@ export function registerHistoryRoutes(app: FastifyInstance) {
           before.length > 32 ||
           !/^(0|[1-9]\d*):(0|[1-9]\d*)$/.test(before))
       )
-        throw new ClientError("Vị trí lịch sử không hợp lệ");
+        throw new ClientError("Invalid activity cursor");
       const [beforeBlock, beforeIndex] = before?.split(":") ?? [];
       if (
         beforeBlock !== undefined &&
         beforeIndex !== undefined &&
         (BigInt(beforeBlock) > 9_223_372_036_854_775_807n || BigInt(beforeIndex) > 2_147_483_647n)
       )
-        throw new ClientError("Vị trí lịch sử không hợp lệ");
+        throw new ClientError("Invalid activity cursor");
       const { fund } = await requireFundMember(request, request.params.address);
       const address = fund.toLowerCase();
       // Serve fresh data when the node answers quickly; fall back to what is indexed otherwise.

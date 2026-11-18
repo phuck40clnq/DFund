@@ -2,7 +2,7 @@
   "name": "dfund",
   "version": "0.0.1",
   "private": true,
-  "description": "DFund — nền tảng quỹ cộng đồng phi tập trung (đồ án môn Công Nghệ Blockchain).",
+  "description": "DFund - shared decisions and transparent spending for organizations and communities.",
   "type": "module",
   "packageManager": "pnpm@11.20.0",
   "engines": {
@@ -17,6 +17,7 @@
   },
   "scripts": {
     "demo": "node scripts/demo.mjs",
+    "demo:share": "node scripts/share.mjs",
     "demo:reset": "node scripts/demo-reset.mjs",
     "demo:stop": "node scripts/demo-stop.mjs",
     "test:local": "node scripts/demo.mjs --smoke",
@@ -26,15 +27,17 @@
     "build": "pnpm -r --if-present build",
     "typecheck": "pnpm -r --if-present typecheck",
     "lint": "eslint . && pnpm --filter @dfund/web lint",
-    "lint:contracts": "cd contracts && forge fmt --check",
-    "fmt:contracts": "cd contracts && forge fmt",
+    "lint:contracts": "node scripts/forge.mjs fmt --check",
+    "fmt:contracts": "node scripts/forge.mjs fmt",
     "format": "prettier --write --ignore-unknown apps packages infra scripts .github \"*.{json,yaml,js}\"",
     "format:check": "prettier --check --ignore-unknown apps packages infra scripts .github \"*.{json,yaml,js}\"",
     "test": "pnpm -r --if-present test",
-    "test:contracts": "cd contracts && forge test",
-    "check": "pnpm typecheck && pnpm lint && pnpm lint:contracts && pnpm format:check && pnpm test && pnpm test:contracts && pnpm build",
+    "test:contracts": "node scripts/forge.mjs test",
+    "check": "node scripts/check.mjs",
     "dev:backend": "pnpm --filter @dfund/backend dev",
-    "dev:web": "pnpm --filter @dfund/web dev"
+    "dev:web": "pnpm --filter @dfund/web dev",
+    "deploy:check": "pnpm --filter @dfund/backend deploy:check",
+    "deploy:verify": "pnpm --filter @dfund/backend deploy:verify"
   },
   "devDependencies": {
     "@commitlint/cli": "^21.2.3",

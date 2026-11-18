@@ -46,7 +46,7 @@ export function PolicyEditor({
     : [...waitOptions, value.timelock].sort((a, b) => a - b);
   return (
     <div className="policy-editor">
-      <div className="filter-row" role="group" aria-label="Mẫu chính sách">
+      <div className="filter-row" role="group" aria-label="Approval policy">
         {presetIds.map((id) => (
           <button
             key={id}
@@ -61,33 +61,30 @@ export function PolicyEditor({
           </button>
         ))}
       </div>
-      <small className="field-help">
-        {activePreset
-          ? policyPresetLabels[activePreset].hint
-          : "Đang dùng cấu hình tùy chỉnh. Chọn một mẫu ở trên để đặt lại."}
-      </small>
       <label>
-        Khoản chi lớn là khoản vượt bao nhiêu % số dư quỹ
+        Large-payment threshold
         <select
           disabled={disabled}
           value={value.largeSpendBps}
           onChange={(event) => set({ largeSpendBps: Number(event.target.value) })}
         >
-          <option value={0}>Không phân tầng (mọi khoản như nhau)</option>
+          <option value={0}>Same approvals for all payments</option>
           {[500, 1000, 2000, 3000, 5000, 7500].map((bps) => (
             <option key={bps} value={bps}>
-              Trên {bps / 100}% số dư
+              Over {bps / 100}% of the balance
             </option>
           ))}
           {value.largeSpendBps !== 0 &&
             ![500, 1000, 2000, 3000, 5000, 7500].includes(value.largeSpendBps) && (
-              <option value={value.largeSpendBps}>Trên {value.largeSpendBps / 100}% số dư</option>
+              <option value={value.largeSpendBps}>
+                Over {value.largeSpendBps / 100}% of the balance
+              </option>
             )}
         </select>
       </label>
       {value.largeSpendBps !== 0 && (
         <label>
-          Phiếu cần cho khoản chi lớn và mọi thay đổi luật quỹ
+          Approvals for large payments and rule changes
           <select
             disabled={disabled}
             value={value.largeThreshold}
@@ -98,14 +95,14 @@ export function PolicyEditor({
               (_, offset) => threshold + offset,
             ).map((count) => (
               <option key={count} value={count}>
-                {count} / {members} phiếu{count === members ? " (tất cả)" : ""}
+                {count} / {members} votes{count === members ? " (everyone)" : ""}
               </option>
             ))}
           </select>
         </label>
       )}
       <label>
-        Thời gian chờ sau khi đủ phiếu
+        Waiting period
         <select
           disabled={disabled}
           value={value.timelock}
@@ -113,27 +110,23 @@ export function PolicyEditor({
         >
           {waits.map((seconds) => (
             <option key={seconds} value={seconds}>
-              {seconds === 0
-                ? "Không chờ, chi ngay khi đủ phiếu"
-                : seconds === 60
-                  ? "1 phút (chỉ để thử nghiệm)"
-                  : formatDuration(seconds)}
+              {seconds === 0 ? "None" : seconds === 60 ? "1 minute" : formatDuration(seconds)}
             </option>
           ))}
         </select>
       </label>
       {value.timelock !== 0 && (
         <label>
-          Số phiếu phủ quyết đủ để chặn một đề xuất đang chờ
+          Vetoes required
           <select
             disabled={disabled}
             value={value.vetoThreshold}
             onChange={(event) => set({ vetoThreshold: Number(event.target.value) })}
           >
-            <option value={0}>Không có quyền phủ quyết</option>
+            <option value={0}>Disabled</option>
             {Array.from({ length: members }, (_, index) => index + 1).map((count) => (
               <option key={count} value={count}>
-                {count} / {members} thành viên
+                {count} / {members} approvers
               </option>
             ))}
           </select>
@@ -142,11 +135,14 @@ export function PolicyEditor({
       {problem ? (
         <Notice message={problem} kind="error" />
       ) : (
-        <ul className="policy-lines">
-          {describePolicy(value, members, threshold).map((line) => (
-            <li key={line}>{line}</li>
-          ))}
-        </ul>
+        <details className="rule-summary">
+          <summary>Rule summary</summary>
+          <ul className="policy-lines">
+            {describePolicy(value, members, threshold).map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ul>
+        </details>
       )}
     </div>
   );

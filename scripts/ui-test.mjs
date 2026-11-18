@@ -1,45 +1,29 @@
-import { spawn, spawnSync } from "node:child_process";
+import { spawn } from "node:child_process";
 import { resolve } from "node:path";
-
-// Starts a clean demo stack, drives it with a real browser (apps/web/e2e/ui.test.mjs), stops it.
+import { readFileSync } from "node:fs";
+import { parseShareOrigin } from "./share-config.mjs";
+// Uses a running local app or shared HTTPS origin. Adds test data; never resets it.
 const root = resolve(import.meta.dirname, "..");
-const windows = process.platform === "win32";
-const node = process.execPath;
-
-spawnSync(node, [resolve(root, "scripts/demo-reset.mjs")], { stdio: "inherit" });
-const stack = spawn(node, [resolve(root, "scripts/demo.mjs")], {
-  cwd: root,
-  stdio: ["ignore", "pipe", "inherit"],
-});
-let ready = false;
-stack.stdout.on("data", (chunk) => {
-  const text = chunk.toString();
-  if (process.env.UI_TEST_VERBOSE) process.stdout.write(text);
-  if (text.includes("DFund demo is ready")) ready = true;
-});
-const exited = new Promise((done) => stack.once("exit", () => done("exit")));
-
-let code = 1;
 try {
-  const started = Date.now();
-  while (!ready) {
-    if (stack.exitCode !== null) throw new Error("Demo stack stopped during startup");
-    if (Date.now() - started > 240_000) throw new Error("Demo stack did not become ready");
-    await new Promise((wait) => setTimeout(wait, 500));
+  const base =
+    process.env.UI_BASE ??
+    (process.argv.includes("--share")
+      ? parseShareOrigin(JSON.parse(readFileSync(resolve(root, ".demo/share.json"), "utf8")).origin)
+      : "http://127.0.0.1:5173");
+  for (const suite of ["auth", "v2"]) {
+    console.log(`\nRunning ${suite} browser checks`);
+    const child = spawn(process.execPath, [resolve(root, `apps/web/e2e/${suite}.test.mjs`)], {
+      cwd: root,
+      stdio: "inherit",
+      env: { ...process.env, UI_BASE: base },
+    });
+    const code = await new Promise((resolveExit, reject) => {
+      child.once("error", reject);
+      child.once("exit", resolveExit);
+    });
+    if (code !== 0) throw new Error(`${suite} browser checks failed (exit ${code}).`);
   }
-  // Asynchronous on purpose: the stack's stdout is a pipe, and a blocked event loop stops us
-  // reading it, which fills the pipe and freezes Anvil mid-request.
-  const test = spawn(
-    windows ? "pnpm.cmd" : "pnpm",
-    ["--filter", "@dfund/web", "exec", "node", "e2e/ui.test.mjs"],
-    { cwd: root, stdio: "inherit", shell: windows },
-  );
-  code = await new Promise((done) => test.once("exit", (status) => done(status ?? 1)));
 } catch (error) {
   console.error(error.message);
-} finally {
-  stack.kill();
-  await Promise.race([exited, new Promise((wait) => setTimeout(wait, 4000))]);
-  spawnSync(node, [resolve(root, "scripts/demo-stop.mjs")], { stdio: "inherit" });
+  process.exitCode = 1;
 }
-process.exit(code);

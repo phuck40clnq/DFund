@@ -36,26 +36,26 @@ test("addresses are checksummed and malformed ones are a client error", () => {
 });
 
 test("text is trimmed and length-checked", () => {
-  assert.equal(textOf("  Quỹ lớp  ", 2, 80, "Tên quỹ"), "Quỹ lớp");
+  assert.equal(textOf("Class fund", 2, 80, "Fund name"), "Class fund");
   assert.equal(
-    status(() => textOf(" a ", 2, 80, "Tên quỹ")),
+    status(() => textOf(" a ", 2, 80, "Fund name")),
     400,
   );
   assert.equal(
-    status(() => textOf("x".repeat(81), 2, 80, "Tên quỹ")),
+    status(() => textOf("x".repeat(81), 2, 80, "Fund name")),
     400,
   );
   assert.equal(
-    status(() => textOf(42, 2, 80, "Tên quỹ")),
+    status(() => textOf(42, 2, 80, "Fund name")),
     400,
   );
 });
 
 test("numbers must be integers within range", () => {
-  assert.equal(numberOf(3600, 3600, 86400, "Thời hạn"), 3600);
+  assert.equal(numberOf(3600, 3600, 86400, "Legacy shared fund"), 3600);
   for (const value of [3599, 86401, 1.5, "3600", null]) {
     assert.equal(
-      status(() => numberOf(value, 3600, 86400, "Thời hạn")),
+      status(() => numberOf(value, 3600, 86400, "Legacy shared fund")),
       400,
     );
   }
@@ -63,28 +63,28 @@ test("numbers must be integers within range", () => {
 
 test("hex values need the exact byte length", () => {
   const txHash = `0x${"ab".repeat(32)}`;
-  assert.equal(hexOf(txHash, 32, "Hash giao dịch"), txHash);
+  assert.equal(hexOf(txHash, 32, "Transaction hash"), txHash);
   assert.equal(
-    status(() => hexOf(`0x${"ab".repeat(31)}`, 32, "Hash giao dịch")),
+    status(() => hexOf(`0x${"ab".repeat(31)}`, 32, "Transaction hash")),
     400,
   );
   assert.equal(
-    status(() => hexOf(`0x${"zz".repeat(32)}`, 32, "Hash giao dịch")),
+    status(() => hexOf(`0x${"zz".repeat(32)}`, 32, "Transaction hash")),
     400,
   );
 });
 
 test("a malformed id is reported as not found instead of reaching the database", () => {
   assert.equal(
-    uuidOf("3F2504E0-4F89-11D3-9A0C-0305E82C3301", "Không tìm thấy"),
+    uuidOf("3F2504E0-4F89-11D3-9A0C-0305E82C3301", "Not found"),
     "3f2504e0-4f89-11d3-9a0c-0305e82c3301",
   );
   assert.equal(
-    status(() => uuidOf("abc", "Không tìm thấy")),
+    status(() => uuidOf("abc", "Not found")),
     404,
   );
   assert.equal(
-    status(() => uuidOf("'; DROP TABLE drafts; --", "Không tìm thấy")),
+    status(() => uuidOf("'; DROP TABLE drafts; --", "Not found")),
     404,
   );
 });
