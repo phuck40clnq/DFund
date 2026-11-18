@@ -272,12 +272,10 @@ function App() {
               required
               disabled={busy}
             />
-            <small>Username: 3-30 English letters, numbers or underscores.</small>
+            <small>Username: 3-30 characters (a-z, A-Z, 0-9, _).</small>
           </>
         )}
-        <small id="password-requirements">
-          Password: 8-128 characters. Use English letters, numbers, spaces or symbols.
-        </small>
+        <small id="password-requirements">Password: 8-128 characters.</small>
         {error && <p role="alert">{error}</p>}
         <button className="primary" disabled={busy}>
           {busy ? "Please wait..." : mode === "login" ? "Sign in" : "Create account"}

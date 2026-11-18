@@ -399,14 +399,17 @@ export function FundPage({ wallet }: { wallet: EvmWallet }) {
         <div className="fund-overview">
           <section className="card form-card fund-contribute">
             <h2>Contribute</h2>
-            <p>
-              Your wallet: <strong>{money(walletBalance)}</strong> · Gas:{" "}
-              {localDemo
-                ? "Provided automatically"
-                : gasBalance === 0n
-                  ? "No test ETH"
-                  : "Test ETH available"}
-            </p>
+            <div className="fund-wallet">
+              <p>
+                Your wallet: <strong>{money(walletBalance)}</strong> · Gas:{" "}
+                {localDemo
+                  ? "Provided automatically"
+                  : gasBalance === 0n
+                    ? "No test ETH"
+                    : "Test ETH available"}
+              </p>
+              {fund.treasury && <TestFunding onFunded={refresh} disabled={busy} />}
+            </div>
             <label>
               Amount (tUSD)
               <input
@@ -479,7 +482,6 @@ export function FundPage({ wallet }: { wallet: EvmWallet }) {
             >
               {busy ? "Processing…" : "Contribute"}
             </button>
-            {fund.treasury && <TestFunding onFunded={refresh} />}
             {!localDemo && gasBalance === 0n && (
               <p className="field-help">
                 Test ETH is needed for contributions and proposal transactions.{" "}

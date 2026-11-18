@@ -138,9 +138,7 @@ export function Home() {
                 <div className="fund-card-top">
                   <FundArt seed={fund.fund_address ?? fund.id} />
                   <h3>{fundDisplayName(fund.name)}</h3>
-                  <span className={fund.fund_address ? "fund-status" : "pill amber"}>
-                    {fund.fund_address ? "Active" : "Draft"}
-                  </span>
+                  <span className="fund-status">{fund.fund_address ? "Active" : "Draft"}</span>
                 </div>
                 {fundDisplayDescription(fund.description) && (
                   <div className="fund-card-copy">

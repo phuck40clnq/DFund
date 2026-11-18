@@ -1,16 +1,23 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { api, json } from "../api";
 import { Notice } from "../ui";
 
-export function TestFunding({ onFunded }: { onFunded: () => Promise<void> }) {
+export function TestFunding({
+  onFunded,
+  disabled = false,
+}: {
+  onFunded: () => Promise<void>;
+  disabled?: boolean;
+}) {
+  const panelId = useId();
+  const [open, setOpen] = useState(false);
   const [amount, setAmount] = useState(100),
-    [scenario, setScenario] = useState("success"),
     [status, setStatus] = useState(""),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
   const [key, setKey] = useState<string | null>(null);
   async function topUp() {
-    if (busy) return;
+    if (busy || disabled) return;
     setBusy(true);
     setError("");
     try {
@@ -18,7 +25,7 @@ export function TestFunding({ onFunded }: { onFunded: () => Promise<void> }) {
       setKey(paymentKey);
       const result = await api<{ status: string }>("/test-funding", {
         method: "POST",
-        body: json({ key: paymentKey, amount, scenario }),
+        body: json({ key: paymentKey, amount, scenario: "success" }),
       });
       setStatus(result.status);
       if (result.status === "credited") {
@@ -32,73 +39,68 @@ export function TestFunding({ onFunded }: { onFunded: () => Promise<void> }) {
     }
   }
   return (
-    <details className="test-funding">
-      <summary>Add test tokens</summary>
-      <p>Simulated payment. No card is charged.</p>
-      <label>
-        Amount (tUSD)
-        <select
-          value={amount}
-          disabled={busy || key !== null}
-          onChange={(e) => {
-            setAmount(Number(e.target.value));
-            setStatus("");
-          }}
-        >
-          {[50, 100, 250, 500].map((value) => (
-            <option key={value} value={value}>
-              {value} tUSD
-            </option>
-          ))}
-        </select>
-      </label>
-      <p className="muted">Demo card · 4242</p>
-      <details>
-        <summary>Test a payment scenario</summary>
+    <div className="wallet-token-tools">
+      <button
+        type="button"
+        className="text-button add-token-toggle"
+        aria-expanded={open}
+        aria-controls={panelId}
+        disabled={disabled || busy}
+        onClick={() => setOpen(!open)}
+      >
+        Add token
+      </button>
+      <div id={panelId} className="wallet-token-panel" hidden={!open}>
+        <p className="field-help">Add test tUSD to your wallet.</p>
         <label>
-          Result
+          Tokens to add (tUSD)
           <select
-            value={scenario}
-            disabled={busy || key !== null}
-            onChange={(e) => setScenario(e.target.value)}
-          >
-            <option value="success">Success</option>
-            <option value="declined">Declined</option>
-            <option value="pending">Pending</option>
-          </select>
-        </label>
-      </details>
-      {status && (
-        <Notice
-          kind={status === "credited" ? "success" : "info"}
-          message={
-            status === "credited"
-              ? "Test tokens added to your wallet."
-              : status === "declined"
-                ? "Demo payment declined. No tokens were added."
-                : "Demo payment is pending. No tokens have been added."
-          }
-        />
-      )}{" "}
-      {error && <Notice kind="error" message={error} />}
-      <div className="button-row">
-        <button type="button" className="secondary" disabled={busy} onClick={topUp}>
-          {busy ? "Processing…" : key ? "Retry payment" : "Add test tokens"}
-        </button>
-        {key && !busy && (
-          <button
-            className="text-button"
-            type="button"
-            onClick={() => {
-              setKey(null);
+            value={amount}
+            disabled={disabled || busy || key !== null}
+            onChange={(e) => {
+              setAmount(Number(e.target.value));
               setStatus("");
-              setError("");
             }}
           >
-            Start a new test
-          </button>
+            {[50, 100, 250, 500].map((value) => (
+              <option key={value} value={value}>
+                {value} tUSD
+              </option>
+            ))}
+          </select>
+        </label>
+        {status && (
+          <Notice
+            kind={status === "credited" ? "success" : "info"}
+            message={
+              status === "credited"
+                ? "Test tokens added to your wallet."
+                : status === "declined"
+                  ? "Demo payment declined. No tokens were added."
+                  : "Demo payment is pending. No tokens have been added."
+            }
+          />
         )}
+        {error && <Notice kind="error" message={error} />}
+        <div className="button-row">
+          <button type="button" className="secondary" disabled={disabled || busy} onClick={topUp}>
+            {busy ? "Adding…" : key ? "Retry" : "Add tokens"}
+          </button>
+          {key && !busy && (
+            <button
+              className="text-button"
+              type="button"
+              onClick={() => {
+                setKey(null);
+                setStatus("");
+                setError("");
+              }}
+            >
+              Start again
+            </button>
+          )}
+        </div>
       </div>
-    </details>
+    </div>
   );
 }

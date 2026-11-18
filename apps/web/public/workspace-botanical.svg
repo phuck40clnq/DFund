@@ -4,38 +4,40 @@
       <stop stop-color="#d6e3c8" stop-opacity=".6"/>
       <stop offset="1" stop-color="#eef1e6" stop-opacity="0"/>
     </linearGradient>
-    <path id="leaf" d="M0 0C-38-8-63-40-57-78C-17-69 6-37 0 0Z"/>
+    <g id="leaf-and-stalk">
+      <path d="M0 0H20" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+      <path d="M18 0C40-25 78-27 106 0C78 27 40 25 18 0Z" fill="currentColor"/>
+    </g>
   </defs>
   <path fill="url(#wash)" d="M0 0h1600v1000H0z"/>
-  <g opacity=".16">
+  <g opacity=".16" color="#7c9a66">
     <g stroke="#6d8b59" stroke-width="2" stroke-linecap="round">
-      <path d="M1625-35C1500 58 1504 211 1609 390"/>
-      <path d="M1536 77 1480 37M1527 142 1590 93M1537 209 1481 169M1562 274 1625 230"/>
+      <path d="M1625-35C1584-4 1548 35 1536 77C1530 98 1527 121 1527 142C1527 166 1530 190 1537 209C1544 235 1555 255 1562 274C1578 310 1594 357 1609 390"/>
     </g>
-    <g fill="#7c9a66">
-      <use href="#leaf" transform="translate(1480 37) rotate(-32) scale(1.3)"/>
-      <use href="#leaf" transform="translate(1533 89) rotate(76) scale(1.1)"/>
-      <use href="#leaf" transform="translate(1590 93) rotate(108) scale(1.3)"/>
-      <use href="#leaf" transform="translate(1526 146) rotate(-24) scale(1.05)"/>
-      <use href="#leaf" transform="translate(1481 169) rotate(-40) scale(1.2)"/>
-      <use href="#leaf" transform="translate(1542 220) rotate(95) scale(1.3)"/>
-      <use href="#leaf" transform="translate(1572 295) rotate(-18) scale(1.1)"/>
+    <g>
+      <use href="#leaf-and-stalk" transform="translate(1536 77) rotate(-145) scale(1.15)"/>
+      <use href="#leaf-and-stalk" transform="translate(1536 77) rotate(-55)"/>
+      <use href="#leaf-and-stalk" transform="translate(1527 142) rotate(-155)"/>
+      <use href="#leaf-and-stalk" transform="translate(1527 142) rotate(-35) scale(1.1)"/>
+      <use href="#leaf-and-stalk" transform="translate(1537 209) rotate(-150) scale(1.15)"/>
+      <use href="#leaf-and-stalk" transform="translate(1537 209) rotate(-30)"/>
+      <use href="#leaf-and-stalk" transform="translate(1562 274) rotate(-145)"/>
+      <use href="#leaf-and-stalk" transform="translate(1562 274) rotate(-30) scale(1.1)"/>
     </g>
   </g>
-  <g opacity=".12">
+  <g opacity=".12" color="#8ba372">
     <g stroke="#789363" stroke-width="2" stroke-linecap="round">
-      <path d="M-35 185C92 286 81 442-16 626"/>
-      <path d="m44 289 48-39M61 361 49 336M50 438 107 403M23 511 6 475"/>
+      <path d="M-35 185C4 216 32 253 44 289C55 313 61 337 61 361C61 389 57 413 50 438C44 466 35 489 23 511C10 551-4 591-16 626"/>
     </g>
-    <g fill="#8ba372">
-      <use href="#leaf" transform="translate(92 250) rotate(96)"/>
-      <use href="#leaf" transform="translate(44 293) rotate(-24) scale(1.2)"/>
-      <use href="#leaf" transform="translate(61 363) rotate(120) scale(1.3)"/>
-      <use href="#leaf" transform="translate(49 336) rotate(-45)"/>
-      <use href="#leaf" transform="translate(107 403) rotate(100) scale(1.1)"/>
-      <use href="#leaf" transform="translate(41 462) rotate(-42) scale(1.2)"/>
-      <use href="#leaf" transform="translate(23 511) rotate(110) scale(1.15)"/>
-      <use href="#leaf" transform="translate(6 475) rotate(-32)"/>
+    <g>
+      <use href="#leaf-and-stalk" transform="translate(44 289) rotate(-145)"/>
+      <use href="#leaf-and-stalk" transform="translate(44 289) rotate(-35)"/>
+      <use href="#leaf-and-stalk" transform="translate(61 361) rotate(-155) scale(.9)"/>
+      <use href="#leaf-and-stalk" transform="translate(61 361) rotate(-25) scale(1.1)"/>
+      <use href="#leaf-and-stalk" transform="translate(50 438) rotate(-150)"/>
+      <use href="#leaf-and-stalk" transform="translate(50 438) rotate(-30) scale(1.05)"/>
+      <use href="#leaf-and-stalk" transform="translate(23 511) rotate(-145)"/>
+      <use href="#leaf-and-stalk" transform="translate(23 511) rotate(-25)"/>
     </g>
   </g>
 </svg>

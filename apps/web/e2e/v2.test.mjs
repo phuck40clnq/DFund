@@ -144,8 +144,8 @@ try {
     orgPath,
   );
   await clickText(page, "button", "Overview");
-  await clickText(page, "summary", "Add test tokens");
-  await clickText(page, "button", "Add test tokens");
+  await clickText(page, "button", "Add token");
+  await clickText(page, "button", "Add tokens");
   await waitText(page, "Test tokens added to your wallet.");
   await fill(page, "Amount (tUSD)", "80");
   await clickText(page, "button", "Contribute");

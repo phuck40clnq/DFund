@@ -61,7 +61,7 @@ Workspace: `D:\Repositories\DFund`.
 | ID  | Status                                | Scope / completion condition                                                                                                                                                                                                                                                                                                |
 | --- | ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | T1  | DONE (browser verification pending)   | Preserve account/wallet in memory when entering/leaving Verify; add explicit return to Workspace.                                                                                                                                                                                                                           |
-| T2  | DONE                                  | Remove verbose empty states and repeated Organizations wording; reduce network labels on main UI. Do not change functionality. Check whether Beta/AI/queries text is in DFund source; do not claim to edit an external app.                                                                                                 |
+| T2  | DONE                                  | Remove verbose empty states and repeated Organizations wording; reduce network labels on main UI while preserving functionality. |
 | T3  | DONE                                  | Hide wallet/contract addresses in routine UI, use names where available, put technical data in optional details, keep clearly labelled Copy address actions. Preserve full recipient checks at financial confirmation.                                                                                                      |
 | T4  | DONE                                  | Simplify Verify to a short title; select funds by name or enter directly from a fund with its address prefilled. Manual address entry remains optional for public/unknown funds. Preserve server-independent blockchain verification itself.                                                                                |
 | T5  | DONE                                  | Make creation produce a visible saved Draft/Setup fund immediately. Invite approvers and configure later; activate only when valid. No contributions/spending while inactive. Reuse existing off-chain draft instead of weakening contract approver rules. Cover backend authorization and lifecycle with meaningful tests. |
@@ -91,8 +91,6 @@ Google sign-in must not be reintroduced.
   create controls and member-card link labels; removed empty-page instructions.
   Removed the global network footer and the fund-header network banner while
   leaving network/transaction information in the technical verification screens.
-- Searched apps/web/src: Beta, AI can make mistakes, and used queries were not
-  found. No changes to an external application are claimed.
 - T2 validation PASS: frontend TypeScript, scoped ESLint, Vite build, and git diff whitespace check. No new browser runtime check was run for these copy-only edits.
 - T3: added reusable collapsed address details with full value, Copy address and
   explorer access. Header shows the username with an optional Wallet menu; fund

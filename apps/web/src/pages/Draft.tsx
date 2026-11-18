@@ -370,7 +370,7 @@ export function DraftPage({ wallet }: { wallet: EvmWallet }) {
       </Link>
       <div className="page-heading">
         <div>
-          <span className="pill amber">Draft</span>
+          <span className="draft-status">Draft</span>
           <h1>{fundDisplayName(draft.name)}</h1>
         </div>
         <Link
