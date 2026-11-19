@@ -1,6 +1,6 @@
-import { fundDisplayName, fundDisplayDescription } from "../fundDisplayName";
+import { fundDisplayName } from "../fundDisplayName";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { createSearchParams, Link, useNavigate, useParams } from "react-router-dom";
 import { api, json } from "../api";
 import { Notice, CopyButton, AddressDetails } from "../ui";
 import { Breadcrumbs } from "../components/Breadcrumbs";
@@ -97,16 +97,8 @@ type OrganizationData = {
   organization: Organization;
   role: string;
   members: { address: string; role: string; display_name: string }[];
-  funds: {
-    id: string;
-    name: string;
-    description: string;
-    fund_address: string | null;
-    member_count?: number;
-  }[];
 };
 export function OrganizationPage() {
-  const [params] = useSearchParams();
   const { id } = useParams();
   const [data, setData] = useState<OrganizationData | null>(null),
     [error, setError] = useState(""),
@@ -145,67 +137,40 @@ export function OrganizationPage() {
           <h1>{fundDisplayName(data.organization.name)}</h1>
           <p>{data.organization.description}</p>
         </div>
-        {data.role === "admin" && (
-          <Link className="primary" to={`/create?organization=${id}`}>
-            Create
-          </Link>
-        )}
+        <Link
+          className="primary"
+          to={`/?${createSearchParams({ organization: data.organization.id })}`}
+        >
+          View funds
+        </Link>
       </header>
       {error && <Notice message={error} kind="error" />}
-      {data.funds.some((fund) => !fund.fund_address && fund.id === params.get("created")) && (
-        <Notice message="Draft saved." kind="success" />
-      )}
-      <div className="two-columns">
-        <section className="card form-card">
-          <h2>Funds</h2>
-          {data.funds.length ? (
-            data.funds.map((fund) => (
-              <Link
-                className="proposal-row"
-                key={fund.id}
-                to={fund.fund_address ? `/fund/${fund.fund_address}` : `/draft/${fund.id}`}
-              >
-                <div>
-                  <strong>{fundDisplayName(fund.name)}</strong>
-                  {fundDisplayDescription(fund.description) && (
-                    <small>{fundDisplayDescription(fund.description)}</small>
-                  )}
-                  <MemberCount count={fund.member_count} />
-                </div>
-                <span className="pill">{fund.fund_address ? "Active" : "Draft"}</span>
-              </Link>
-            ))
-          ) : (
-            <p>Nothing here yet.</p>
+      <section className="card form-card organization-members">
+        <div className="section-title">
+          <h2>Members ({data.members.length})</h2>
+          {data.role === "admin" && (
+            <button className="secondary" disabled={busy} onClick={createInvite}>
+              Invite member
+            </button>
           )}
-        </section>
-        <section className="card form-card">
-          <div className="section-title">
-            <h2>Members ({data.members.length})</h2>
-            {data.role === "admin" && (
-              <button className="secondary" disabled={busy} onClick={createInvite}>
-                Invite member
-              </button>
-            )}
+        </div>
+        {invite && (
+          <div className="invite-result">
+            <p>Single use · Expires in 7 days</p>
+            <CopyButton value={invite} label="Copy invitation" />
+            <input aria-label="Invitation link" readOnly value={invite} />
           </div>
-          {invite && (
-            <div className="invite-result">
-              <p>Single use · Expires in 7 days</p>
-              <CopyButton value={invite} label="Copy invitation" />
-              <input aria-label="Invitation link" readOnly value={invite} />
+        )}
+        {data.members.map((member) => (
+          <div className="member-row" key={member.address}>
+            <div>
+              <strong>{member.display_name}</strong>
+              <AddressDetails value={member.address} />
             </div>
-          )}
-          {data.members.map((member) => (
-            <div className="member-row" key={member.address}>
-              <div>
-                <strong>{member.display_name}</strong>
-                <AddressDetails value={member.address} />
-              </div>
-              <span className="pill">{member.role === "admin" ? "Admin" : "Member"}</span>
-            </div>
-          ))}
-        </section>
-      </div>
+            <span className="pill">{member.role === "admin" ? "Admin" : "Member"}</span>
+          </div>
+        ))}
+      </section>
     </>
   );
 }

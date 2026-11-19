@@ -5,6 +5,7 @@ import { type EvmWallet } from "../chain";
 import { AddressDetails } from "../ui";
 import { BrandMark } from "./BrandMark";
 import { WorkspaceIcon } from "./WorkspaceIcon";
+import { usePageTransition } from "../hooks";
 
 export function Layout({
   user,
@@ -18,6 +19,7 @@ export function Layout({
   children: ReactNode;
 }) {
   const { pathname, search } = useLocation();
+  const main = usePageTransition();
   const workspaceActive = pathname === "/" || /^\/(create|fund|draft|invite)(\/|$)/.test(pathname);
   const menu = useRef<HTMLDetailsElement>(null);
   useEffect(() => {
@@ -61,6 +63,10 @@ export function Layout({
           <NavLink to="/organizations">
             <WorkspaceIcon name="organizations" />
             Organizations
+          </NavLink>
+          <NavLink to="/friends">
+            <WorkspaceIcon name="friends" />
+            Friends
           </NavLink>
           <NavLink to="/tasks">
             <WorkspaceIcon name="tasks" />
@@ -107,7 +113,9 @@ export function Layout({
           </details>
         </div>
       </header>
-      <main className="page">{children}</main>
+      <main className="page" ref={main}>
+        {children}
+      </main>
     </div>
   );
 }

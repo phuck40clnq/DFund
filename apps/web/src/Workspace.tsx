@@ -5,10 +5,12 @@ import { Layout } from "./components/Layout";
 import { ConfirmHost } from "./ui";
 import { Home, CreateDraft } from "./pages/Home";
 import { Tasks } from "./pages/Tasks";
+import { Friends } from "./pages/Friends";
 import { Organizations, OrganizationPage, OrganizationInvite } from "./pages/Organizations";
 import { RequestPage } from "./pages/Requests";
 import { DraftPage, InvitePage } from "./pages/Draft";
 import { FundPage, ProposalPage } from "./pages/Fund";
+import { AuditPage } from "./pages/Audit";
 
 export function Workspace({
   user,
@@ -34,6 +36,8 @@ export function Workspace({
           }
         />
         <Route path="/tasks" element={<Tasks wallet={wallet} />} />
+        <Route path="/friends" element={<Friends />} />
+        <Route path="/audit/:address?" element={<AuditPage signedIn />} />
         <Route path="/create" element={<CreateDraft />} />
         <Route path="/organizations" element={<Organizations />} />
         <Route path="/organizations/:id" element={<OrganizationPage />} />

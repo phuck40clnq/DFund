@@ -1,4 +1,5 @@
 import { useId, useState } from "react";
+import { TOKEN_SYMBOL } from "@dfund/shared";
 import { api, json } from "../api";
 import { Notice } from "../ui";
 
@@ -51,9 +52,9 @@ export function TestFunding({
         Add token
       </button>
       <div id={panelId} className="wallet-token-panel" hidden={!open}>
-        <p className="field-help">Add test tUSD to your wallet.</p>
+        <p className="field-help">{`Add test tokens (${TOKEN_SYMBOL}) to your wallet.`}</p>
         <label>
-          Tokens to add (tUSD)
+          {`Tokens to add (${TOKEN_SYMBOL})`}
           <select
             value={amount}
             disabled={disabled || busy || key !== null}
@@ -64,7 +65,7 @@ export function TestFunding({
           >
             {[50, 100, 250, 500].map((value) => (
               <option key={value} value={value}>
-                {value} tUSD
+                {`${TOKEN_SYMBOL}${value}`}
               </option>
             ))}
           </select>

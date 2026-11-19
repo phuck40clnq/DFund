@@ -1,7 +1,7 @@
 import { formatUnits, parseUnits } from "viem";
 
 export const TOKEN_DECIMALS = 6;
-export const TOKEN_SYMBOL = "tUSD";
+export const TOKEN_SYMBOL = "$";
 export const MAX_MEMBERS = 20;
 
 /** Indexed by the `State` enum of CommunityFund. */
@@ -32,7 +32,9 @@ export function shortAddress(value: string): string {
 }
 
 export function formatToken(value: bigint): string {
-  return `${formatUnits(value, TOKEN_DECIMALS)} ${TOKEN_SYMBOL}`;
+  const negative = value < 0n;
+  const formatted = formatUnits(negative ? -value : value, TOKEN_DECIMALS);
+  return `${negative ? "-" : ""}${TOKEN_SYMBOL}${formatted}`;
 }
 
 /** Parses a user-typed amount without going through floating point. */

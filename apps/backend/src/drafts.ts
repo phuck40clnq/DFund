@@ -4,13 +4,17 @@ import { getAddress } from "viem";
 import {
   MAX_MEMBERS,
   NO_POLICY,
-  clampThreshold,
   isValidThreshold,
   policyError,
   type FundPolicy,
 } from "@dfund/shared";
 import { verifyFundDeployment } from "./chain.js";
-import { reconcileMembers, fundMemberCountSql } from "./membership.js";
+import {
+  reconcileMembers,
+  fundMemberCountSql,
+  fundParticipantsSql,
+  normalizeThreshold,
+} from "./membership.js";
 import { db, transaction, type QueryClient } from "./db.js";
 import {
   ClientError,
@@ -28,17 +32,12 @@ import {
 const draftNotFound = "Draft not found";
 const inviteNotFound = "Invite not found";
 
-/** Lifts a saved threshold back to a valid majority after members join or leave. */
-async function normalizeThreshold(client: QueryClient, draftId: string) {
-  const result = await client.query<{ threshold: number; confirmed: string }>(
-    "SELECT d.threshold, (SELECT count(*) FROM draft_members m WHERE m.draft_id = d.id AND m.accepted_at IS NOT NULL) AS confirmed FROM drafts d WHERE d.id = $1",
+async function pendingApproverFriendInviteCount(client: QueryClient, draftId: string) {
+  const result = await client.query<{ count: string }>(
+    "SELECT count(*) FROM fund_friend_invites WHERE draft_id=$1 AND role='approver' AND expires_at>now()",
     [draftId],
   );
-  const row = result.rows[0];
-  if (!row) return;
-  const next = clampThreshold(row.threshold, Number(row.confirmed));
-  if (next !== row.threshold)
-    await client.query("UPDATE drafts SET threshold = $1 WHERE id = $2", [next, draftId]);
+  return Number(result.rows[0]?.count ?? 0);
 }
 
 /** Reads a policy from a request body; an absent body means "no extra rules". */
@@ -69,13 +68,17 @@ type ActivationDraft = {
 function activation(
   draft: ActivationDraft,
   members: { address: string | null; accepted_at: unknown }[],
+  pendingFriendInvites = 0,
 ) {
   let reason: string | null;
   if (draft.fund_address) reason = "This fund is already active.";
   else if (draft.activation_token_hash) reason = "Activation is in progress.";
   else if (members.filter((member) => member.address && member.accepted_at).length < 2)
     reason = "Add at least one more approver to activate this fund.";
-  else if (members.some((member) => !member.address || !member.accepted_at))
+  else if (
+    members.some((member) => !member.address || !member.accepted_at) ||
+    pendingFriendInvites > 0
+  )
     reason = "Accept or cancel pending invitations before activation.";
   else if (members.length > MAX_MEMBERS || !isValidThreshold(draft.threshold, members.length))
     reason = "Choose a valid approval threshold before activation.";
@@ -188,10 +191,26 @@ export function registerDraftRoutes(app: FastifyInstance, verifyDeployment = ver
       "SELECT address, display_name, invite_token, accepted_at FROM draft_members WHERE draft_id = $1 ORDER BY accepted_at NULLS LAST",
       [id],
     );
+    const friendInvites = await db.query<{
+      id: string;
+      address: string;
+      display_name: string;
+      username: string | null;
+      expires_at: string;
+    }>(
+      `SELECT i.id, i.recipient AS address, u.display_name, p.username, i.expires_at
+         FROM fund_friend_invites i
+         JOIN users u ON u.address = i.recipient
+         LEFT JOIN password_accounts p ON p.address = i.recipient
+        WHERE i.draft_id = $1 AND i.role = 'approver' AND i.expires_at > now()
+        ORDER BY i.expires_at DESC, i.id`,
+      [id],
+    );
     return {
       draft: publicDraft(result.rows[0]),
       members: members.rows,
-      activation: activation(result.rows[0], members.rows),
+      friendInvites: friendInvites.rows,
+      activation: activation(result.rows[0], members.rows, friendInvites.rows.length),
     };
   });
 
@@ -204,7 +223,10 @@ export function registerDraftRoutes(app: FastifyInstance, verifyDeployment = ver
         "SELECT count(*) FROM draft_members WHERE draft_id=$1",
         [id],
       );
-      if (Number(count.rows[0]?.count ?? 0) >= MAX_MEMBERS)
+      if (
+        Number(count.rows[0]?.count ?? 0) + (await pendingApproverFriendInviteCount(client, id)) >=
+        MAX_MEMBERS
+      )
         throw new ClientError(`Limit reached: ${MAX_MEMBERS} approvers`);
       const token = randomUUID();
       await client.query("INSERT INTO draft_members(id,draft_id,invite_token) VALUES($1,$2,$3)", [
@@ -267,6 +289,10 @@ export function registerDraftRoutes(app: FastifyInstance, verifyDeployment = ver
         [address.toLowerCase(), user.rows[0]?.display_name ?? "Approver", token, id],
       );
       if (!accepted.rows.length) throw new ClientError("This invite is no longer valid");
+      await client.query("DELETE FROM fund_friend_invites WHERE draft_id=$1 AND recipient=$2", [
+        id,
+        address.toLowerCase(),
+      ]);
       await normalizeThreshold(client, id);
       return { ok: true };
     });
@@ -315,7 +341,11 @@ export function registerDraftRoutes(app: FastifyInstance, verifyDeployment = ver
         "SELECT address,display_name,accepted_at FROM draft_members WHERE draft_id=$1 ORDER BY accepted_at,address",
         [id],
       );
-      const ready = activation({ ...draft, activation_token_hash: null }, members.rows);
+      const ready = activation(
+        { ...draft, activation_token_hash: null },
+        members.rows,
+        await pendingApproverFriendInviteCount(client, id),
+      );
       if (!ready.ready) throw new ClientError(ready.reason ?? "Fund setup is incomplete.");
       const token = draft.activation_token_hash
         ? tokenOf(provided)
@@ -354,7 +384,11 @@ export function registerDraftRoutes(app: FastifyInstance, verifyDeployment = ver
         "SELECT address,accepted_at FROM draft_members WHERE draft_id=$1",
         [id],
       );
-      const ready = activation({ ...draft, activation_token_hash: null }, members.rows);
+      const ready = activation(
+        { ...draft, activation_token_hash: null },
+        members.rows,
+        await pendingApproverFriendInviteCount(client, id),
+      );
       if (!ready.ready) throw new ClientError(ready.reason ?? "Fund setup is incomplete.");
       const fundAddress = addressOf(body.fundAddress),
         transactionHash = hexOf(body.transactionHash, 32, "Transaction hash");
@@ -378,6 +412,9 @@ export function registerDraftRoutes(app: FastifyInstance, verifyDeployment = ver
         "UPDATE drafts SET fund_address=$1,transaction_hash=$2,activation_token_hash=NULL WHERE id=$3",
         [fundAddress.toLowerCase(), transactionHash, id],
       );
+      await client.query("DELETE FROM fund_friend_invites WHERE draft_id=$1 AND role='approver'", [
+        id,
+      ]);
       return { fundAddress, status: "active" };
     });
   });
@@ -385,7 +422,9 @@ export function registerDraftRoutes(app: FastifyInstance, verifyDeployment = ver
   app.get("/funds", async (request) => {
     const address = await requireAddress(request);
     const result = await db.query(
-      `SELECT DISTINCT d.*, ${fundMemberCountSql} FROM drafts d LEFT JOIN draft_members m ON m.draft_id=d.id LEFT JOIN organization_members o ON o.organization_id=d.organization_id WHERE (m.address=$1 OR o.address=$1) AND d.fund_address IS NOT NULL ORDER BY d.created_at DESC`,
+      `SELECT d.*, ${fundMemberCountSql} FROM drafts d WHERE d.fund_address IS NOT NULL
+       AND EXISTS (SELECT 1 FROM (${fundParticipantsSql}) participant WHERE participant.address=$1)
+       ORDER BY d.created_at DESC`,
       [address.toLowerCase()],
     );
     return { funds: result.rows };

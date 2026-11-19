@@ -30,11 +30,14 @@ export async function requireAddress(request: FastifyRequest): Promise<Address> 
 export async function requireFundMember(request: FastifyRequest, rawAddress: unknown) {
   const user = await requireAddress(request);
   const fund = addressOf(rawAddress);
-  const organizationAccess = await db.query(
-    "SELECT 1 FROM drafts d JOIN organization_members m ON m.organization_id=d.organization_id WHERE d.fund_address=$1 AND m.address=$2",
+  const communityAccess = await db.query(
+    `SELECT 1 FROM drafts d WHERE d.fund_address=$1 AND (
+       EXISTS (SELECT 1 FROM organization_members m WHERE m.organization_id=d.organization_id AND m.address=$2)
+       OR EXISTS (SELECT 1 FROM fund_community_members c WHERE c.draft_id=d.id AND c.address=$2)
+     )`,
     [fund.toLowerCase(), user.toLowerCase()],
   );
-  if (organizationAccess.rows.length) return { user, fund };
+  if (communityAccess.rows.length) return { user, fund };
   const isListed = async () =>
     (
       await db.query(

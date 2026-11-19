@@ -83,7 +83,7 @@ try {
     await page.$$eval(".workspace-sidebar nav a", (links) =>
       links.map((link) => link.textContent.trim()),
     ),
-    ["Workspace", "Organizations", "My tasks", "Verify"],
+    ["Workspace", "Organizations", "Friends", "My tasks", "Verify"],
   );
   assert.equal(await page.$eval(".account-menu", (menu) => menu.open), false);
   await page.click(".account-menu > summary");
@@ -167,9 +167,9 @@ try {
       });
     } else void request.continue();
   });
-  // Both browser Back and the explicit return link must preserve the signing account.
+  // Browser Back and workspace navigation both preserve the signing account.
   await page.click('a[href="/audit"]');
-  await wait("Back to workspace");
+  await page.waitForSelector('.workspace-sidebar a[href="/audit"][aria-current="page"]');
   await page.waitForSelector("select");
   assert.equal(await page.$("input[placeholder='0x...']"), null);
   await page.select("select", "manual");
@@ -191,8 +191,8 @@ try {
   await wait(username);
   assert.equal(await page.$("#password"), null);
   await page.click('a[href="/audit"]');
-  await wait("Back to workspace");
-  await page.click('a.secondary-link[href="/"]');
+  await page.waitForSelector('.workspace-sidebar a[href="/audit"][aria-current="page"]');
+  await page.click('.workspace-sidebar nav a[href="/"]');
   await wait(username);
   assert.equal(await page.$("#password"), null);
   await button("Sign out");
@@ -287,6 +287,8 @@ try {
   await wait("Verify");
   await page.waitForSelector("input[placeholder='0x...']");
   assert.equal(await page.$("select"), null);
+  assert.equal(await page.$(".workspace-sidebar"), null);
+  await wait("Back to workspace");
   assert.deepEqual(errors, []);
   console.log(
     "PASS: saved draft and deferred activation, registration, confirmation mismatch, logout, invalid password, login, fund selection, manual validation, verification return navigation, cookie session restoration, password unlock cancellation/retry, activation, member recipients, desktop and mobile layout.",

@@ -37,6 +37,15 @@ export interface DraftMember {
   invite_token: string | null;
   accepted_at: string | null;
 }
+export interface DraftFriendInvite {
+  id: string;
+  address: string;
+  display_name: string;
+  username: string | null;
+  expires_at: string;
+}
+
+export type FundRecipient = { address: string; username: string | null; displayName: string };
 
 export async function api<T>(path: string, options: RequestInit = {}): Promise<T> {
   const headers = new Headers(options.headers);
@@ -57,6 +66,11 @@ export async function api<T>(path: string, options: RequestInit = {}): Promise<T
 }
 
 export const json = (value: unknown) => JSON.stringify(value);
+
+export async function fetchFundRecipients(fund: string, options?: RequestInit) {
+  return (await api<{ recipients: FundRecipient[] }>(`/funds/${fund}/recipients`, options))
+    .recipients;
+}
 
 /** Downloads a stored file as raw bytes; `api` would try to parse it as JSON. */
 export async function apiBlob(path: string): Promise<Blob> {

@@ -1,5 +1,4 @@
 import { fundDisplayName, fundDisplayDescription } from "../fundDisplayName";
-import { AddressDetails } from "../ui";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { getAddress, type Address } from "viem";
@@ -14,6 +13,7 @@ import {
   RECOVERY_DELAY,
   requiredApprovals,
   samePolicy,
+  TOKEN_SYMBOL,
   type FundPolicy,
 } from "@dfund/shared";
 import { proposalPage, proposalStates } from "../proposalData";
@@ -48,6 +48,8 @@ import { changesRules, proposalSummary, statePills } from "../proposalText";
 import { ProposalPage } from "./Proposal";
 import { TestFunding } from "../components/TestFunding";
 import { MemberCount } from "../components/MemberCount";
+import { FundMemberList } from "../components/FundMemberList";
+import { FundFriendInvites } from "../components/FundFriendInvites";
 import { FundArt } from "../components/FundArt";
 import { Requests } from "./Requests";
 
@@ -61,7 +63,7 @@ const navigation = [
   ["requests", "Requests"],
   ["history", "Activity"],
 ] as const;
-type DetailsView = "summary" | "members" | "verify";
+type DetailsView = "summary" | "members" | "verify" | "invite";
 
 function RefreshButton({ label, onClick }: { label: string; onClick: () => void }) {
   return (
@@ -90,7 +92,17 @@ function RefreshButton({ label, onClick }: { label: string; onClick: () => void 
   );
 }
 
-function FundDetails({ children, onClose }: { children: ReactNode; onClose: () => void }) {
+function FundDetails({
+  children,
+  onClose,
+  title = "Fund details",
+  closeLabel = "Close details",
+}: {
+  children: ReactNode;
+  onClose: () => void;
+  title?: string;
+  closeLabel?: string;
+}) {
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const panel = dialog.current;
@@ -109,8 +121,8 @@ function FundDetails({ children, onClose }: { children: ReactNode; onClose: () =
       }}
     >
       <div className="section-title">
-        <h2 id="fund-details-title">Fund details</h2>
-        <button type="button" className="fund-refresh" aria-label="Close details" onClick={onClose}>
+        <h2 id="fund-details-title">{title}</h2>
+        <button type="button" className="fund-refresh" aria-label={closeLabel} onClick={onClose}>
           <svg
             aria-hidden="true"
             width="18"
@@ -170,13 +182,18 @@ export function FundPage({ wallet }: { wallet: EvmWallet }) {
   const activity = rawTab === "history" || rawTab === "report";
   const requests = rawTab === "requests" || rawTab === "proposals";
   const tab = activity ? "history" : requests ? "requests" : "overview";
-  const legacyDetails = rawTab === "organizations" ? "members" : rawTab;
+  const legacyDetails =
+    rawTab === "organizations" || rawTab === "members"
+      ? "members"
+      : rawTab === "verify"
+        ? "verify"
+        : null;
   const detailsParam = searchParams.get("details") ?? legacyDetails;
   const detailsOpen =
     detailsParam === "summary" || detailsParam === "members" || detailsParam === "verify";
   function setDetails(view: DetailsView | null) {
     const next = new URLSearchParams(searchParams);
-    if (legacyDetails === "members" || legacyDetails === "verify") next.delete("tab");
+    if (legacyDetails) next.delete("tab");
     if (view) next.set("details", view);
     else next.delete("details");
     setSearchParams(next, { replace: true });
@@ -255,6 +272,7 @@ export function FundPage({ wallet }: { wallet: EvmWallet }) {
   const myContribution = contributions.get(wallet.address.toLowerCase()) ?? 0n;
   const fundName = fundDisplayName(fund.name);
   const fundDescription = metadata?.description && fundDisplayDescription(metadata.description);
+  const canInviteFriends = metadata?.owner_address?.toLowerCase() === wallet.address.toLowerCase();
   const serverMembers = [...names.keys()].sort();
   const chainMembers = fund.members.map((member) => member.toLowerCase()).sort();
   const membersMatch =
@@ -404,7 +422,16 @@ export function FundPage({ wallet }: { wallet: EvmWallet }) {
           onClick={() => refresh().catch((cause: Error) => setError(cause.message))}
         />
         <div className="fund-heading-meta">
-          <MemberCount count={metadata?.member_count} />
+          {metadata?.member_count !== undefined && (
+            <button
+              className="text-button fund-members-trigger"
+              type="button"
+              aria-haspopup="dialog"
+              onClick={() => setDetails("members")}
+            >
+              <MemberCount count={metadata.member_count} />
+            </button>
+          )}
           <button
             type="button"
             className="secondary fund-details-trigger"
@@ -426,6 +453,16 @@ export function FundPage({ wallet }: { wallet: EvmWallet }) {
             </svg>
             Details
           </button>
+          {canInviteFriends && (
+            <button
+              type="button"
+              className="primary fund-details-trigger"
+              aria-haspopup="dialog"
+              onClick={() => setDetails("invite")}
+            >
+              Invite friends
+            </button>
+          )}
         </div>
         <dl className="fund-metrics">
           <div className="fund-metric">
@@ -465,7 +502,7 @@ export function FundPage({ wallet }: { wallet: EvmWallet }) {
           <section className="card form-card fund-contribute">
             <h2>Contribute</h2>
             <label>
-              Amount (tUSD)
+              {`Amount (${TOKEN_SYMBOL})`}
               <input
                 inputMode="decimal"
                 value={deposit}
@@ -575,11 +612,11 @@ export function FundPage({ wallet }: { wallet: EvmWallet }) {
                         [getAddress(wallet.address), 100n * 10n ** 6n],
                         track("Get test tokens"),
                       );
-                      setStatus("Added 100 test tUSD to your wallet.");
+                      setStatus(`Added ${TOKEN_SYMBOL}100 test tokens to your wallet.`);
                     })
                   }
                 >
-                  Get 100 test tUSD
+                  {`Get ${TOKEN_SYMBOL}100 test tokens`}
                 </button>
               )}
             </div>
@@ -651,7 +688,7 @@ export function FundPage({ wallet }: { wallet: EvmWallet }) {
                 </label>
               )}
               <label>
-                Amount (tUSD)
+                {`Amount (${TOKEN_SYMBOL})`}
                 <input
                   inputMode="decimal"
                   value={proposalAmount}
@@ -834,6 +871,15 @@ export function FundPage({ wallet }: { wallet: EvmWallet }) {
         ) : (
           <History key={address} address={address} nameOf={nameOf} />
         ))}
+      {detailsParam === "invite" && canInviteFriends && (
+        <FundDetails
+          title="Invite friends"
+          closeLabel="Close invitations"
+          onClose={() => setDetails(null)}
+        >
+          <FundFriendInvites key={address} fund={address} />
+        </FundDetails>
+      )}
       {detailsOpen && (
         <FundDetails onClose={() => setDetails(null)}>
           <div className="fund-details-address">
@@ -850,7 +896,7 @@ export function FundPage({ wallet }: { wallet: EvmWallet }) {
               aria-expanded={detailsParam === "members"}
               onClick={() => setDetails(detailsParam === "members" ? "summary" : "members")}
             >
-              View approvers
+              View members
             </button>
             <button
               type="button"
@@ -863,25 +909,15 @@ export function FundPage({ wallet }: { wallet: EvmWallet }) {
           </div>
           {detailsParam === "members" && (
             <section className="fund-details-section">
-              <h2>Approvers and rules</h2>
-              <div className="member-list">
-                {fund.members.map((member) => (
-                  <div className="member-row" key={member}>
-                    <div>
-                      <strong>
-                        {nameOf(member)}
-                        {member.toLowerCase() === wallet.address.toLowerCase() && " (you)"}
-                      </strong>
-                      <AddressDetails value={member} />
-                    </div>
-                    <div>
-                      <span className="pill">
-                        Contributed {money(contributions.get(member.toLowerCase()) ?? 0n)}
-                      </span>
-                    </div>
-                  </div>
-                ))}
-              </div>
+              <h2>Fund members</h2>
+              <FundMemberList
+                key={address}
+                fund={address}
+                viewer={wallet.address}
+                approvers={fund.members}
+                nameOf={nameOf}
+                contributions={contributions}
+              />
               <details className="fund-rules">
                 <summary>Approval rules and policy</summary>
                 <p>Only fund approvers can vote on payments or changes to the fund’s rules.</p>

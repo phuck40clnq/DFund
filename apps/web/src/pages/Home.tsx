@@ -1,6 +1,6 @@
 import { fundDisplayName } from "../fundDisplayName";
 import { useEffect, useState, type FormEvent } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { createSearchParams, Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Notice } from "../ui";
 import { api, json, type Draft } from "../api";
 import { getAddress } from "viem";
@@ -13,6 +13,7 @@ import { money, readFund } from "../chain";
 
 type Fund = Draft & { fund_address: string };
 type FundStats = { balance: bigint; token: string; open?: number };
+type FundOrganization = { id: string; name: string; role: string };
 type Filter = "all" | "active" | "drafts";
 
 const filters: { value: Filter; label: string }[] = [
@@ -22,7 +23,7 @@ const filters: { value: Filter; label: string }[] = [
 ];
 
 function displayBalance(value: bigint) {
-  return money(value).replace(/^\d+/, (whole) => BigInt(whole).toLocaleString("en-US"));
+  return money(value).replace(/\d+/, (whole) => BigInt(whole).toLocaleString("en-US"));
 }
 
 function FundBalance({ stats }: { stats: FundStats | null | undefined }) {
@@ -45,8 +46,26 @@ function FundBalance({ stats }: { stats: FundStats | null | undefined }) {
 
 export function Home() {
   const [searchParams] = useSearchParams();
+  const organizationId = searchParams.get("organization") || null;
+  return (
+    <FundWorkspace
+      key={organizationId}
+      organizationId={organizationId}
+      createdId={searchParams.get("created")}
+    />
+  );
+}
+
+function FundWorkspace({
+  organizationId,
+  createdId,
+}: {
+  organizationId: string | null;
+  createdId: string | null;
+}) {
   const [funds, setFunds] = useState<Fund[]>([]);
   const [drafts, setDrafts] = useState<Draft[]>([]);
+  const [organization, setOrganization] = useState<FundOrganization | null>(null);
   const [stats, setStats] = useState<Partial<Record<string, FundStats | null>>>({});
   const [error, setError] = useState("");
   const [query, setQuery] = useState("");
@@ -70,11 +89,26 @@ export function Home() {
 
   useEffect(() => {
     let cancelled = false;
-    Promise.all([api<{ funds: Fund[] }>("/funds"), api<{ drafts: Draft[] }>("/drafts")])
-      .then(([fundResult, draftResult]) => {
+    const belongsToScope = (fund: Draft) =>
+      !organizationId || fund.organization_id === organizationId;
+    Promise.all([
+      api<{ funds: Fund[] }>("/funds"),
+      api<{ drafts: Draft[] }>("/drafts"),
+      organizationId ? api<{ organizations: FundOrganization[] }>("/organizations") : null,
+    ])
+      .then(([fundResult, draftResult, organizationResult]) => {
         if (cancelled) return;
-        setFunds(fundResult.funds);
-        setDrafts(draftResult.drafts.filter((draft) => !draft.fund_address));
+        const scope = organizationResult?.organizations.find(({ id }) => id === organizationId);
+        if (organizationId && !scope) throw new Error("Organization unavailable.");
+        const activeFunds = fundResult.funds.filter(belongsToScope);
+        const activeIds = new Set(activeFunds.map(({ id }) => id));
+        setOrganization(scope ?? null);
+        setFunds(activeFunds);
+        setDrafts(
+          draftResult.drafts.filter(
+            (draft) => !draft.fund_address && !activeIds.has(draft.id) && belongsToScope(draft),
+          ),
+        );
       })
       .catch((cause: Error) => {
         if (!cancelled) setError(cause.message);
@@ -85,7 +119,7 @@ export function Home() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [organizationId]);
 
   useEffect(() => {
     let cancelled = false;
@@ -136,7 +170,7 @@ export function Home() {
         />
       </label>
       {error && <Notice message={error} kind="error" />}
-      {drafts.some((draft) => draft.id === searchParams.get("created")) && (
+      {drafts.some((draft) => draft.id === createdId) && (
         <Notice message="Draft saved." kind="success" />
       )}
       <div className="workspace-dashboard">
@@ -151,14 +185,35 @@ export function Home() {
               <strong>{summary}</strong>
             </div>
           </div>
-          <Link to="/create" className="primary workspace-create" aria-label="Create a fund">
-            <WorkspaceIcon name="plus" />
-            Create fund
-          </Link>
+          {(!organizationId || organization?.role === "admin") && (
+            <Link
+              to={
+                organization
+                  ? `/create?${createSearchParams({ organization: organization.id })}`
+                  : "/create"
+              }
+              className="primary workspace-create"
+              aria-label="Create a fund"
+            >
+              Create fund
+            </Link>
+          )}
         </aside>
         <section className="fund-collection" aria-labelledby="workspace-funds">
           <div className="workspace-collection-heading">
-            <h2 id="workspace-funds">Funds</h2>
+            <div>
+              <h2 id="workspace-funds">Funds</h2>
+              {organizationId && (
+                <div className="workspace-fund-scope">
+                  {organization && (
+                    <Link to={`/organizations/${organization.id}`}>
+                      {fundDisplayName(organization.name)}
+                    </Link>
+                  )}
+                  <Link to="/">All funds</Link>
+                </div>
+              )}
+            </div>
             <div className="workspace-filters" role="group" aria-label="Filter funds">
               {filters.map(({ value, label }) => (
                 <button
@@ -196,7 +251,6 @@ export function Home() {
                     )}
                     <div className="fund-card-footer">
                       <MemberCount count={fund.member_count} />
-                      <WorkspaceIcon name="arrow" />
                     </div>
                   </div>
                 </Link>
@@ -242,11 +296,9 @@ export function CreateDraft() {
           organizationId: organization || undefined,
         }),
       });
-      navigate(
-        organization
-          ? `/organizations/${organization}?created=${result.id}`
-          : `/?created=${result.id}`,
-      );
+      const params = createSearchParams({ created: result.id });
+      if (organization) params.set("organization", organization);
+      navigate(`/?${params}`);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not create the fund");
     } finally {
@@ -256,8 +308,8 @@ export function CreateDraft() {
   return (
     <div className="narrow">
       {organization && (
-        <Link className="fund-back" to={`/organizations/${organization}`}>
-          <span aria-hidden="true">&larr;</span> Back to organization
+        <Link className="fund-back" to={`/?${createSearchParams({ organization })}`}>
+          <span aria-hidden="true">&larr;</span> Back to funds
         </Link>
       )}
       <header className="page-heading">

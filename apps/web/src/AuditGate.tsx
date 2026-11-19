@@ -1,21 +1,28 @@
-import type { ReactNode } from "react";
-import { Route, Routes, useLocation } from "react-router-dom";
+import { Link, Route, Routes } from "react-router-dom";
+import { BrandMark } from "./components/BrandMark";
 import { AuditPage } from "./pages/Audit";
+import { usePageTransition } from "./hooks";
 
-/** The audit pages work without signing in, so they are served before any login screen. */
-export function AuditGate({
-  children,
-  signedIn = false,
-}: {
-  children: ReactNode;
-  signedIn?: boolean;
-}) {
-  const { pathname } = useLocation();
-  if (!pathname.startsWith("/audit")) return <>{children}</>;
+export function AuditGate() {
+  const main = usePageTransition();
   return (
-    <Routes>
-      <Route path="/audit" element={<AuditPage signedIn={signedIn} />} />
-      <Route path="/audit/:address" element={<AuditPage signedIn={signedIn} />} />
-    </Routes>
+    <div className="site-shell gardens-shell public-audit-shell">
+      <header className="topbar">
+        <Link className="brand" to="/">
+          <span className="brand-mark" aria-hidden="true">
+            <BrandMark />
+          </span>
+          <span>DFund</span>
+        </Link>
+        <Link className="secondary-link" to="/">
+          Back to workspace
+        </Link>
+      </header>
+      <main className="page" ref={main}>
+        <Routes>
+          <Route path="/audit/:address?" element={<AuditPage />} />
+        </Routes>
+      </main>
+    </div>
   );
 }

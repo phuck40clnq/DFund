@@ -1,21 +1,39 @@
 import { randomUUID } from "node:crypto";
 import { getAddress, type Address } from "viem";
-import { fundAbi } from "@dfund/shared";
+import { clampThreshold, fundAbi } from "@dfund/shared";
 import { publicClient } from "./chain.js";
-import { transaction } from "./db.js";
+import { transaction, type QueryClient } from "./db.js";
 
 // Fund-list queries use the alias d. Organization members join the active fund's
 // community; approvers also belong, including those outside the organization.
 // Pending invitations never count, and holding both roles still counts once.
-export const fundMemberCountSql = `(
-  SELECT count(DISTINCT lower(participant.address))::integer FROM (
+export const fundParticipantsSql = `
     SELECT m.address FROM draft_members m
       WHERE m.draft_id=d.id AND m.accepted_at IS NOT NULL AND m.address IS NOT NULL
     UNION ALL
     SELECT o.address FROM organization_members o
       WHERE o.organization_id=d.organization_id AND d.fund_address IS NOT NULL
-  ) participant
+    UNION ALL
+    SELECT c.address FROM fund_community_members c
+      WHERE c.draft_id=d.id AND d.fund_address IS NOT NULL`;
+
+export const fundMemberCountSql = `(
+  SELECT count(DISTINCT lower(participant.address))::integer
+  FROM (${fundParticipantsSql}) participant
 ) AS member_count`;
+
+/** Lifts a saved threshold back to a valid majority after members join or leave. */
+export async function normalizeThreshold(client: QueryClient, draftId: string) {
+  const result = await client.query<{ threshold: number; confirmed: string }>(
+    "SELECT d.threshold, (SELECT count(*) FROM draft_members m WHERE m.draft_id = d.id AND m.accepted_at IS NOT NULL) AS confirmed FROM drafts d WHERE d.id = $1",
+    [draftId],
+  );
+  const row = result.rows[0];
+  if (!row) return;
+  const next = clampThreshold(row.threshold, Number(row.confirmed));
+  if (next !== row.threshold)
+    await client.query("UPDATE drafts SET threshold = $1 WHERE id = $2", [next, draftId]);
+}
 
 /**
  * Approver seats can change after deployment. Keep their indexed roster in sync

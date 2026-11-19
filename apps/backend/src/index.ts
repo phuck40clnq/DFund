@@ -15,6 +15,8 @@ import { registerEvidenceRoutes } from "./evidence.js";
 import { registerHistoryRoutes, syncAllFunds } from "./indexer.js";
 import { registerRelayRoutes, relayerAddress } from "./relayer.js";
 import { registerOrganizationRoutes } from "./organizations.js";
+import { registerFriendshipRoutes } from "./friendships.js";
+import { registerFundFriendInviteRoutes } from "./fundFriendInvites.js";
 import { registerTestFundingRoutes } from "./testFunding.js";
 import { registerRequestRoutes } from "./requests.js";
 import { chain, rpcUrl } from "./chain.js";
@@ -70,6 +72,8 @@ app.get("/config", async () => ({
 }));
 registerAuthRoutes(app);
 registerOrganizationRoutes(app);
+registerFriendshipRoutes(app);
+registerFundFriendInviteRoutes(app);
 registerRequestRoutes(app);
 registerTestFundingRoutes(app);
 registerDraftRoutes(app);

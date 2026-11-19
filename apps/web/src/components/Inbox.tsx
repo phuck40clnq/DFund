@@ -218,7 +218,7 @@ export function Inbox({
                 {task.fundName} · {task.action}
               </small>
             </div>
-            <span className={`pill ${task.tone}`}>Open →</span>
+            <span className={`pill ${task.tone}`}>Open</span>
           </Link>
         ))}
       </div>

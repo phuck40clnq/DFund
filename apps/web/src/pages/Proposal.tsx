@@ -369,7 +369,7 @@ export function ProposalPage({ wallet }: { wallet: EvmWallet }) {
                   <h3>{requestProof.request.title}</h3>
                   <p className="preserve-lines">{requestProof.request.details}</p>
                   <Link className="secondary-link" to={`/requests/${requestProof.request.id}`}>
-                    Open request and discussion →
+                    Open request and discussion
                   </Link>
                   <small className="field-help">
                     Verified version {requestProof.request.version}.

@@ -9,7 +9,7 @@ import {
 } from "@dfund/shared";
 import { db, transaction } from "./db.js";
 import { publicClient } from "./chain.js";
-import { reconcileMembers } from "./membership.js";
+import { reconcileMembers, fundParticipantsSql } from "./membership.js";
 import {
   ClientError,
   addressOf,
@@ -50,10 +50,8 @@ export function registerRequestRoutes(app: FastifyInstance) {
       `SELECT u.address,p.username,u.display_name AS "displayName"
        FROM users u LEFT JOIN password_accounts p ON p.address=u.address
        WHERE u.address=$2 OR EXISTS (
-         SELECT 1 FROM drafts d
-         LEFT JOIN organization_members o ON o.organization_id=d.organization_id
-         LEFT JOIN draft_members m ON m.draft_id=d.id AND m.accepted_at IS NOT NULL
-         WHERE d.fund_address=$1 AND (o.address=u.address OR m.address=u.address)
+         SELECT 1 FROM drafts d WHERE d.fund_address=$1
+         AND EXISTS (SELECT 1 FROM (${fundParticipantsSql}) participant WHERE participant.address=u.address)
        ) ORDER BY lower(COALESCE(p.username,u.display_name)),u.address`,
       [fund.toLowerCase(), user.toLowerCase()],
     );
@@ -101,7 +99,7 @@ export function registerRequestRoutes(app: FastifyInstance) {
     try {
       amount = parseTokenAmount(String(body.amount ?? "")).toString();
     } catch {
-      throw new ClientError("Enter a positive tUSD amount with at most 6 decimal places");
+      throw new ClientError("Enter a positive amount ($) with at most 6 decimal places");
     }
     const row = {
       id: randomUUID(),

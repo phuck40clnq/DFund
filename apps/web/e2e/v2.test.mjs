@@ -94,13 +94,18 @@ try {
   await member.page.goto(await invite.evaluate((element) => element.value));
   await clickText(member.page, "button", "Accept invitation");
   await waitText(member.page, orgName);
+  await clickText(member.page, "a", "View funds");
+  await member.page.waitForSelector(".workspace-fund-scope a[href^='/organizations/']");
+  assert.equal(await member.page.$(".workspace-create"), null);
 
-  await clickText(page, "a", "Create");
+  await clickText(page, "a", "View funds");
+  await clickText(page, "a", "Create fund");
   const fundName = `Workshop resources and community learning fund ${suffix}`;
   await fill(page, "Name", fundName);
   await fill(page, "Description", "Support practical workshops with books and printed materials.");
   await clickText(page, "button", "Create");
   await waitText(page, "Draft saved.");
+  assert.equal(new URL(page.url()).searchParams.get("organization"), orgPath.split("/").at(-1));
   const draftLink = await page.waitForFunction(
     (name) =>
       [...document.querySelectorAll('a[href^="/draft/"]')].find((link) =>
@@ -143,24 +148,43 @@ try {
     ),
     ["Overview", "Requests", "Activity"],
   );
+  await clickText(page, ".fund-heading button", "Invite friends");
+  await page.waitForSelector(".fund-details[open] .fund-friend-invites");
+  await page.keyboard.press("Escape");
+  await page.waitForSelector(".fund-details", { hidden: true });
   await clickText(page, "button", "Details");
   await page.waitForSelector(".fund-details[open]");
   assert.equal(
     await page.$eval(".fund-details-address code", (address) => address.textContent.toLowerCase()),
     fundPath.split("/").at(-1).toLowerCase(),
   );
-  await clickText(page, ".fund-details button", "View approvers");
-  await waitText(page, "Approvers and rules");
+  await clickText(page, ".fund-details button", "View members");
+  await waitText(page, "Fund members");
   assert.equal(await page.$(".fund-page .organization-list"), null);
+  await clickText(page, ".fund-details summary", "Other members (1)");
+  const addFriend = await page.waitForSelector(
+    `button[aria-label="Add ${member.username} as a friend"]`,
+  );
+  await addFriend.click();
+  await waitText(page, "Request sent");
+  await open(member.page, "/friends", "Received");
+  await clickText(member.page, "button", "Accept");
+  await waitText(member.page, "Friend request accepted.");
+  await page.bringToFront();
+  await page.waitForFunction(() =>
+    [...document.querySelectorAll(".fund-member-actions .pill")].some(
+      (pill) => pill.textContent === "Friends",
+    ),
+  );
   await page.keyboard.press("Escape");
   await page.waitForSelector(".fund-details", { hidden: true });
   await clickText(page, "button", "Add token");
   await clickText(page, "button", "Add tokens");
   await waitText(page, "Test tokens added to your wallet.");
-  await fill(page, "Amount (tUSD)", "80");
+  await fill(page, "Amount ($)", "80");
   await clickText(page, "button", "Contribute");
   await confirm(page, "Approve and contribute");
-  await waitText(page, "Contributed 80 tUSD");
+  await waitText(page, "Contributed $80");
   await layoutShots(page, "fund");
 
   await open(member.page, fundPath + "?tab=requests", "Funding requests");
@@ -171,7 +195,7 @@ try {
     "What will this fund support?",
     "Books and printed materials for the next community workshop.",
   );
-  await fill(member.page, "Amount (tUSD)", "25");
+  await fill(member.page, "Amount ($)", "25");
   const recipient = await field(member.page, "Recipient", "select");
   await member.page.waitForFunction(
     (name) =>
@@ -193,11 +217,7 @@ try {
   await clickText(page, "button", "Request changes");
   await waitText(page, "Changes requested");
   await member.page.reload();
-  await fill(
-    member.page,
-    "Revised plan",
-    "Books: 15 tUSD. Printed materials: 10 tUSD. Total: 25 tUSD.",
-  );
+  await fill(member.page, "Revised plan", "Books: $15. Printed materials: $10. Total: $25.");
   await clickText(member.page, "button", "Save revision and resubmit");
   await waitText(member.page, "VERSION 2");
   await page.reload();
@@ -230,7 +250,7 @@ try {
   await page.bringToFront();
   await clickText(page, "button", "Send payment");
   await confirm(page, "Sign and send payment");
-  await waitText(page, "Sent 25 tUSD");
+  await waitText(page, "Sent $25");
   // Executed proposals must not offer a second payment.
   await page.waitForFunction(
     () =>
@@ -259,7 +279,17 @@ try {
   await page.waitForSelector(".fund-card-stats");
   await layoutShots(page, "workspace");
   await open(page, orgPath, orgName);
+  assert.equal(await page.$(`main a[href="${fundPath}"]`), null);
   await layoutShots(page, "organization");
+  await clickText(page, "a", "View funds");
+  await page.waitForSelector(".workspace-fund-scope");
+  await waitText(page, fundName);
+  assert.deepEqual(
+    await page.$$eval(".fund-collection a.fund-card", (links) =>
+      links.map((link) => link.getAttribute("href")),
+    ),
+    [fundPath],
+  );
   await open(page, fundPath + "?tab=requests", "Workshop materials");
   for (const filter of ["On-chain", "All requests"]) {
     await page.waitForSelector(".fund-page a.proposal-row");
@@ -271,7 +301,7 @@ try {
     );
     await clickText(page, "button", filter);
   }
-  await open(page, fundPath, "55 tUSD");
+  await open(page, fundPath, "$55");
   assert.equal(await page.$(".fund-subnavigation"), null);
   await clickText(page, ".fund-navigation button", "Activity");
   await page.waitForSelector('button[aria-label="Refresh activity"] > svg');
@@ -288,10 +318,11 @@ try {
   await clickText(page, ".fund-details button", "Compare records");
   await clickText(page, "a", "Run verification");
   await waitText(page, "checks passed");
+  await page.waitForSelector('.workspace-sidebar a[href="/audit"][aria-current="page"]');
   await layoutShots(page, "audit");
-  await clickText(page, "a", "Back to workspace");
+  await clickText(page, ".workspace-sidebar nav a", "Workspace");
   await waitText(page, owner.username);
-  await open(page, fundPath + "?tab=organizations", "Approvers and rules");
+  await open(page, fundPath + "?tab=organizations", "Fund members");
   assert.equal(await page.$(".fund-page .organization-list"), null);
   assert.equal(await page.$("#password"), null);
   assert.deepEqual(errors, []);

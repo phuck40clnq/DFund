@@ -140,9 +140,8 @@ function App() {
       setError("Could not sign out. Please try again.");
     }
   }
-  // Keep the account owner mounted while displaying the public verification routes.
-  if (pathname === "/audit" || pathname.startsWith("/audit/"))
-    return <AuditGate signedIn={Boolean(session)}>{null}</AuditGate>;
+  const auditPath = pathname === "/audit" || pathname.startsWith("/audit/");
+  if (auditPath && !session) return <AuditGate />;
   if (restoring || (!session && error === "Could not restore your session. Try again."))
     return (
       <main className="center-page">

@@ -15,11 +15,12 @@ import {
   type FundPolicy,
 } from "@dfund/shared";
 import { PolicyEditor } from "../components/PolicyEditor";
+import { FundFriendInvites } from "../components/FundFriendInvites";
 import { AddressDetails, CopyButton, Notice, TxProgress } from "../ui";
 import { askConfirm } from "../confirm";
 import { useAutoRefresh } from "../hooks";
 import { copyText } from "../clipboard";
-import { api, json, type Draft, type DraftMember } from "../api";
+import { api, json, type Draft, type DraftFriendInvite, type DraftMember } from "../api";
 
 const inviteLink = (token: string) => `${location.origin}/invite/${token}`;
 import {
@@ -46,6 +47,8 @@ export function DraftPage({ wallet }: { wallet: EvmWallet }) {
     reason: null,
   });
   const [members, setMembers] = useState<DraftMember[]>([]);
+  const [friendInvites, setFriendInvites] = useState<DraftFriendInvite[]>([]);
+  const [inviteFriendsOpen, setInviteFriendsOpen] = useState(false);
   const [threshold, setThreshold] = useState(2);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -60,12 +63,14 @@ export function DraftPage({ wallet }: { wallet: EvmWallet }) {
     const data = await api<{
       draft: Draft;
       members: DraftMember[];
+      friendInvites?: DraftFriendInvite[];
       activation: { ready: boolean; reason: string | null; inProgress?: boolean };
     }>(`/drafts/${id}`);
     const confirmedCount = data.members.filter((member) => member.accepted_at).length;
     setDraft(data.draft);
     setReadiness(data.activation);
     setMembers(data.members);
+    setFriendInvites(data.friendInvites ?? []);
     if (!policyTouched.current)
       setPolicy({
         largeSpendBps: data.draft.large_spend_bps,
@@ -89,6 +94,8 @@ export function DraftPage({ wallet }: { wallet: EvmWallet }) {
   }, [refresh]);
   const confirmed = members.filter((member) => member.accepted_at && member.address);
   const pending = members.filter((member) => !member.accepted_at);
+  const totalSlots = members.length + friendInvites.length;
+  const friendSyncKey = `${confirmed.map((member) => member.address ?? "").join(",")}|${friendInvites.map((item) => item.id).join(",")}`;
   const lowestThreshold = minThreshold(confirmed.length);
   const unsavedThreshold = draft !== null && confirmed.length >= 2 && threshold !== draft.threshold;
   const shownPolicy = fitPolicy(policy, confirmed.length, threshold);
@@ -127,6 +134,20 @@ export function DraftPage({ wallet }: { wallet: EvmWallet }) {
       setStatus("Unused invite cancelled.");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not cancel the invite");
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function cancelFriendInvite(inviteId: string) {
+    if (!id) return;
+    setBusy(true);
+    setError("");
+    try {
+      await api(`/drafts/${id}/friend-invites/${inviteId}`, { method: "DELETE" });
+      await refresh();
+      setStatus("Friend invite cancelled.");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not cancel the friend invite");
     } finally {
       setBusy(false);
     }
@@ -385,14 +406,39 @@ export function DraftPage({ wallet }: { wallet: EvmWallet }) {
           <h2>
             Approvers <span className="pill">{confirmed.length}</span>
           </h2>
-          <button
-            className="secondary"
-            disabled={busy || readiness.inProgress || members.length >= MAX_MEMBERS}
-            onClick={invite}
-          >
-            Invite
-          </button>
+          <div className="button-row">
+            <button
+              type="button"
+              className="secondary"
+              aria-expanded={inviteFriendsOpen}
+              disabled={readiness.inProgress}
+              onClick={() => setInviteFriendsOpen((open) => !open)}
+            >
+              Invite friends
+            </button>
+            <button
+              type="button"
+              className="secondary"
+              disabled={busy || readiness.inProgress || totalSlots >= MAX_MEMBERS}
+              onClick={invite}
+            >
+              Invite
+            </button>
+          </div>
         </div>
+        {inviteFriendsOpen && id && (
+          <div className="draft-friend-invites">
+            <p className="field-help">
+              Friends you invite can join as approvers before the fund is activated.
+            </p>
+            <FundFriendInvites
+              endpoint={`/drafts/${id}/friend-invites`}
+              disabled={busy || readiness.inProgress || totalSlots >= MAX_MEMBERS}
+              syncKey={friendSyncKey}
+              onInvited={() => void refresh()}
+            />
+          </div>
+        )}
         <div className="member-list">
           {members.map((member, index) => (
             <div className="member-row" key={member.address ?? member.invite_token ?? index}>
@@ -422,6 +468,25 @@ export function DraftPage({ wallet }: { wallet: EvmWallet }) {
                   </button>
                 </div>
               )}
+            </div>
+          ))}
+          {friendInvites.map((friendInvite) => (
+            <div className="member-row" key={`friend-${friendInvite.id}`}>
+              <div>
+                <strong>{friendInvite.display_name}</strong>
+                {friendInvite.username && <small>@{friendInvite.username}</small>}
+              </div>
+              <span className="pill amber">Pending</span>
+              <div className="member-actions">
+                <button
+                  type="button"
+                  className="text-button"
+                  disabled={busy || readiness.inProgress}
+                  onClick={() => void cancelFriendInvite(friendInvite.id)}
+                >
+                  Cancel invite
+                </button>
+              </div>
             </div>
           ))}
         </div>
@@ -523,6 +588,7 @@ export function DraftPage({ wallet }: { wallet: EvmWallet }) {
               !readiness.ready ||
               confirmed.length < 2 ||
               pending.length > 0 ||
+              friendInvites.length > 0 ||
               unsavedThreshold ||
               unsavedPolicy ||
               Boolean(invalidPolicy) ||

@@ -7,12 +7,17 @@ import {
 } from "node:crypto";
 import { ClientError } from "./validation.js";
 
-export function credentials(body: Record<string, unknown>) {
-  if (typeof body.username !== "string" || !/^[a-zA-Z0-9_]{3,30}$/.test(body.username.trim()))
+export function usernameOf(value: unknown) {
+  if (typeof value !== "string" || !/^[a-zA-Z0-9_]{3,30}$/.test(value.trim()))
     throw new ClientError("Username must be 3–30 letters, numbers or underscores.");
+  return value.trim().toLowerCase();
+}
+
+export function credentials(body: Record<string, unknown>) {
+  const username = usernameOf(body.username);
   if (typeof body.password !== "string" || body.password.length < 8 || body.password.length > 128)
     throw new ClientError("Password must be 8–128 characters.");
-  return { username: body.username.trim().toLowerCase(), password: body.password };
+  return { username, password: body.password };
 }
 export function derivePassword(password: string, salt: string): Promise<Buffer> {
   return new Promise((resolve, reject) =>

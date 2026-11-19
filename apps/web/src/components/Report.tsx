@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { formatUnits, type Address } from "viem";
-import { TOKEN_DECIMALS, formatToken } from "@dfund/shared";
+import { TOKEN_DECIMALS, TOKEN_SYMBOL, formatToken } from "@dfund/shared";
 import { Notice } from "../ui";
 import { api } from "../api";
 
@@ -35,6 +35,7 @@ async function loadAll(fund: Address): Promise<HistoryEvent[]> {
 }
 
 const units = (value: bigint) => Number(formatUnits(value, TOKEN_DECIMALS));
+const formatAmount = (value: number) => `${value < 0 ? "-" : ""}${TOKEN_SYMBOL}${Math.abs(value)}`;
 const csvCell = (value: string) =>
   `"${(/^[\s]*[=+@-]/.test(value) ? "'" + value : value).replaceAll('"', '""')}"`;
 
@@ -64,7 +65,7 @@ export function ReportTab({
     let raised = 0n;
     const series: Point[] = [];
     const rows: string[][] = [
-      ["Time", "Activity", "Actor", "Amount (tUSD)", "Proposal", "Transaction"],
+      ["Time", "Activity", "Actor", `Amount (${TOKEN_SYMBOL})`, "Proposal", "Transaction"],
     ];
     for (const event of events) {
       const a = event.args;
@@ -173,7 +174,7 @@ export function ReportTab({
               .map((point, index) => (
                 <tr key={`${point.time}-${index}`}>
                   <td>{point.label}</td>
-                  <td>{point.balance} tUSD</td>
+                  <td>{formatAmount(point.balance)}</td>
                 </tr>
               ))}
           </tbody>
@@ -222,7 +223,7 @@ function BalanceLine({ series }: { series: Point[] }) {
           0
         </text>
         <text x={width - pad} y={14} textAnchor="end" className="chart-value">
-          {`${max} tUSD`}
+          {formatAmount(max)}
         </text>
         <path d={path} className="chart-line" fill="none" />
         {series.map((point, index) => (
@@ -235,13 +236,13 @@ function BalanceLine({ series }: { series: Point[] }) {
             onMouseEnter={() => setHover(index)}
             onMouseLeave={() => setHover(null)}
           >
-            <title>{`${point.label}: ${point.balance} tUSD`}</title>
+            <title>{`${point.label}: ${formatAmount(point.balance)}`}</title>
           </circle>
         ))}
       </svg>
       <small className="field-help">
         {active
-          ? `${active.label}: ${active.balance} tUSD`
+          ? `${active.label}: ${formatAmount(active.balance)}`
           : "Hover over a point to see the balance."}
       </small>
     </div>

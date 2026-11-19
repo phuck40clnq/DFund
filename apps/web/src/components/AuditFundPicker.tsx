@@ -1,7 +1,7 @@
 import { fundDisplayName } from "../fundDisplayName";
 import { useState, type FormEvent } from "react";
 import { validAddress } from "../chain";
-import { AddressDetails } from "../ui";
+import { AddressDetails, Notice } from "../ui";
 
 export type AuditFundOption = { id: string; name: string; fund_address: string };
 
@@ -100,7 +100,7 @@ export function AuditFundPicker({
         </label>
       )}
       {!manual && known && <AddressDetails value={known.fund_address} label="Details" />}
-      {error && <p role="alert">{error}</p>}
+      {error && <Notice message={error} kind="error" />}
       <button className="primary" type="submit" disabled={!manual && !known}>
         Verify
       </button>

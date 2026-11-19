@@ -6,9 +6,10 @@ import {
   fundEventAbi,
   formatToken,
   ProposalState,
+  TOKEN_SYMBOL,
   fundingRequestDigest,
 } from "@dfund/shared";
-import { api, json } from "../api";
+import { api, fetchFundRecipients, json, type FundRecipient } from "../api";
 import { send, type EvmWallet, type TxStage } from "../chain";
 import { Breadcrumbs } from "../components/Breadcrumbs";
 import { askConfirm } from "../confirm";
@@ -31,7 +32,6 @@ type FundingRequest = {
   result: string;
   display_name?: string;
 };
-type Recipient = { address: string; username: string | null; displayName: string };
 const statusLabels: Record<string, string> = {
   submitted: "Under review",
   changes_requested: "Changes requested",
@@ -60,7 +60,7 @@ export function Requests({
     [details, setDetails] = useState(""),
     [recipient, setRecipient] = useState(""),
     [amount, setAmount] = useState("");
-  const [recipients, setRecipients] = useState<Recipient[]>([]);
+  const [recipients, setRecipients] = useState<FundRecipient[]>([]);
   const [recipientChoice, setRecipientChoice] = useState("");
   const [recipientError, setRecipientError] = useState("");
   const [loadingRecipients, setLoadingRecipients] = useState(true);
@@ -69,9 +69,7 @@ export function Requests({
     setLoadingRecipients(true);
     setRecipientError("");
     try {
-      setRecipients(
-        (await api<{ recipients: Recipient[] }>(`/funds/${fund}/recipients`)).recipients,
-      );
+      setRecipients(await fetchFundRecipients(fund));
     } catch {
       setRecipientError("Could not load members. Retry or enter a wallet address.");
     } finally {
@@ -165,7 +163,7 @@ export function Requests({
           </label>
           <div className="two-columns">
             <label>
-              Amount (tUSD)
+              {`Amount (${TOKEN_SYMBOL})`}
               <input
                 required
                 inputMode="decimal"
@@ -417,7 +415,7 @@ export function RequestPage({ wallet }: { wallet: EvmWallet }) {
                 className="primary"
                 to={`/fund/${row.fund_address}/proposal/${row.proposal_id}`}
               >
-                Open on-chain proposal →
+                Open on-chain proposal
               </Link>
             </>
           ) : (

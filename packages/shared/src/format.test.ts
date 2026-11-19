@@ -27,7 +27,9 @@ test("token amounts round-trip without floating point", () => {
   assert.equal(parseTokenAmount("100"), 100_000_000n);
   assert.equal(parseTokenAmount("0.000001"), 1n);
   assert.equal(parseTokenAmount(" 12,5 "), 12_500_000n);
-  assert.equal(formatToken(12_500_000n), "12.5 tUSD");
+  assert.equal(formatToken(12_500_000n), "$12.5");
+  assert.equal(formatToken(0n), "$0");
+  assert.equal(formatToken(-12_500_000n), "-$12.5");
 });
 
 test("malformed or non-positive amounts are rejected", () => {

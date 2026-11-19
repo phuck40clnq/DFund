@@ -56,6 +56,15 @@ export async function initializeDatabase() {
       salt text NOT NULL, password_hash text NOT NULL, wallet_cipher text NOT NULL,
       wallet_iv text NOT NULL, wallet_tag text NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS friendships (
+      id uuid PRIMARY KEY, sender text NOT NULL REFERENCES users(address),
+      recipient text NOT NULL REFERENCES users(address),
+      accepted_at timestamptz, CHECK (sender <> recipient)
+    );
+    CREATE UNIQUE INDEX IF NOT EXISTS friendships_pair
+      ON friendships (LEAST(sender, recipient), GREATEST(sender, recipient));
+    CREATE INDEX IF NOT EXISTS friendships_by_sender ON friendships(sender);
+    CREATE INDEX IF NOT EXISTS friendships_by_recipient ON friendships(recipient);
     CREATE TABLE IF NOT EXISTS drafts (
       id uuid PRIMARY KEY, owner_address text NOT NULL REFERENCES users(address), name text NOT NULL,
       description text NOT NULL, threshold integer NOT NULL, voting_duration integer NOT NULL,
@@ -67,6 +76,17 @@ export async function initializeDatabase() {
       address text, display_name text, invite_token uuid UNIQUE, accepted_at timestamptz,
       UNIQUE(draft_id, address)
     );
+    CREATE TABLE IF NOT EXISTS fund_community_members (
+      draft_id uuid NOT NULL REFERENCES drafts(id) ON DELETE CASCADE,
+      address text NOT NULL REFERENCES users(address), PRIMARY KEY(draft_id,address)
+    );
+    CREATE TABLE IF NOT EXISTS fund_friend_invites (
+      id uuid PRIMARY KEY, draft_id uuid NOT NULL REFERENCES drafts(id) ON DELETE CASCADE,
+      inviter text NOT NULL REFERENCES users(address), recipient text NOT NULL REFERENCES users(address),
+      expires_at timestamptz NOT NULL DEFAULT now() + interval '7 days', UNIQUE(draft_id,recipient)
+    );
+    CREATE INDEX IF NOT EXISTS fund_friend_invites_by_recipient ON fund_friend_invites(recipient);
+    ALTER TABLE fund_friend_invites ADD COLUMN IF NOT EXISTS role text NOT NULL DEFAULT 'member';
     CREATE TABLE IF NOT EXISTS fund_event_cursor (
       fund_address text PRIMARY KEY, last_block bigint NOT NULL
     );

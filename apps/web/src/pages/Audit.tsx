@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import { getAddress, type PublicClient } from "viem";
 import { auditFund, formatDuration, type AuditReport, type FundEvent } from "@dfund/shared";
 import { CopyButton, ExplorerLink, Notice } from "../ui";
@@ -15,7 +15,6 @@ import {
 import { api } from "../api";
 import { AuditFundPicker, type AuditFundOption } from "../components/AuditFundPicker";
 import { statePills } from "../proposalText";
-import { BrandMark } from "../components/BrandMark";
 
 function describe(event: FundEvent) {
   switch (event.name) {
@@ -133,174 +132,159 @@ export function AuditPage({ signedIn = false }: { signedIn?: boolean }) {
   const error = raw && !address ? "Invalid fund address." : (current?.error ?? "");
   const failed = report?.checks.filter((check) => !check.ok).length ?? 0;
   return (
-    <div className="site-shell gardens-shell">
-      <header className="topbar">
-        <Link className="brand" to="/">
-          <span className="brand-mark" aria-hidden="true">
-            <BrandMark />
-          </span>
-          <span>DFund</span>
-        </Link>
-        <Link className="secondary-link" to="/">
-          Back to workspace
-        </Link>
+    <div className="audit-page">
+      <header className="page-heading">
+        <h1>Verify</h1>
       </header>
-      <main className="page audit-page">
-        <div className="page-heading">
-          <div>
-            <h1>Verify</h1>
-          </div>
-        </div>
-        <AuditFundPicker
-          key={raw ?? ""}
-          funds={funds}
-          signedIn={signedIn}
-          loading={listLoading}
-          failed={listFailed}
-          initialAddress={raw ?? ""}
-          onVerify={verify}
-          onRetry={() => setListAttempt((value) => value + 1)}
-        />
-        {error && <Notice message={error} kind="error" />}
-        {address && !report && !error && (
-          <div className="card form-card">Verifying… {progress}</div>
-        )}
-        {report && (
-          <>
-            <Notice
-              kind={failed ? "error" : "success"}
-              message={
-                failed
-                  ? `${failed} of ${report.checks.length} checks failed. Review the details.`
-                  : `All ${report.checks.length} checks passed across ${report.events.length} events (blocks ${report.fromBlock} to ${report.toBlock}).`
-              }
-            />
-            <div className="stats">
-              <div className="stat primary-stat">
-                <span>{report.name}</span>
-                <strong>{money(report.balance)}</strong>
-                <small>on-chain balance</small>
-              </div>
-              <div className="stat">
-                <span>Approval rules</span>
-                <strong>
-                  {report.threshold.toString()} / {report.members.length}
-                </strong>
-                <small>
-                  voting period {formatDuration(Number(report.votingDuration))}
-                  {report.policy.timelock > 0 &&
-                    ` · waiting period ${formatDuration(report.policy.timelock)}`}
-                  {report.policy.vetoThreshold > 0 && ` · ${report.policy.vetoThreshold} vetoes`}
-                </small>
-              </div>
-              <div className="stat">
-                <span>Proposals</span>
-                <strong>{report.proposals.length}</strong>
-                <small>rule changes {report.epoch} times</small>
-              </div>
+      <AuditFundPicker
+        key={raw ?? ""}
+        funds={funds}
+        signedIn={signedIn}
+        loading={listLoading}
+        failed={listFailed}
+        initialAddress={raw ?? ""}
+        onVerify={verify}
+        onRetry={() => setListAttempt((value) => value + 1)}
+      />
+      {error && <Notice message={error} kind="error" />}
+      {address && !report && !error && <Notice message={`Verifying… ${progress}`} />}
+      {report && (
+        <>
+          <Notice
+            kind={failed ? "error" : "success"}
+            message={
+              failed
+                ? `${failed} of ${report.checks.length} checks failed. Review the details.`
+                : `All ${report.checks.length} checks passed across ${report.events.length} events (blocks ${report.fromBlock} to ${report.toBlock}).`
+            }
+          />
+          <dl className="fund-metrics audit-metrics">
+            <div className="fund-metric">
+              <dt>On-chain balance</dt>
+              <dd>{money(report.balance)}</dd>
+              <dd className="audit-metric-note">{report.name}</dd>
             </div>
-            <section className="card form-card">
-              <h2>Checks</h2>
-              <div className="audit-checks">
-                {report.checks.map((check) => (
-                  <div className={`audit-check ${check.ok ? "ok" : "bad"}`} key={check.id}>
-                    <span aria-hidden>{check.ok ? "✔" : "✖"}</span>
-                    <div>
-                      <strong>{check.label}</strong>
-                      <small>{check.detail}</small>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </section>
-            <section className="card form-card">
-              <h2>Contract details</h2>
-              <div className="review-grid">
-                <span>Contract</span>
-                <strong>
-                  <span className="address-chip" title={report.fund}>
-                    {report.fund}
-                    <CopyButton value={report.fund} label="Copy address" className="" />
+            <div className="fund-metric">
+              <dt>Approval rules</dt>
+              <dd>
+                {report.threshold.toString()} / {report.members.length}
+              </dd>
+              <dd className="audit-metric-note">
+                voting period {formatDuration(Number(report.votingDuration))}
+                {report.policy.timelock > 0 &&
+                  ` · waiting period ${formatDuration(report.policy.timelock)}`}
+                {report.policy.vetoThreshold > 0 && ` · ${report.policy.vetoThreshold} vetoes`}
+              </dd>
+            </div>
+            <div className="fund-metric">
+              <dt>Proposals</dt>
+              <dd>{report.proposals.length}</dd>
+              <dd className="audit-metric-note">Rule changes {report.epoch}</dd>
+            </div>
+          </dl>
+          <section className="card form-card">
+            <h2>Checks</h2>
+            <div className="audit-checks">
+              {report.checks.map((check) => (
+                <div className={`audit-check ${check.ok ? "ok" : "bad"}`} key={check.id}>
+                  <span role="img" aria-label={check.ok ? "Passed" : "Failed"}>
+                    {check.ok ? "✔" : "✖"}
                   </span>
-                </strong>
-                <span>Token</span>
-                <strong>
-                  <ExplorerLink type="address" value={report.token}>
-                    {report.token}
+                  <div>
+                    <strong>{check.label}</strong>
+                    <small>{check.detail}</small>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+          <section className="card form-card">
+            <h2>Contract details</h2>
+            <div className="review-grid">
+              <span>Contract</span>
+              <strong>
+                <span className="address-chip" title={report.fund}>
+                  {report.fund}
+                  <CopyButton value={report.fund} label="Copy address" className="" />
+                </span>
+              </strong>
+              <span>Token</span>
+              <strong>
+                <ExplorerLink type="address" value={report.token}>
+                  {report.token}
+                </ExplorerLink>
+              </strong>
+              <span>Contract size</span>
+              <strong>{report.codeSize} bytes; no upgrade or owner privileges</strong>
+            </div>
+            <p>
+              Verify from the command line: <code>pnpm verify:fund {report.fund}</code>
+            </p>
+          </section>
+          <section className="card form-card">
+            <h2>Approvers</h2>
+            <div className="member-list">
+              {report.members.map((member) => (
+                <div className="member-row" key={member.address}>
+                  <div>
+                    <strong title={member.address}>{member.address}</strong>
+                  </div>
+                  <div>
+                    <span className="pill">Contributed {money(member.contributed)}</span>
+                    {!report.treasury && (
+                      <span className="pill">Withdrawable share {money(member.share)}</span>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+          <section className="card form-card">
+            <h2>Proposals</h2>
+            {report.proposals.length ? (
+              [...report.proposals].reverse().map((proposal) => (
+                <div className="proposal-row static" key={proposal.id.toString()}>
+                  <div>
+                    <strong>
+                      #{proposal.id.toString()} · {proposal.description}
+                    </strong>
+                    <small>
+                      {kindLabels[proposal.kind]} · {proposal.approvals} approvals /{" "}
+                      {proposal.rejections} rejections · requires {proposal.required.toString()}
+                      {proposal.vetoes > 0 && ` · ${proposal.vetoes} vetoes`}
+                      {proposal.kind === 0 && ` · ${money(proposal.amount)}`}
+                    </small>
+                  </div>
+                  <span className={`pill ${statePills[proposal.state] ?? ""}`}>
+                    {stateLabels[proposal.state]}
+                  </span>
+                </div>
+              ))
+            ) : (
+              <p>No proposals yet.</p>
+            )}
+          </section>
+          <section className="card form-card">
+            <h2>On-chain activity</h2>
+            {[...report.events]
+              .reverse()
+              .slice(0, 200)
+              .map((event) => (
+                <div className="history-row" key={`${event.transactionHash}-${event.logIndex}`}>
+                  <span className="history-dot" />
+                  <div>
+                    <strong>{event.name}</strong>
+                    <span className="history-text">{describe(event)}</span>
+                    <small>Block #{event.blockNumber.toString()}</small>
+                  </div>
+                  <ExplorerLink type="tx" value={event.transactionHash}>
+                    {localDemo ? undefined : "View transaction"}
                   </ExplorerLink>
-                </strong>
-                <span>Contract size</span>
-                <strong>{report.codeSize} bytes; no upgrade or owner privileges</strong>
-              </div>
-              <p>
-                Verify from the command line: <code>pnpm verify:fund {report.fund}</code>
-              </p>
-            </section>
-            <section className="card form-card">
-              <h2>Approvers</h2>
-              <div className="member-list">
-                {report.members.map((member) => (
-                  <div className="member-row" key={member.address}>
-                    <div>
-                      <strong title={member.address}>{member.address}</strong>
-                    </div>
-                    <div>
-                      <span className="pill">Contributed {money(member.contributed)}</span>
-                      {!report.treasury && (
-                        <span className="pill">Withdrawable share {money(member.share)}</span>
-                      )}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </section>
-            <section className="card form-card">
-              <h2>Proposals</h2>
-              {report.proposals.length ? (
-                [...report.proposals].reverse().map((proposal) => (
-                  <div className="proposal-row static" key={proposal.id.toString()}>
-                    <div>
-                      <strong>
-                        #{proposal.id.toString()} · {proposal.description}
-                      </strong>
-                      <small>
-                        {kindLabels[proposal.kind]} · {proposal.approvals} approvals /{" "}
-                        {proposal.rejections} rejections · requires {proposal.required.toString()}
-                        {proposal.vetoes > 0 && ` · ${proposal.vetoes} vetoes`}
-                        {proposal.kind === 0 && ` · ${money(proposal.amount)}`}
-                      </small>
-                    </div>
-                    <span className={`pill ${statePills[proposal.state] ?? ""}`}>
-                      {stateLabels[proposal.state]}
-                    </span>
-                  </div>
-                ))
-              ) : (
-                <p>No proposals yet.</p>
-              )}
-            </section>
-            <section className="card form-card">
-              <h2>On-chain activity</h2>
-              {[...report.events]
-                .reverse()
-                .slice(0, 200)
-                .map((event) => (
-                  <div className="history-row" key={`${event.transactionHash}-${event.logIndex}`}>
-                    <span className="history-dot" />
-                    <div>
-                      <strong>{event.name}</strong>
-                      <span className="history-text">{describe(event)}</span>
-                      <small>Block #{event.blockNumber.toString()}</small>
-                    </div>
-                    <ExplorerLink type="tx" value={event.transactionHash}>
-                      {localDemo ? undefined : "View transaction"}
-                    </ExplorerLink>
-                  </div>
-                ))}
-            </section>
-          </>
-        )}
-      </main>
+                </div>
+              ))}
+          </section>
+        </>
+      )}
     </div>
   );
 }
