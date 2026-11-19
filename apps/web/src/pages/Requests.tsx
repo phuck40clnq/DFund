@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { decodeEventLog, getAddress, type Hex } from "viem";
 import {
@@ -39,8 +39,20 @@ const statusLabels: Record<string, string> = {
   declined: "Declined",
   linked: "On-chain proposal",
 };
-export function Requests({ fund }: { fund: string }) {
-  const [items, setItems] = useState<FundingRequest[]>([]),
+export function Requests({
+  fund,
+  onChainOnly,
+  onToggleView,
+  proposalStatuses,
+  renderProposals,
+}: {
+  fund: string;
+  onChainOnly: boolean;
+  onToggleView: () => void;
+  proposalStatuses: ReadonlyMap<string, string>;
+  renderProposals: (linked: ReadonlySet<string>) => ReactNode;
+}) {
+  const [items, setItems] = useState<FundingRequest[] | null>(null),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
     [showForm, setShowForm] = useState(false);
@@ -80,7 +92,10 @@ export function Requests({ fund }: { fund: string }) {
   }, [fund]);
   useEffect(() => {
     queueMicrotask(() => {
-      void load().catch((e) => setError(e.message));
+      void load().catch((e: Error) => {
+        setError(e.message);
+        setItems((previous) => previous ?? []);
+      });
     });
   }, [load]);
   useAutoRefresh(load, busy, 15000);
@@ -105,18 +120,26 @@ export function Requests({ fund }: { fund: string }) {
       setBusy(false);
     }
   }
+  const linked = new Set(items?.flatMap(({ proposal_id }) => proposal_id ?? []));
+  const visibleRequests = items?.filter((item) => !onChainOnly || item.proposal_id !== null);
+  const proposalRows = items && renderProposals(linked);
   return (
     <section className="card form-card">
       <div className="section-title">
-        <div>
-          <h2>Funding requests</h2>
+        <h2>{onChainOnly ? "On-chain proposals" : "Funding requests"}</h2>
+        <div className="button-row">
+          <button type="button" className="secondary" onClick={onToggleView}>
+            {onChainOnly ? "All requests" : "On-chain"}
+          </button>
+          {!onChainOnly && (
+            <button type="button" className="primary" onClick={() => setShowForm((v) => !v)}>
+              {showForm ? "Close form" : "New request"}
+            </button>
+          )}
         </div>
-        <button className="primary" onClick={() => setShowForm((v) => !v)}>
-          {showForm ? "Close form" : "New request"}
-        </button>
       </div>
       {error && <Notice message={error} kind="error" />}
-      {showForm && (
+      {!onChainOnly && showForm && (
         <form onSubmit={create}>
           <label>
             Title
@@ -205,7 +228,7 @@ export function Requests({ fund }: { fund: string }) {
         </form>
       )}
       <div>
-        {items.map((item) => (
+        {visibleRequests?.map((item) => (
           <Link className="proposal-row" key={item.id} to={`/requests/${item.id}`}>
             <div>
               <strong>{item.title}</strong>
@@ -213,11 +236,18 @@ export function Requests({ fund }: { fund: string }) {
                 {item.display_name ?? "Member"} · {formatToken(BigInt(item.amount))}
               </small>
             </div>
-            <span className="pill">{statusLabels[item.status]}</span>
+            <span className="pill">
+              {(item.proposal_id && proposalStatuses.get(item.proposal_id)) ||
+                statusLabels[item.status]}
+            </span>
           </Link>
         ))}
       </div>
-      {!items.length && !showForm && <p>No requests yet.</p>}
+      {proposalRows}
+      {!items && <p role="status">Loading requests…</p>}
+      {items && !visibleRequests?.length && !proposalRows && (onChainOnly || !showForm) && (
+        <p>{onChainOnly ? "No proposals yet." : "No requests yet."}</p>
+      )}
     </section>
   );
 }
@@ -313,11 +343,7 @@ export function RequestPage({ wallet }: { wallet: EvmWallet }) {
   return (
     <>
       <Breadcrumbs
-        items={[
-          { label: "Workspace", to: "/" },
-          { label: "Fund requests", to: `/fund/${row.fund_address}?tab=requests` },
-          { label: row.title },
-        ]}
+        items={[{ label: "Fund requests", to: `/fund/${row.fund_address}?tab=requests` }]}
       />
       <header className="page-heading">
         <div>

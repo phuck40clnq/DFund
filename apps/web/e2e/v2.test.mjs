@@ -133,17 +133,27 @@ try {
   // Reloading draft setup locked the wallet; this is a real password unlock.
   await confirm(page, "Sign and activate", true);
   await page.waitForFunction(() => location.pathname.startsWith("/fund/"), { timeout: 60000 });
-  await waitText(page, "Balance");
+  await waitText(page, "Fund balance");
   await waitText(page, "3 members");
   const fundPath = new URL(page.url()).pathname;
-  await clickText(page, "button", "People");
-  await clickText(page, "button", "Organizations");
-  await page.waitForSelector('a.organization-row[aria-current="true"]');
-  assert.equal(
-    await page.$eval('a.organization-row[aria-current="true"]', (row) => row.getAttribute("href")),
-    orgPath,
+  await page.waitForSelector('button[aria-label="Refresh fund"] > svg');
+  assert.deepEqual(
+    await page.$$eval(".fund-navigation button", (buttons) =>
+      buttons.map((button) => button.textContent.trim()),
+    ),
+    ["Overview", "Requests", "Activity"],
   );
-  await clickText(page, "button", "Overview");
+  await clickText(page, "button", "Details");
+  await page.waitForSelector(".fund-details[open]");
+  assert.equal(
+    await page.$eval(".fund-details-address code", (address) => address.textContent.toLowerCase()),
+    fundPath.split("/").at(-1).toLowerCase(),
+  );
+  await clickText(page, ".fund-details button", "View approvers");
+  await waitText(page, "Approvers and rules");
+  assert.equal(await page.$(".fund-page .organization-list"), null);
+  await page.keyboard.press("Escape");
+  await page.waitForSelector(".fund-details", { hidden: true });
   await clickText(page, "button", "Add token");
   await clickText(page, "button", "Add tokens");
   await waitText(page, "Test tokens added to your wallet.");
@@ -250,14 +260,39 @@ try {
   await layoutShots(page, "workspace");
   await open(page, orgPath, orgName);
   await layoutShots(page, "organization");
+  await open(page, fundPath + "?tab=requests", "Workshop materials");
+  for (const filter of ["On-chain", "All requests"]) {
+    await page.waitForSelector(".fund-page a.proposal-row");
+    assert.deepEqual(
+      await page.$$eval(".fund-page a.proposal-row", (rows) =>
+        rows.map((row) => row.getAttribute("href")),
+      ),
+      [requestPath],
+    );
+    await clickText(page, "button", filter);
+  }
   await open(page, fundPath, "55 tUSD");
-  await clickText(page, "button", "Records");
-  await clickText(page, "button", "Verify");
+  assert.equal(await page.$(".fund-subnavigation"), null);
+  await clickText(page, ".fund-navigation button", "Activity");
+  await page.waitForSelector('button[aria-label="Refresh activity"] > svg');
+  await clickText(page, "a", "View reports");
+  await page.waitForSelector(".fund-activity-back");
+  await clickText(page, "a", "Back to activity");
+  assert.equal(
+    await page.$eval('.fund-navigation button[aria-current="page"]', (button) =>
+      button.textContent.trim(),
+    ),
+    "Activity",
+  );
+  await clickText(page, "button", "Details");
+  await clickText(page, ".fund-details button", "Compare records");
   await clickText(page, "a", "Run verification");
   await waitText(page, "checks passed");
   await layoutShots(page, "audit");
   await clickText(page, "a", "Back to workspace");
   await waitText(page, owner.username);
+  await open(page, fundPath + "?tab=organizations", "Approvers and rules");
+  assert.equal(await page.$(".fund-page .organization-list"), null);
   assert.equal(await page.$("#password"), null);
   assert.deepEqual(errors, []);
   console.log(

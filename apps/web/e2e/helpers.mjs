@@ -68,12 +68,13 @@ export async function assertLayout(page) {
       a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;
     const groups = [...document.querySelectorAll(".fund-card")].map((card) => [
       ...card.querySelectorAll(
-        ":scope > .fund-card-top,:scope > .fund-card-copy,:scope > .fund-card-stats,:scope > .fund-card-footer,:scope > .card-link",
+        ":scope > .fund-card-top,:scope > .fund-card-copy,:scope > .fund-card-stats,:scope > .fund-card-footer,:scope > .card-link,:scope > .workspace-card-body,:scope > .fund-art",
       ),
     ]);
     groups.push([
       ...document.querySelectorAll(".topbar > .brand,.topbar > nav,.topbar > .account"),
     ]);
+    groups.push([...document.querySelectorAll(".workspace-sidebar > *")]);
     for (const group of groups) {
       const shown = group.filter(visible);
       for (let i = 0; i < shown.length; i++)

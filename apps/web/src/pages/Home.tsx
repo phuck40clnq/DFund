@@ -1,52 +1,40 @@
-import { fundDisplayName, fundDisplayDescription } from "../fundDisplayName";
+import { fundDisplayName } from "../fundDisplayName";
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Notice } from "../ui";
 import { api, json, type Draft } from "../api";
 import { getAddress } from "viem";
+import { ProposalState } from "@dfund/shared";
 import { proposalStates } from "../proposalData";
-import { Breadcrumbs } from "../components/Breadcrumbs";
 import { MemberCount } from "../components/MemberCount";
 import { FundArt } from "../components/FundArt";
+import { WorkspaceIcon } from "../components/WorkspaceIcon";
 import { money, readFund } from "../chain";
 
 type Fund = Draft & { fund_address: string };
+type FundStats = { balance: bigint; token: string; open?: number };
+type Filter = "all" | "active" | "drafts";
 
-/** Balance and open proposals come from the contract, not from the backend's copy. */
-function FundStats({ address }: { address: string }) {
-  const [failed, setFailed] = useState(false);
-  const [stats, setStats] = useState<{ balance: bigint; open: number } | null>(null);
-  useEffect(() => {
-    let cancelled = false;
-    const fund = getAddress(address);
-    readFund(fund)
-      .then(async (info) => {
-        const states = (await proposalStates(fund, info.proposalCount)).map((row) => row.state);
-        if (!cancelled)
-          setStats({
-            balance: info.balance,
-            // Still being voted on, or approved and waiting to be queued or executed.
-            open: states.filter((state) => state === 0 || state === 1 || state === 6).length,
-          });
-      })
-      .catch(() => {
-        if (!cancelled) setFailed(true);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [address]);
-  if (!stats)
+const filters: { value: Filter; label: string }[] = [
+  { value: "all", label: "All" },
+  { value: "active", label: "Active" },
+  { value: "drafts", label: "Drafts" },
+];
+
+function displayBalance(value: bigint) {
+  return money(value).replace(/^\d+/, (whole) => BigInt(whole).toLocaleString("en-US"));
+}
+
+function FundBalance({ stats }: { stats: FundStats | null | undefined }) {
+  if (stats == null)
     return (
-      <div className="fund-balance muted">
-        {failed ? "Balance unavailable" : "Loading balance…"}
-      </div>
+      <span className="muted">{stats === null ? "Balance unavailable" : "Loading balance…"}</span>
     );
+
   return (
     <div className="fund-card-stats">
-      <span className="fund-balance-label">Balance</span>
-      <div className="fund-balance">{money(stats.balance)}</div>
-      {stats.open > 0 && (
+      <div className="fund-balance">{displayBalance(stats.balance)}</div>
+      {stats.open !== undefined && stats.open > 0 && (
         <span className="pill amber">
           {stats.open} open {stats.open === 1 ? "proposal" : "proposals"}
         </span>
@@ -59,117 +47,174 @@ export function Home() {
   const [searchParams] = useSearchParams();
   const [funds, setFunds] = useState<Fund[]>([]);
   const [drafts, setDrafts] = useState<Draft[]>([]);
+  const [stats, setStats] = useState<Partial<Record<string, FundStats | null>>>({});
   const [error, setError] = useState("");
   const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState<Filter>("all");
   const [loading, setLoading] = useState(true);
   const search = query.trim().toLocaleLowerCase("en");
-  const allFunds: Draft[] = [...drafts, ...funds].sort((a, b) =>
-    b.created_at.localeCompare(a.created_at),
+  const allFunds = [...drafts, ...funds].sort((a, b) => b.created_at.localeCompare(a.created_at));
+  const visibleFunds = allFunds.filter(
+    (fund) =>
+      (filter === "all" || (filter === "active" ? fund.fund_address : !fund.fund_address)) &&
+      fundDisplayName(fund.name).toLocaleLowerCase("en").includes(search),
   );
-  const visibleFunds = search
-    ? allFunds.filter((fund) => fundDisplayName(fund.name).toLocaleLowerCase("en").includes(search))
-    : allFunds;
+  const activeStats = funds.map((fund) => stats[fund.fund_address]);
+  const balances = activeStats.filter((stat) => stat != null);
+  const summary =
+    loading || activeStats.includes(undefined)
+      ? "Loading…"
+      : error || activeStats.includes(null) || new Set(balances.map((stat) => stat.token)).size > 1
+        ? "Unavailable"
+        : displayBalance(balances.reduce((sum, stat) => sum + stat.balance, 0n));
+
   useEffect(() => {
+    let cancelled = false;
     Promise.all([api<{ funds: Fund[] }>("/funds"), api<{ drafts: Draft[] }>("/drafts")])
       .then(([fundResult, draftResult]) => {
+        if (cancelled) return;
         setFunds(fundResult.funds);
         setDrafts(draftResult.drafts.filter((draft) => !draft.fund_address));
       })
-      .catch((cause: Error) => setError(cause.message))
-      .finally(() => setLoading(false));
+      .catch((cause: Error) => {
+        if (!cancelled) setError(cause.message);
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    for (const { fund_address: address } of funds) {
+      const update = (data: FundStats | null) => {
+        if (!cancelled) setStats((previous) => ({ ...previous, [address]: data }));
+      };
+      void Promise.resolve()
+        .then(async () => {
+          const fund = getAddress(address);
+          return { fund, ...(await readFund(fund)) };
+        })
+        .then(
+          async ({ fund, balance, token, proposalCount }) => {
+            if (cancelled) return;
+            update({ balance, token });
+            try {
+              const states = await proposalStates(fund, proposalCount);
+              const open = states.filter(
+                ({ state }) =>
+                  state === ProposalState.Active ||
+                  state === ProposalState.Approved ||
+                  state === ProposalState.Queued,
+              );
+              update({ balance, token, open: open.length });
+            } catch {
+              // A failed proposal read should not hide the confirmed balance.
+            }
+          },
+          () => update(null),
+        );
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, [funds]);
+
   return (
     <div className="fund-workspace">
-      <header className="workspace-heading workspace-garden">
-        <div className="workspace-garden-copy">
-          <h1>Workspace</h1>
-          <Link to="/create" className="primary">
-            Create
-          </Link>
-        </div>
-      </header>
+      <label className="workspace-search">
+        <WorkspaceIcon name="search" />
+        <input
+          type="search"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          placeholder="Search funds…"
+          aria-label="Search by name"
+        />
+      </label>
       {error && <Notice message={error} kind="error" />}
       {drafts.some((draft) => draft.id === searchParams.get("created")) && (
         <Notice message="Draft saved." kind="success" />
       )}
-      <section className="section fund-collection">
-        <div className="section-title">
-          <div>
-            <h2>Collection {!loading && <span className="pill">{allFunds.length}</span>}</h2>
-          </div>
-          {allFunds.length > 3 && (
-            <div className="fund-search">
-              <svg
-                width="18"
-                height="18"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.6"
-                aria-hidden="true"
-              >
-                <circle cx="10.5" cy="10.5" r="6.5" />
-                <path d="m16 16 4 4" />
-              </svg>
-              <input
-                className="search"
-                type="search"
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-                aria-label="Search by name"
-              />
+      <div className="workspace-dashboard">
+        <header className="workspace-hero">
+          <h1>Workspace</h1>
+        </header>
+        <aside className="workspace-summary" aria-label="Fund overview">
+          <div className="workspace-balance">
+            <WorkspaceIcon name="funds" />
+            <div>
+              <span>Total balance</span>
+              <strong>{summary}</strong>
             </div>
-          )}
-        </div>
-        {loading ? (
-          <div className="cards">
-            {[0, 1, 2].map((index) => (
-              <div className="fund-card skeleton" key={index} aria-hidden="true" />
-            ))}
           </div>
-        ) : visibleFunds.length ? (
-          <div className="cards">
-            {visibleFunds.map((fund) => (
-              <Link
-                className="fund-card"
-                to={fund.fund_address ? `/fund/${fund.fund_address}` : `/draft/${fund.id}`}
-                key={fund.id}
-              >
-                <div className="fund-card-top">
+          <Link to="/create" className="primary workspace-create" aria-label="Create a fund">
+            <WorkspaceIcon name="plus" />
+            Create fund
+          </Link>
+        </aside>
+        <section className="fund-collection" aria-labelledby="workspace-funds">
+          <div className="workspace-collection-heading">
+            <h2 id="workspace-funds">Funds</h2>
+            <div className="workspace-filters" role="group" aria-label="Filter funds">
+              {filters.map(({ value, label }) => (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={filter === value}
+                  onClick={() => setFilter(value)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+          {loading ? (
+            <div className="cards" aria-label="Loading funds" role="status">
+              {[0, 1, 2].map((index) => (
+                <div className="fund-card skeleton" key={index} aria-hidden="true" />
+              ))}
+            </div>
+          ) : visibleFunds.length ? (
+            <div className="cards">
+              {visibleFunds.map((fund) => (
+                <Link
+                  className="fund-card"
+                  to={fund.fund_address ? "/fund/" + fund.fund_address : "/draft/" + fund.id}
+                  key={fund.id}
+                >
                   <FundArt seed={fund.fund_address ?? fund.id} />
-                  <h3>{fundDisplayName(fund.name)}</h3>
-                  <span className="fund-status">{fund.fund_address ? "Active" : "Draft"}</span>
-                </div>
-                {fundDisplayDescription(fund.description) && (
-                  <div className="fund-card-copy">
-                    <p title={fund.description}>{fundDisplayDescription(fund.description)}</p>
+                  <div className="workspace-card-body">
+                    <h3>{fundDisplayName(fund.name)}</h3>
+                    {fund.fund_address ? (
+                      <FundBalance stats={stats[fund.fund_address]} />
+                    ) : (
+                      <span className="pill">Draft</span>
+                    )}
+                    <div className="fund-card-footer">
+                      <MemberCount count={fund.member_count} />
+                      <WorkspaceIcon name="arrow" />
+                    </div>
                   </div>
-                )}
-                {fund.fund_address && <FundStats address={fund.fund_address} />}
-
-                <div className="fund-card-footer">
-                  <MemberCount count={fund.member_count} />
-                  {!fund.fund_address && (
-                    <span className="card-link">
-                      Set up
-                      <span aria-hidden="true">↗</span>
-                    </span>
-                  )}
-                </div>
-              </Link>
-            ))}
-          </div>
-        ) : allFunds.length ? (
-          <p className="muted">No matches for “{query}”.</p>
-        ) : (
-          <div className="empty">
-            <h3>Nothing here yet</h3>
-            <Link to="/create" className="secondary">
-              Create
-            </Link>
-          </div>
-        )}
-      </section>
+                </Link>
+              ))}
+            </div>
+          ) : (
+            <p className="workspace-empty muted">
+              {error
+                ? "Funds unavailable."
+                : search
+                  ? 'No matches for "' + query.trim() + '".'
+                  : filter === "drafts"
+                    ? "No drafts yet."
+                    : "No funds yet."}
+            </p>
+          )}
+        </section>
+      </div>
     </div>
   );
 }
@@ -177,6 +222,7 @@ export function Home() {
 export function CreateDraft() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
+  const organization = params.get("organization");
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [days, setDays] = useState(7);
@@ -193,10 +239,9 @@ export function CreateDraft() {
           name,
           description,
           votingDuration: days * 86400,
-          organizationId: params.get("organization") || undefined,
+          organizationId: organization || undefined,
         }),
       });
-      const organization = params.get("organization");
       navigate(
         organization
           ? `/organizations/${organization}?created=${result.id}`
@@ -210,15 +255,14 @@ export function CreateDraft() {
   }
   return (
     <div className="narrow">
-      <Breadcrumbs items={[{ label: "Workspace", to: "/" }, { label: "Create" }]} />
-      <div className="page-heading">
-        <div>
-          <h1>Create a fund</h1>
-        </div>
-        <Link className="secondary-link" to="/organizations">
-          Organizations
+      {organization && (
+        <Link className="fund-back" to={`/organizations/${organization}`}>
+          <span aria-hidden="true">&larr;</span> Back to organization
         </Link>
-      </div>
+      )}
+      <header className="page-heading">
+        <h1>Create a fund</h1>
+      </header>
       <form className="card form-card" onSubmit={submit}>
         <label>
           Name

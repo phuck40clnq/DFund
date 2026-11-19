@@ -80,8 +80,10 @@ try {
   await wait("Workspace");
   await wait(username);
   assert.deepEqual(
-    await page.$$eval(".topbar nav a", (links) => links.map((link) => link.textContent.trim())),
-    ["Workspace", "My tasks", "Verify"],
+    await page.$$eval(".workspace-sidebar nav a", (links) =>
+      links.map((link) => link.textContent.trim()),
+    ),
+    ["Workspace", "Organizations", "My tasks", "Verify"],
   );
   assert.equal(await page.$eval(".account-menu", (menu) => menu.open), false);
   await page.click(".account-menu > summary");
@@ -94,9 +96,13 @@ try {
   assert.equal(await page.$(".fund-card"), null);
   await page.goto(new URL("/?view=tasks", BASE).href);
   await page.waitForFunction(() => location.pathname === "/tasks");
-  await page.click('.topbar nav a[href="/"]');
+  await page.click('.workspace-sidebar nav a[href="/"]');
   await page.click('a[href="/create"]');
-  await page.click('a[href="/organizations"]');
+  await page.waitForFunction(
+    () => document.querySelector("main h1")?.textContent === "Create a fund",
+  );
+  assert.equal(await page.$('main a[href="/organizations"]'), null);
+  await page.click('.workspace-sidebar nav a[href="/organizations"]');
   await page.waitForFunction(
     () => document.querySelector("main h1")?.textContent === "Organizations",
   );
@@ -105,7 +111,7 @@ try {
   await page.waitForFunction(
     () => document.querySelector("main h1")?.textContent === "Organizations",
   );
-  await page.click('.topbar nav a[href="/"]');
+  await page.click('.workspace-sidebar nav a[href="/"]');
   await page.waitForFunction(() => document.querySelector("main h1")?.textContent === "Workspace");
   // A creator can save a fund and leave setup before another approver joins.
   const draftName = `Study ${Date.now()}`;

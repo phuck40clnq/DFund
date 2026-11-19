@@ -4,6 +4,7 @@ import { type User } from "../api";
 import { type EvmWallet } from "../chain";
 import { AddressDetails } from "../ui";
 import { BrandMark } from "./BrandMark";
+import { WorkspaceIcon } from "./WorkspaceIcon";
 
 export function Layout({
   user,
@@ -17,7 +18,7 @@ export function Layout({
   children: ReactNode;
 }) {
   const { pathname, search } = useLocation();
-  const tasksOnly = pathname === "/tasks";
+  const workspaceActive = pathname === "/" || /^\/(create|fund|draft|invite)(\/|$)/.test(pathname);
   const menu = useRef<HTMLDetailsElement>(null);
   useEffect(() => {
     if (menu.current) menu.current.open = false;
@@ -40,8 +41,8 @@ export function Layout({
     };
   }, []);
   return (
-    <div className="site-shell gardens-shell">
-      <header className="topbar">
+    <div className="site-shell gardens-shell workspace-shell">
+      <header className="workspace-sidebar">
         <Link className="brand" to="/">
           <span className="brand-mark" aria-hidden="true">
             <BrandMark />
@@ -51,19 +52,24 @@ export function Layout({
         <nav aria-label="Main navigation">
           <Link
             to="/"
-            className={pathname === "/" && !tasksOnly ? "active" : ""}
-            aria-current={pathname === "/" && !tasksOnly ? "page" : undefined}
+            className={workspaceActive ? "active" : ""}
+            aria-current={workspaceActive ? (pathname === "/" ? "page" : "location") : undefined}
           >
+            <WorkspaceIcon name="home" />
             Workspace
           </Link>
-          <Link
-            to="/tasks"
-            className={tasksOnly ? "active" : ""}
-            aria-current={tasksOnly ? "page" : undefined}
-          >
+          <NavLink to="/organizations">
+            <WorkspaceIcon name="organizations" />
+            Organizations
+          </NavLink>
+          <NavLink to="/tasks">
+            <WorkspaceIcon name="tasks" />
             My tasks
-          </Link>
-          <NavLink to="/audit">Verify</NavLink>
+          </NavLink>
+          <NavLink to="/audit">
+            <WorkspaceIcon name="verify" />
+            Verify
+          </NavLink>
         </nav>
         <div className="account" role="group" aria-label={`Account ${user.displayName}`}>
           <details className="account-menu" ref={menu}>

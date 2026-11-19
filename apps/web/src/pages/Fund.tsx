@@ -18,7 +18,6 @@ import {
 } from "@dfund/shared";
 import { proposalPage, proposalStates } from "../proposalData";
 import { PolicyEditor } from "../components/PolicyEditor";
-import { Breadcrumbs } from "../components/Breadcrumbs";
 import { ReportTab } from "../components/Report";
 import { CopyButton, ExplorerLink, Notice, TxProgress } from "../ui";
 import { askConfirm } from "../confirm";
@@ -51,13 +50,85 @@ import { TestFunding } from "../components/TestFunding";
 import { MemberCount } from "../components/MemberCount";
 import { FundArt } from "../components/FundArt";
 import { Requests } from "./Requests";
-import { Organizations } from "./Organizations";
 
 type FundInfo = Awaited<ReturnType<typeof readFund>>;
 type ProposalInfo = Awaited<ReturnType<typeof readProposal>>;
 type FundCard = Draft & { fund_address: string };
 const date = (seconds: bigint | number) => new Date(Number(seconds) * 1000).toLocaleString("en-GB");
 const OTHER_RECIPIENT = "other";
+const navigation = [
+  ["overview", "Overview"],
+  ["requests", "Requests"],
+  ["history", "Activity"],
+] as const;
+type DetailsView = "summary" | "members" | "verify";
+
+function RefreshButton({ label, onClick }: { label: string; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      className="fund-refresh"
+      aria-label={label}
+      title={label}
+      onClick={onClick}
+    >
+      <svg
+        aria-hidden="true"
+        width="18"
+        height="18"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <path d="M20 7v5h-5M4 17v-5h5" />
+        <path d="M20 12a8 8 0 0 0-14-5M4 12a8 8 0 0 0 14 5" />
+      </svg>
+    </button>
+  );
+}
+
+function FundDetails({ children, onClose }: { children: ReactNode; onClose: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const panel = dialog.current;
+    panel?.showModal();
+    return () => panel?.close();
+  }, []);
+
+  return (
+    <dialog
+      ref={dialog}
+      className="fund-details"
+      aria-labelledby="fund-details-title"
+      onCancel={(event) => {
+        event.preventDefault();
+        onClose();
+      }}
+    >
+      <div className="section-title">
+        <h2 id="fund-details-title">Fund details</h2>
+        <button type="button" className="fund-refresh" aria-label="Close details" onClick={onClose}>
+          <svg
+            aria-hidden="true"
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+          >
+            <path d="m6 6 12 12M18 6 6 18" />
+          </svg>
+        </button>
+      </div>
+      {children}
+    </dialog>
+  );
+}
 
 export function FundPage({ wallet }: { wallet: EvmWallet }) {
   const { address: rawAddress } = useParams();
@@ -69,6 +140,7 @@ export function FundPage({ wallet }: { wallet: EvmWallet }) {
   const [contributions, setContributions] = useState<Map<string, bigint>>(new Map());
   const [proposalLimit, setProposalLimit] = useState(30);
   const [openCount, setOpenCount] = useState(0);
+  const [proposalStatuses, setProposalStatuses] = useState(new Map<string, string>());
   const [proposals, setProposals] = useState<{ id: bigint; value: ProposalInfo }[]>([]);
   const [deposit, setDeposit] = useState("");
   const [recipientChoice, setRecipientChoice] = useState("");
@@ -95,43 +167,20 @@ export function FundPage({ wallet }: { wallet: EvmWallet }) {
   const [readAt, setReadAt] = useState<Date | null>(null);
   const [proposalFormOpen, setProposalFormOpen] = useState(false);
   const rawTab = searchParams.get("tab") ?? "overview";
-  const requestedTab = rawTab === "requests" && fund?.treasury === false ? "proposals" : rawTab;
-  const tab = [
-    "overview",
-    "requests",
-    "proposals",
-    "members",
-    "organizations",
-    "history",
-    "report",
-    "verify",
-  ].includes(requestedTab)
-    ? requestedTab
-    : "overview";
-  const navigation = [
-    { label: "Overview", pages: [["overview", "Overview"]] },
-    {
-      label: "Funding",
-      pages: [...(fund?.treasury ? [["requests", "Requests"]] : []), ["proposals", "Proposals"]],
-    },
-    {
-      label: "People",
-      pages: [
-        ["members", "Approvers"],
-        ["organizations", "Organizations"],
-      ],
-    },
-    {
-      label: "Records",
-      pages: [
-        ["history", "Activity"],
-        ["report", "Reports"],
-        ["verify", "Verify"],
-      ],
-    },
-  ];
-  const activeGroup =
-    navigation.find((group) => group.pages.some(([value]) => value === tab)) ?? navigation[0]!;
+  const activity = rawTab === "history" || rawTab === "report";
+  const requests = rawTab === "requests" || rawTab === "proposals";
+  const tab = activity ? "history" : requests ? "requests" : "overview";
+  const legacyDetails = rawTab === "organizations" ? "members" : rawTab;
+  const detailsParam = searchParams.get("details") ?? legacyDetails;
+  const detailsOpen =
+    detailsParam === "summary" || detailsParam === "members" || detailsParam === "verify";
+  function setDetails(view: DetailsView | null) {
+    const next = new URLSearchParams(searchParams);
+    if (legacyDetails === "members" || legacyDetails === "verify") next.delete("tab");
+    if (view) next.set("details", view);
+    else next.delete("details");
+    setSearchParams(next, { replace: true });
+  }
   const refresh = useCallback(async () => {
     if (!address) return;
     const info = await readFund(address);
@@ -165,6 +214,9 @@ export function FundPage({ wallet }: { wallet: EvmWallet }) {
     ]);
     setProposals(rows);
     setOpenCount(states.filter(({ state }) => [0, 1, 6].includes(state)).length);
+    setProposalStatuses(
+      new Map(states.map(({ id, state }) => [id.toString(), stateLabels[state]])),
+    );
     setReadAt(new Date());
   }, [address, wallet.address, proposalLimit]);
   useEffect(() => {
@@ -201,8 +253,8 @@ export function FundPage({ wallet }: { wallet: EvmWallet }) {
         ? `Approver ${fund.members.findIndex((item) => item.toLowerCase() === member.toLowerCase()) + 1}`
         : "External wallet");
   const myContribution = contributions.get(wallet.address.toLowerCase()) ?? 0n;
-  // Open items: still being voted on, or approved and waiting to be queued or executed.
-  const pendingCount = openCount;
+  const fundName = fundDisplayName(fund.name);
+  const fundDescription = metadata?.description && fundDisplayDescription(metadata.description);
   const serverMembers = [...names.keys()].sort();
   const chainMembers = fund.members.map((member) => member.toLowerCase()).sort();
   const membersMatch =
@@ -214,6 +266,26 @@ export function FundPage({ wallet }: { wallet: EvmWallet }) {
     (member) => member.toLowerCase() === wallet.address.toLowerCase(),
   );
   const memberCount = fund.members.length;
+  const onChainOnly = rawTab === "proposals" || !fund.treasury;
+  const renderProposals = (linked: ReadonlySet<string>) => {
+    const visible = proposals.filter(({ id }) => !linked.has(id.toString()));
+    const hasMore = BigInt(proposals.length) < fund.proposalCount;
+    if (!visible.length && !hasMore) return null;
+    return (
+      <>
+        {visible.map(({ id, value }) => (
+          <ProposalRow key={id.toString()} fund={address} id={id} value={value} numbered>
+            {proposalSummary(value.proposal, nameOf)} · deadline {date(value.proposal.deadline)}
+          </ProposalRow>
+        ))}
+        {hasMore && (
+          <button className="secondary" onClick={() => setProposalLimit((value) => value + 30)}>
+            Load older proposals
+          </button>
+        )}
+      </>
+    );
+  };
 
   /** Turns the form into the contract's (target, value) and the rows the confirm dialog shows. */
   function buildProposal(): { target: Address; value: bigint; rows: [string, string][] } {
@@ -321,95 +393,77 @@ export function FundPage({ wallet }: { wallet: EvmWallet }) {
   }
   return (
     <div className="fund-page">
-      <Breadcrumbs
-        items={[{ label: "Workspace", to: "/" }, { label: fundDisplayName(fund.name) }]}
-      />
-      <div className="page-heading fund-heading">
-        <div>
-          <div className="fund-heading-title">
-            <FundArt seed={address} />
-            <h1>{fundDisplayName(fund.name)}</h1>
-          </div>
-          {metadata?.description && fundDisplayDescription(metadata.description) && (
-            <p>{fundDisplayDescription(metadata.description)}</p>
-          )}
-          <div className="fund-heading-meta">
-            <MemberCount count={metadata?.member_count} />
-            <AddressDetails value={address} label="Details" />
-          </div>
+      <header className="card fund-heading">
+        <FundArt seed={address} />
+        <div className="fund-heading-copy">
+          <h1>{fundName}</h1>
+          {fundDescription && <p>{fundDescription}</p>}
         </div>
-        <button
-          className="text-button fund-refresh"
+        <RefreshButton
+          label="Refresh fund"
           onClick={() => refresh().catch((cause: Error) => setError(cause.message))}
-        >
-          Refresh
-        </button>
-      </div>
-      <div className="stats">
-        <div className="stat primary-stat">
-          <span>Balance</span>
-          <strong>{money(fund.balance)}</strong>
-          <small>Your contributions: {money(myContribution)}</small>
-        </div>
-        <div className="stat">
-          <span>Approval rules</span>
-          <strong>
-            {fund.threshold.toString()} / {fund.members.length}
-          </strong>
-          <small>approvals</small>
-        </div>
-        <div className="stat">
-          <span>Proposals</span>
-          <strong>{fund.proposalCount.toString()}</strong>
-          <small>
-            {pendingCount} open {pendingCount === 1 ? "proposal" : "proposals"}
-          </small>
-        </div>
-      </div>
-      <nav className="tabs fund-navigation" aria-label="Fund navigation">
-        {navigation.map((group) => (
+        />
+        <div className="fund-heading-meta">
+          <MemberCount count={metadata?.member_count} />
           <button
-            key={group.label}
-            aria-current={activeGroup === group ? "true" : undefined}
-            className={activeGroup === group ? "selected" : ""}
-            onClick={() => setSearchParams({ tab: group.pages[0]![0]! })}
+            type="button"
+            className="secondary fund-details-trigger"
+            aria-haspopup="dialog"
+            onClick={() => setDetails("summary")}
           >
-            {group.label}
+            <svg
+              aria-hidden="true"
+              width="17"
+              height="17"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+            >
+              <circle cx="12" cy="12" r="9" />
+              <path d="M12 11v5m0-8h.01" />
+            </svg>
+            Details
+          </button>
+        </div>
+        <dl className="fund-metrics">
+          <div className="fund-metric">
+            <dt>Fund balance</dt>
+            <dd>{money(fund.balance)}</dd>
+          </div>
+          <div className="fund-metric">
+            <dt>Approvals required</dt>
+            <dd>
+              {fund.threshold.toString()} of {memberCount}
+            </dd>
+          </div>
+          <div className="fund-metric">
+            <dt>Open proposals</dt>
+            <dd>{openCount}</dd>
+          </div>
+        </dl>
+      </header>
+      <nav className="fund-navigation" aria-label="Fund navigation">
+        {navigation.map(([value, label]) => (
+          <button
+            key={value}
+            type="button"
+            aria-current={tab === value ? "page" : undefined}
+            className={tab === value ? "selected" : ""}
+            onClick={() => setSearchParams({ tab: value })}
+          >
+            {label}
           </button>
         ))}
       </nav>
-      {activeGroup.pages.length > 1 && (
-        <nav className="fund-subnavigation" aria-label={`${activeGroup.label} navigation`}>
-          {activeGroup.pages.map(([value, label]) => (
-            <button
-              key={value}
-              className={tab === value ? "selected" : ""}
-              aria-current={tab === value ? "page" : undefined}
-              onClick={() => setSearchParams({ tab: value! })}
-            >
-              {label}
-            </button>
-          ))}
-        </nav>
-      )}
       {status && <Notice message={status} kind="success" />}
       {error && <Notice message={error} kind="error" />}
       <TxProgress stage={tx?.stage ?? null} label={tx?.label} />
       {tab === "overview" && (
-        <div className="fund-overview">
+        <div className="two-columns fund-overview">
           <section className="card form-card fund-contribute">
             <h2>Contribute</h2>
-            <div className="fund-wallet">
-              <p>
-                Your wallet: <strong>{money(walletBalance)}</strong> · Gas:{" "}
-                {localDemo
-                  ? "Provided automatically"
-                  : gasBalance === 0n
-                    ? "No test ETH"
-                    : "Test ETH available"}
-              </p>
-              {fund.treasury && <TestFunding onFunded={refresh} disabled={busy} />}
-            </div>
             <label>
               Amount (tUSD)
               <input
@@ -419,13 +473,10 @@ export function FundPage({ wallet }: { wallet: EvmWallet }) {
                 placeholder="100"
               />
             </label>
-            <details className="fund-help">
-              <summary>About contributions</summary>
-              <small className="field-help">
-                Your first contribution may need two signatures: approve token access, then
-                contribute.
-              </small>
-            </details>
+            <div className="fund-help">
+              <strong>About contributions</strong>
+              <p>The first contribution may require two signatures to approve and send tokens.</p>
+            </div>
             <button
               className="primary"
               disabled={busy || !deposit || (!localDemo && gasBalance === 0n)}
@@ -483,21 +534,36 @@ export function FundPage({ wallet }: { wallet: EvmWallet }) {
               {busy ? "Processing…" : "Contribute"}
             </button>
             {!localDemo && gasBalance === 0n && (
-              <p className="field-help">
-                Test ETH is needed for contributions and proposal transactions.{" "}
+              <p className="fund-gas-help">
+                You need test ETH to contribute.{" "}
                 <a
                   href="https://docs.base.org/base-chain/tools/network-faucets"
                   target="_blank"
                   rel="noreferrer"
                 >
-                  Get test ETH ↗
+                  Get test ETH
                 </a>
               </p>
             )}
-            {!fund.treasury && (
-              <div className="help-row">
+          </section>
+          <section className="card form-card">
+            <h2>Your wallet</h2>
+            <dl className="fund-wallet-summary">
+              <div>
+                <dt>Available balance</dt>
+                <dd>{money(walletBalance)}</dd>
+              </div>
+              <div>
+                <dt>Your contributions</dt>
+                <dd>{money(myContribution)}</dd>
+              </div>
+            </dl>
+            <div className="fund-wallet">
+              {fund.treasury ? (
+                <TestFunding onFunded={refresh} disabled={busy} />
+              ) : (
                 <button
-                  className="text-button"
+                  className="secondary"
                   disabled={busy}
                   onClick={() =>
                     action(async () => {
@@ -515,99 +581,124 @@ export function FundPage({ wallet }: { wallet: EvmWallet }) {
                 >
                   Get 100 test tUSD
                 </button>
-                {!localDemo && (
-                  <a
-                    href="https://docs.base.org/base-chain/tools/network-faucets"
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    Need test ETH? ↗
-                  </a>
-                )}
-              </div>
-            )}
+              )}
+            </div>
           </section>
         </div>
       )}
-      {tab === "proposals" && (
-        <div className="two-columns fund-proposals">
-          <details
-            className="card form-card fund-disclosure"
-            open={proposalFormOpen}
-            onToggle={(event) => setProposalFormOpen(event.currentTarget.open)}
-          >
-            <summary>
-              <h2>Create proposal</h2>
-              <span>New proposal</span>
-            </summary>
-            {!isMember && (
-              <Notice message="Only current approvers can create on-chain proposals." />
-            )}
-            <label>
-              Proposal type
-              <select value={kind} onChange={(event) => setKind(Number(event.target.value))}>
-                <option value={Kind.Spend}>Send a payment</option>
-                <option value={Kind.AddMember}>Add approver</option>
-                <option value={Kind.RemoveMember}>Remove approver</option>
-                <option value={Kind.SetThreshold}>Change required approvals</option>
-                <option value={Kind.ReplaceMember}>Replace an approver's wallet</option>
-                <option value={Kind.SetPolicy}>Update approval policy</option>
-              </select>
-            </label>
-            {kind === Kind.Spend && (
-              <>
+      {tab === "requests" && fund.treasury && (
+        <Requests
+          key={address}
+          fund={address}
+          onChainOnly={onChainOnly}
+          onToggleView={() => setSearchParams({ tab: onChainOnly ? "requests" : "proposals" })}
+          proposalStatuses={proposalStatuses}
+          renderProposals={renderProposals}
+        />
+      )}
+      {tab === "requests" && !fund.treasury && (
+        <section className="card form-card">
+          <h2>On-chain proposals</h2>
+          {renderProposals(new Set<string>()) ?? <p>No proposals yet.</p>}
+        </section>
+      )}
+      {tab === "requests" && onChainOnly && (
+        <details
+          className="card form-card fund-disclosure fund-proposals"
+          open={proposalFormOpen}
+          onToggle={(event) => setProposalFormOpen(event.currentTarget.open)}
+        >
+          <summary>
+            <h2>Create proposal</h2>
+          </summary>
+          {!isMember && <Notice message="Only current approvers can create on-chain proposals." />}
+          <label>
+            Proposal type
+            <select value={kind} onChange={(event) => setKind(Number(event.target.value))}>
+              <option value={Kind.Spend}>Send a payment</option>
+              <option value={Kind.AddMember}>Add approver</option>
+              <option value={Kind.RemoveMember}>Remove approver</option>
+              <option value={Kind.SetThreshold}>Change required approvals</option>
+              <option value={Kind.ReplaceMember}>Replace an approver's wallet</option>
+              <option value={Kind.SetPolicy}>Update approval policy</option>
+            </select>
+          </label>
+          {kind === Kind.Spend && (
+            <>
+              <label>
+                Recipient
+                <select
+                  value={recipientChoice}
+                  onChange={(event) => setRecipientChoice(event.target.value)}
+                >
+                  <option value="">Choose a recipient…</option>
+                  {fund.members.map((member) => (
+                    <option key={member} value={member}>
+                      {nameOf(member)}
+                    </option>
+                  ))}
+                  <option value={OTHER_RECIPIENT}>Another wallet…</option>
+                </select>
+              </label>
+              {recipientChoice === OTHER_RECIPIENT && (
                 <label>
-                  Recipient
-                  <select
-                    value={recipientChoice}
-                    onChange={(event) => setRecipientChoice(event.target.value)}
-                  >
-                    <option value="">Choose a recipient…</option>
-                    {fund.members.map((member) => (
-                      <option key={member} value={member}>
-                        {nameOf(member)}
-                      </option>
-                    ))}
-                    <option value={OTHER_RECIPIENT}>Another wallet…</option>
-                  </select>
-                </label>
-                {recipientChoice === OTHER_RECIPIENT && (
-                  <label>
-                    Recipient wallet address
-                    <input
-                      value={customRecipient}
-                      onChange={(event) => setCustomRecipient(event.target.value)}
-                      placeholder="0x…"
-                    />
-                  </label>
-                )}
-                <label>
-                  Amount (tUSD)
+                  Recipient wallet address
                   <input
-                    inputMode="decimal"
-                    value={proposalAmount}
-                    onChange={(event) => setProposalAmount(event.target.value)}
+                    value={customRecipient}
+                    onChange={(event) => setCustomRecipient(event.target.value)}
+                    placeholder="0x…"
                   />
                 </label>
-              </>
-            )}
-            {kind === Kind.AddMember && (
+              )}
               <label>
-                New approver's wallet address
+                Amount (tUSD)
                 <input
-                  value={newMember}
-                  onChange={(event) => setNewMember(event.target.value)}
-                  placeholder="0x…"
+                  inputMode="decimal"
+                  value={proposalAmount}
+                  onChange={(event) => setProposalAmount(event.target.value)}
                 />
-                <small className="field-help">
-                  This wallet becomes an approver when the proposal is executed. Funds support up to
-                  20 approvers.
-                </small>
               </label>
-            )}
-            {kind === Kind.RemoveMember && (
+            </>
+          )}
+          {kind === Kind.AddMember && (
+            <label>
+              New approver's wallet address
+              <input
+                value={newMember}
+                onChange={(event) => setNewMember(event.target.value)}
+                placeholder="0x…"
+              />
+              <small className="field-help">
+                This wallet becomes an approver when the proposal is executed. Funds support up to
+                20 approvers.
+              </small>
+            </label>
+          )}
+          {kind === Kind.RemoveMember && (
+            <label>
+              Approver to remove
+              <select
+                value={memberChoice}
+                onChange={(event) => setMemberChoice(event.target.value)}
+              >
+                <option value="">Choose an approver…</option>
+                {fund.members.map((member) => (
+                  <option key={member} value={member}>
+                    {nameOf(member)}
+                  </option>
+                ))}
+              </select>
+              <small className="field-help">
+                {fund.treasury
+                  ? "Removing an approver does not transfer treasury assets or refund donations."
+                  : "The removed member receives their proportional share of this legacy shared fund."}
+              </small>
+            </label>
+          )}
+          {kind === Kind.ReplaceMember && (
+            <>
               <label>
-                Approver to remove
+                Approver whose wallet is lost
                 <select
                   value={memberChoice}
                   onChange={(event) => setMemberChoice(event.target.value)}
@@ -619,371 +710,322 @@ export function FundPage({ wallet }: { wallet: EvmWallet }) {
                     </option>
                   ))}
                 </select>
-                <small className="field-help">
-                  {fund.treasury
-                    ? "Removing an approver does not transfer treasury assets or refund donations."
-                    : "The removed member receives their proportional share of this legacy shared fund."}
-                </small>
               </label>
-            )}
-            {kind === Kind.ReplaceMember && (
-              <>
-                <label>
-                  Approver whose wallet is lost
-                  <select
-                    value={memberChoice}
-                    onChange={(event) => setMemberChoice(event.target.value)}
-                  >
-                    <option value="">Choose an approver…</option>
-                    {fund.members.map((member) => (
-                      <option key={member} value={member}>
-                        {nameOf(member)}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label>
-                  Their new wallet address
-                  <input
-                    value={newMember}
-                    onChange={(event) => setNewMember(event.target.value)}
-                    placeholder="0x…"
-                  />
-                  <small className="field-help">
-                    All other approvers must agree. The waiting period is at least{" "}
-                    {formatDuration(Math.max(fund.policy.timelock, RECOVERY_DELAY))}; the old wallet
-                    can veto its replacement. At least 3 approvers are required.
-                  </small>
-                </label>
-              </>
-            )}
-            {kind === Kind.SetThreshold && (
               <label>
-                Required approvals
+                Their new wallet address
                 <input
-                  inputMode="numeric"
-                  value={newThreshold}
-                  onChange={(event) => setNewThreshold(event.target.value)}
-                  placeholder={`${minThreshold(memberCount)}–${memberCount}`}
+                  value={newMember}
+                  onChange={(event) => setNewMember(event.target.value)}
+                  placeholder="0x…"
                 />
                 <small className="field-help">
-                  Currently {fund.threshold.toString()} / {memberCount}. This must be a strict
-                  majority of approvers.
+                  All other approvers must agree. The waiting period is at least{" "}
+                  {formatDuration(Math.max(fund.policy.timelock, RECOVERY_DELAY))}; the old wallet
+                  can veto its replacement. At least 3 approvers are required.
                 </small>
               </label>
-            )}
-            {kind === Kind.SetPolicy && (
-              <PolicyEditor
-                value={fitPolicy(newPolicy ?? fund.policy, memberCount, Number(fund.threshold))}
-                onChange={setNewPolicy}
-                members={memberCount}
-                threshold={Number(fund.threshold)}
-                disabled={busy}
-              />
-            )}
+            </>
+          )}
+          {kind === Kind.SetThreshold && (
             <label>
-              Description
-              <textarea
-                value={description}
-                onChange={(event) => setDescription(event.target.value)}
-                maxLength={280}
-                rows={3}
-                placeholder="What is this proposal for?"
+              Required approvals
+              <input
+                inputMode="numeric"
+                value={newThreshold}
+                onChange={(event) => setNewThreshold(event.target.value)}
+                placeholder={`${minThreshold(memberCount)}–${memberCount}`}
               />
+              <small className="field-help">
+                Currently {fund.threshold.toString()} / {memberCount}. This must be a strict
+                majority of approvers.
+              </small>
             </label>
-            <Notice
-              message={
-                changesRules(kind)
-                  ? `Executing a rule change invalidates other open proposals. Approvers have ${formatDuration(Number(fund.votingDuration))} to vote.`
-                  : `Approvers have ${formatDuration(Number(fund.votingDuration))} to vote. Creating a proposal does not count as a vote.`
-              }
+          )}
+          {kind === Kind.SetPolicy && (
+            <PolicyEditor
+              value={fitPolicy(newPolicy ?? fund.policy, memberCount, Number(fund.threshold))}
+              onChange={setNewPolicy}
+              members={memberCount}
+              threshold={Number(fund.threshold)}
+              disabled={busy}
             />
-            <button
-              className="primary"
-              disabled={busy || !isMember}
-              onClick={() =>
-                action(async () => {
-                  if (!description.trim()) throw new Error("Enter a proposal description");
-                  if (new TextEncoder().encode(description.trim()).length > 280)
-                    throw new Error("The description must not exceed 280 UTF-8 bytes");
-                  const { target, value, rows } = buildProposal();
-                  const ok = await askConfirm({
-                    title: `Create proposal: ${kindLabels[kind]}`,
-                    rows: [
-                      ["Fund", fundDisplayName(currentFund.name)],
-                      ...rows,
-                      ["Description", description.trim()],
-                      ["Voting deadline", formatDuration(Number(currentFund.votingDuration))],
-                    ],
-                    message: `Requires ${
-                      kind === Kind.ReplaceMember
-                        ? memberCount - 1
-                        : requiredApprovals(
-                            currentFund.policy,
-                            Number(currentFund.threshold),
-                            memberCount,
-                            kind === Kind.Spend
-                              ? { amount: value, balance: currentFund.balance }
-                              : null,
-                          )
-                    } approvals. Creating a proposal does not count as a vote.`,
-                    confirmLabel: "Sign and create proposal",
-                  });
-                  if (!ok) return;
-                  await send(
-                    wallet,
-                    address,
-                    fundAbi,
-                    "createProposal",
-                    [kind, target, value, description.trim()],
-                    track("Create proposal"),
-                  );
-                  setStatus("Proposal created. Open it to cast your vote.");
-                  setRecipientChoice("");
-                  setCustomRecipient("");
-                  setProposalAmount("");
-                  setNewMember("");
-                  setMemberChoice("");
-                  setNewThreshold("");
-                  setNewPolicy(null);
-                  setDescription("");
-                })
-              }
-            >
-              {busy ? "Processing…" : "Sign and create proposal"}
-            </button>
-          </details>
-          <section className="card form-card">
-            <h2>All proposals</h2>
-            {BigInt(proposals.length) < fund.proposalCount && (
-              <button className="secondary" onClick={() => setProposalLimit((value) => value + 30)}>
-                Load older proposals
-              </button>
-            )}
-            {proposals.length ? (
-              proposals.map(({ id, value }) => (
-                <ProposalRow key={id.toString()} fund={address} id={id} value={value} numbered>
-                  {proposalSummary(value.proposal, nameOf)} · deadline{" "}
-                  {date(value.proposal.deadline)}
-                </ProposalRow>
-              ))
-            ) : (
-              <p>No proposals yet.</p>
-            )}
-          </section>
-        </div>
-      )}
-      {tab === "members" && (
-        <section className="card form-card">
-          <h2>Approvers and rules</h2>
-          <p>
-            Approver changes, approval rules and payments require an on-chain vote. Organization
-            membership does not grant approval rights.
-          </p>
-          <div className="member-list">
-            {fund.members.map((member) => (
-              <div className="member-row" key={member}>
-                <div>
-                  <strong>
-                    {nameOf(member)}
-                    {member.toLowerCase() === wallet.address.toLowerCase() && " (you)"}
-                  </strong>
-                  <AddressDetails value={member} />
-                </div>
-                <div>
-                  <span className="pill">
-                    Contributed {money(contributions.get(member.toLowerCase()) ?? 0n)}
-                  </span>
-                </div>
-              </div>
-            ))}
-          </div>
-          <details className="fund-rules">
-            <summary>Approval rules and policy</summary>
-            <div className="review-grid">
-              <span>Required approvals</span>
-              <strong>
-                {fund.threshold.toString()} / {fund.members.length}
-              </strong>
-              <span>Voting period</span>
-              <strong>{formatDuration(Number(fund.votingDuration))}</strong>
-              <span>Large payments</span>
-              <strong>
-                {fund.policy.largeSpendBps
-                  ? `Over ${fund.policy.largeSpendBps / 100}% of the balance: ${fund.policy.largeThreshold} approvals`
-                  : "no payment tiers"}
-              </strong>
-              <span>Waiting period</span>
-              <strong>
-                {fund.policy.timelock ? formatDuration(fund.policy.timelock) : "no waiting period"}
-              </strong>
-              <span>Veto threshold</span>
-              <strong>
-                {fund.policy.vetoThreshold
-                  ? `${fund.policy.vetoThreshold} ${fund.policy.vetoThreshold === 1 ? "vote" : "votes"}`
-                  : "none"}
-              </strong>
-              <span>Token</span>
-              <strong>
-                <ExplorerLink type="address" value={fund.token}>
-                  tUSD
-                </ExplorerLink>
-              </strong>
-            </div>
-            <h3>Approval policy</h3>
-            <ul className="policy-lines">
-              {describePolicy(fund.policy, memberCount, Number(fund.threshold)).map((line) => (
-                <li key={line}>{line}</li>
-              ))}
-            </ul>
-          </details>
-          <div className="button-row">
-            <button
-              className="secondary"
-              disabled={!isMember}
-              onClick={() => {
-                setKind(Kind.SetPolicy);
-                setProposalFormOpen(true);
-                setNewPolicy(null);
-                setSearchParams({ tab: "proposals" });
-              }}
-            >
-              Edit approval policy
-            </button>
-            <button
-              className="secondary"
-              disabled={!isMember}
-              onClick={() => {
-                setKind(Kind.AddMember);
-                setProposalFormOpen(true);
-                setSearchParams({ tab: "proposals" });
-              }}
-            >
-              Add approver
-            </button>
-            <button
-              className="secondary"
-              disabled={!isMember}
-              onClick={() => {
-                setKind(Kind.SetThreshold);
-                setProposalFormOpen(true);
-                setSearchParams({ tab: "proposals" });
-              }}
-            >
-              Change threshold
-            </button>
-          </div>
-          {isMember && !fund.treasury && (
-            <div className="danger-zone">
-              <h3>Leave fund</h3>
-              <p>
-                Your estimated refund is <strong>{money(myShare)}</strong>, based on your share of
-                total contributions. Your original contribution is not guaranteed. Leaving needs no
-                approval and invalidates open proposals.
-              </p>
-              {memberCount <= 1 && (
-                <p>
-                  You are the final member. To withdraw the remaining balance, create a payment to
-                  your wallet, approve it and execute it with the 1-of-1 threshold.
-                </p>
-              )}
-              <button
-                className="secondary"
-                disabled={busy || memberCount <= 1}
-                onClick={() =>
-                  action(async () => {
-                    const ok = await askConfirm({
-                      title: "Leave this fund?",
-                      rows: [
-                        ["Fund", fundDisplayName(currentFund.name)],
-                        ["Estimated refund", money(myShare)],
-                        ["Remaining members", String(memberCount - 1)],
-                      ],
-                      message:
-                        "You will lose proposal and voting rights. Returning requires an approved membership proposal.",
-                      confirmLabel: "Sign and leave",
-                      tone: "danger",
-                    });
-                    if (!ok) return;
-                    await send(wallet, address, fundAbi, "leave", [], track("Leave fund"));
-                    setStatus(`You left the fund and received ${money(myShare)}.`);
-                  })
-                }
-              >
-                {memberCount <= 1 ? "You are the final member" : "Leave fund"}
-              </button>
-            </div>
           )}
-        </section>
-      )}
-      {tab === "report" && <ReportTab key={address} fund={address} nameOf={nameOf} />}
-      {tab === "organizations" && (
-        <Organizations key={address} organizationId={metadata?.organization_id} embedded />
-      )}
-      {tab === "requests" && fund.treasury && <Requests key={address} fund={address} />}
-      {tab === "history" && <History key={address} address={address} nameOf={nameOf} />}
-      {tab === "verify" && (
-        <section className="card form-card">
-          <span className="eyebrow">ON-CHAIN VERIFICATION</span>
-          <h2>Compare records</h2>
-          <p>
-            The values on the right are read directly from the contract on{" "}
-            {localDemo ? "Local Anvil" : "Base Sepolia"}
-            {readAt && ` at ${readAt.toLocaleTimeString("en-GB")}`}. A warning appears if server
-            data differs from the blockchain.
-          </p>
-          <div className="review-grid">
-            <span>Name</span>
-            <strong>
-              {fund.name}{" "}
-              {metadata && metadata.name !== fund.name && <Mismatch server={metadata.name} />}
-            </strong>
-            <span>Approvers</span>
-            <strong>
-              {fund.members.length}{" "}
-              {!membersMatch && <Mismatch server={`${serverMembers.length} different addresses`} />}
-            </strong>
-            <span>Required approvals</span>
-            <strong>
-              {fund.threshold.toString()}{" "}
-              {metadata && metadata.threshold !== Number(fund.threshold) && (
-                <Mismatch server={String(metadata.threshold)} />
-              )}
-            </strong>
-            <span>Voting period</span>
-            <strong>
-              {formatDuration(Number(fund.votingDuration))}{" "}
-              {metadata && metadata.voting_duration !== Number(fund.votingDuration) && (
-                <Mismatch server={formatDuration(metadata.voting_duration)} />
-              )}
-            </strong>
-            <span>Balance</span>
-            <strong>{money(fund.balance)}</strong>
-            <span>Token</span>
-            <strong title={fund.token}>{shortAddress(fund.token)}</strong>
-            <span>Contract address</span>
-            <strong>
-              <span className="address-chip" title={address}>
-                {shortAddress(address)}
-                <CopyButton value={address} className="" />
-              </span>
-            </strong>
-          </div>
+          <label>
+            Description
+            <textarea
+              value={description}
+              onChange={(event) => setDescription(event.target.value)}
+              maxLength={280}
+              rows={3}
+              placeholder="What is this proposal for?"
+            />
+          </label>
+          <Notice
+            message={
+              changesRules(kind)
+                ? `Executing a rule change invalidates other open proposals. Approvers have ${formatDuration(Number(fund.votingDuration))} to vote.`
+                : `Approvers have ${formatDuration(Number(fund.votingDuration))} to vote. Creating a proposal does not count as a vote.`
+            }
+          />
           <button
-            className="secondary"
-            onClick={() => refresh().catch((cause: Error) => setError(cause.message))}
+            className="primary"
+            disabled={busy || !isMember}
+            onClick={() =>
+              action(async () => {
+                if (!description.trim()) throw new Error("Enter a proposal description");
+                if (new TextEncoder().encode(description.trim()).length > 280)
+                  throw new Error("The description must not exceed 280 UTF-8 bytes");
+                const { target, value, rows } = buildProposal();
+                const ok = await askConfirm({
+                  title: `Create proposal: ${kindLabels[kind]}`,
+                  rows: [
+                    ["Fund", fundDisplayName(currentFund.name)],
+                    ...rows,
+                    ["Description", description.trim()],
+                    ["Voting deadline", formatDuration(Number(currentFund.votingDuration))],
+                  ],
+                  message: `Requires ${
+                    kind === Kind.ReplaceMember
+                      ? memberCount - 1
+                      : requiredApprovals(
+                          currentFund.policy,
+                          Number(currentFund.threshold),
+                          memberCount,
+                          kind === Kind.Spend
+                            ? { amount: value, balance: currentFund.balance }
+                            : null,
+                        )
+                  } approvals. Creating a proposal does not count as a vote.`,
+                  confirmLabel: "Sign and create proposal",
+                });
+                if (!ok) return;
+                await send(
+                  wallet,
+                  address,
+                  fundAbi,
+                  "createProposal",
+                  [kind, target, value, description.trim()],
+                  track("Create proposal"),
+                );
+                setStatus("Proposal created. Open it to cast your vote.");
+                setRecipientChoice("");
+                setCustomRecipient("");
+                setProposalAmount("");
+                setNewMember("");
+                setMemberChoice("");
+                setNewThreshold("");
+                setNewPolicy(null);
+                setDescription("");
+              })
+            }
           >
-            Refresh
-          </button>{" "}
-          <Link className="secondary-link" to={`/audit/${address}`}>
-            Run verification
-          </Link>{" "}
-          {explorer && (
-            <ExplorerLink type="address" value={address}>
-              View on explorer
-            </ExplorerLink>
+            {busy ? "Processing…" : "Sign and create proposal"}
+          </button>
+        </details>
+      )}
+      {tab === "history" &&
+        (rawTab === "report" ? (
+          <>
+            <Link className="secondary-link fund-activity-back" to="?tab=history">
+              Back to activity
+            </Link>
+            <ReportTab key={address} fund={address} nameOf={nameOf} />
+          </>
+        ) : (
+          <History key={address} address={address} nameOf={nameOf} />
+        ))}
+      {detailsOpen && (
+        <FundDetails onClose={() => setDetails(null)}>
+          <div className="fund-details-address">
+            <strong>Contract address</strong>
+            <div>
+              <code>{address}</code>
+              <CopyButton value={address} />
+            </div>
+          </div>
+          <div className="button-row fund-details-actions">
+            <button
+              type="button"
+              className="secondary"
+              aria-expanded={detailsParam === "members"}
+              onClick={() => setDetails(detailsParam === "members" ? "summary" : "members")}
+            >
+              View approvers
+            </button>
+            <button
+              type="button"
+              className="secondary"
+              aria-expanded={detailsParam === "verify"}
+              onClick={() => setDetails(detailsParam === "verify" ? "summary" : "verify")}
+            >
+              Compare records
+            </button>
+          </div>
+          {detailsParam === "members" && (
+            <section className="fund-details-section">
+              <h2>Approvers and rules</h2>
+              <div className="member-list">
+                {fund.members.map((member) => (
+                  <div className="member-row" key={member}>
+                    <div>
+                      <strong>
+                        {nameOf(member)}
+                        {member.toLowerCase() === wallet.address.toLowerCase() && " (you)"}
+                      </strong>
+                      <AddressDetails value={member} />
+                    </div>
+                    <div>
+                      <span className="pill">
+                        Contributed {money(contributions.get(member.toLowerCase()) ?? 0n)}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <details className="fund-rules">
+                <summary>Approval rules and policy</summary>
+                <p>Only fund approvers can vote on payments or changes to the fund’s rules.</p>
+                <p>Voting period {formatDuration(Number(fund.votingDuration))}</p>
+                <ul className="policy-lines">
+                  {describePolicy(fund.policy, memberCount, Number(fund.threshold)).map((line) => (
+                    <li key={line}>{line}</li>
+                  ))}
+                </ul>
+              </details>
+              <div className="button-row">
+                <button
+                  className="secondary"
+                  disabled={!isMember}
+                  onClick={() => {
+                    setKind(Kind.SetPolicy);
+                    setProposalFormOpen(true);
+                    setNewPolicy(null);
+                    setSearchParams({ tab: "proposals" });
+                  }}
+                >
+                  Edit approval policy
+                </button>
+                <button
+                  className="secondary"
+                  disabled={!isMember}
+                  onClick={() => {
+                    setKind(Kind.AddMember);
+                    setProposalFormOpen(true);
+                    setSearchParams({ tab: "proposals" });
+                  }}
+                >
+                  Add approver
+                </button>
+                <button
+                  className="secondary"
+                  disabled={!isMember}
+                  onClick={() => {
+                    setKind(Kind.SetThreshold);
+                    setProposalFormOpen(true);
+                    setSearchParams({ tab: "proposals" });
+                  }}
+                >
+                  Change threshold
+                </button>
+              </div>
+              {isMember && !fund.treasury && (
+                <div className="danger-zone">
+                  <h3>Leave fund</h3>
+                  <p>
+                    Your estimated refund is <strong>{money(myShare)}</strong>, based on your share
+                    of total contributions. Your original contribution is not guaranteed. Leaving
+                    needs no approval and invalidates open proposals.
+                  </p>
+                  {memberCount <= 1 && (
+                    <p>
+                      You are the final member. To withdraw the remaining balance, create a payment
+                      to your wallet, approve it and execute it with the 1-of-1 threshold.
+                    </p>
+                  )}
+                  <button
+                    className="secondary"
+                    disabled={busy || memberCount <= 1}
+                    onClick={() => {
+                      setDetails(null);
+                      void action(async () => {
+                        const ok = await askConfirm({
+                          title: "Leave this fund?",
+                          rows: [
+                            ["Fund", fundDisplayName(currentFund.name)],
+                            ["Estimated refund", money(myShare)],
+                            ["Remaining members", String(memberCount - 1)],
+                          ],
+                          message:
+                            "You will lose proposal and voting rights. Returning requires an approved membership proposal.",
+                          confirmLabel: "Sign and leave",
+                          tone: "danger",
+                        });
+                        if (!ok) return;
+                        await send(wallet, address, fundAbi, "leave", [], track("Leave fund"));
+                        setStatus(`You left the fund and received ${money(myShare)}.`);
+                      });
+                    }}
+                  >
+                    {memberCount <= 1 ? "You are the final member" : "Leave fund"}
+                  </button>
+                </div>
+              )}
+            </section>
           )}
-        </section>
+          {detailsParam === "verify" && (
+            <section className="fund-details-section">
+              <h2>Compare records</h2>
+              <p>
+                Read from {localDemo ? "Local Anvil" : "Base Sepolia"}
+                {readAt && ` · Last checked at ${readAt.toLocaleTimeString("en-GB")}`}
+              </p>
+              <div className="review-grid">
+                <span>Name</span>
+                <strong>
+                  {fund.name}{" "}
+                  {metadata && metadata.name !== fund.name && <Mismatch server={metadata.name} />}
+                </strong>
+                <span>Approvers</span>
+                <strong>
+                  {fund.members.length}{" "}
+                  {!membersMatch && (
+                    <Mismatch server={`${serverMembers.length} different addresses`} />
+                  )}
+                </strong>
+                <span>Required approvals</span>
+                <strong>
+                  {fund.threshold.toString()}{" "}
+                  {metadata && metadata.threshold !== Number(fund.threshold) && (
+                    <Mismatch server={String(metadata.threshold)} />
+                  )}
+                </strong>
+                <span>Voting period</span>
+                <strong>
+                  {formatDuration(Number(fund.votingDuration))}{" "}
+                  {metadata && metadata.voting_duration !== Number(fund.votingDuration) && (
+                    <Mismatch server={formatDuration(metadata.voting_duration)} />
+                  )}
+                </strong>
+                <span>Balance</span>
+                <strong>{money(fund.balance)}</strong>
+                <span>Token</span>
+                <strong>
+                  <ExplorerLink type="address" value={fund.token}>
+                    {shortAddress(fund.token)}
+                  </ExplorerLink>
+                </strong>
+              </div>
+              <Link className="secondary-link" to={`/audit/${address}`}>
+                Run verification
+              </Link>{" "}
+              {explorer && (
+                <ExplorerLink type="address" value={address}>
+                  View on explorer
+                </ExplorerLink>
+              )}
+            </section>
+          )}
+        </FundDetails>
       )}
     </div>
   );
@@ -1165,19 +1207,19 @@ function History({ address, nameOf }: { address: Address; nameOf: (address: stri
     <section className="card form-card">
       <div className="section-title">
         <h2>Blockchain activity</h2>
-        <button
-          className="text-button"
-          onClick={() => refresh().catch((cause: Error) => setError(cause.message))}
-        >
-          Refresh
-        </button>
+        <div className="button-row">
+          <Link className="secondary-link" to="?tab=report">
+            View reports
+          </Link>
+          <RefreshButton
+            label="Refresh activity"
+            onClick={() => refresh().catch((cause: Error) => setError(cause.message))}
+          />
+        </div>
       </div>
       <p>
-        Synced through block {syncedTo ?? "pending"}
-        {stale && "(blockchain response is slow; data may be out of date)"};{" "}
-        {localDemo
-          ? "transaction hashes can be checked against local Anvil."
-          : "open the transaction to verify it."}
+        {syncedTo === null ? "Syncing activity…" : `Synced through block ${syncedTo}`}
+        {stale && " · Activity may be out of date"}
       </p>
       <div className="filter-row" role="group" aria-label="Filter activity">
         {[["all", "All"], ...Object.entries(historyLabels)].map(([value, label]) => (

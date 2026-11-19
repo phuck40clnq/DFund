@@ -345,17 +345,11 @@ export function ProposalPage({ wallet }: { wallet: EvmWallet }) {
   return (
     <div className="proposal-workspace">
       <Breadcrumbs
-        items={[
-          { label: "Workspace", to: "/" },
-          { label: fundDisplayName(fund.name), to: `/fund/${address}?tab=proposals` },
-          { label: `Proposal #${id.toString()}` },
-        ]}
+        items={[{ label: fundDisplayName(fund.name), to: `/fund/${address}?tab=proposals` }]}
       />
       <header className="page-heading proposal-heading">
         <div>
-          <span className="eyebrow">
-            {fundDisplayName(fund.name)} · {kindLabels[kind]}
-          </span>
+          <span className="eyebrow">Proposal #{id.toString()}</span>
           <h1>{value.proposal.description}</h1>
           <p>Proposed by {nameOf(value.proposal.proposer)}</p>
         </div>
@@ -363,13 +357,8 @@ export function ProposalPage({ wallet }: { wallet: EvmWallet }) {
       <div className="proposal-layout">
         <div className="proposal-content">
           <section className="card form-card proposal-intro">
-            <span className="eyebrow">PROPOSAL DETAILS</span>
             <h2>{kindLabels[kind]}</h2>
             <p>{summary}</p>
-            <div className="proposal-context">
-              <span>Fund</span>
-              <strong>{fundDisplayName(fund.name)}</strong>
-            </div>
           </section>
           {requestProof && (
             <section className="card form-card">

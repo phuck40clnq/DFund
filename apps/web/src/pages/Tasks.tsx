@@ -30,7 +30,7 @@ export function Tasks({ wallet }: { wallet: EvmWallet }) {
       ) : funds === null ? (
         <p role="status">Loading tasks...</p>
       ) : (
-        <Inbox funds={funds} wallet={wallet} showEmpty />
+        <Inbox funds={funds} wallet={wallet} />
       )}
     </div>
   );

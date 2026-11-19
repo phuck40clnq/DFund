@@ -14,13 +14,7 @@ type Organization = {
   role: string;
   member_count: string;
 };
-export function Organizations({
-  organizationId,
-  embedded = false,
-}: {
-  organizationId?: string | null;
-  embedded?: boolean;
-}) {
+export function Organizations() {
   const [items, setItems] = useState<Organization[]>([]),
     [name, setName] = useState(""),
     [description, setDescription] = useState(""),
@@ -50,29 +44,21 @@ export function Organizations({
   }
   return (
     <>
-      {!embedded && (
-        <Breadcrumbs items={[{ label: "Workspace", to: "/" }, { label: "Organizations" }]} />
-      )}
-      <header className={embedded ? "section-title" : "page-heading"}>
-        <div>{embedded ? <h2>Organizations</h2> : <h1>Organizations</h1>}</div>
+      <header className="page-heading">
+        <div>
+          <h1>Organizations</h1>
+        </div>
       </header>
       {error && <Notice message={error} kind="error" />}
       <div className="organization-list">
-        {[...items]
-          .sort((a, b) => Number(b.id === organizationId) - Number(a.id === organizationId))
-          .map((item) => (
-            <Link
-              className="organization-row"
-              key={item.id}
-              to={`/organizations/${item.id}`}
-              aria-current={item.id === organizationId ? "true" : undefined}
-            >
-              <FundArt seed={item.id} />
-              <h2>{fundDisplayName(item.name)}</h2>
-              <MemberCount count={Number(item.member_count)} />
-              <span className="pill">{item.role === "admin" ? "Admin" : "Member"}</span>
-            </Link>
-          ))}
+        {items.map((item) => (
+          <Link className="organization-row" key={item.id} to={`/organizations/${item.id}`}>
+            <FundArt seed={item.id} />
+            <h2>{fundDisplayName(item.name)}</h2>
+            <MemberCount count={Number(item.member_count)} />
+            <span className="pill">{item.role === "admin" ? "Admin" : "Member"}</span>
+          </Link>
+        ))}
       </div>
       <details className="card form-card organization-create">
         <summary>Create</summary>
@@ -153,18 +139,9 @@ export function OrganizationPage() {
     return <Notice message={error || "Loading organization…"} kind={error ? "error" : undefined} />;
   return (
     <>
-      <Breadcrumbs
-        items={[
-          { label: "Workspace", to: "/" },
-          { label: "Organizations", to: "/organizations" },
-          { label: fundDisplayName(data.organization.name) },
-        ]}
-      />
+      <Breadcrumbs items={[{ label: "Organizations", to: "/organizations" }]} />
       <header className="page-heading">
         <div>
-          <span className="eyebrow">
-            ORGANIZATION · {data.members.length} {data.members.length === 1 ? "MEMBER" : "MEMBERS"}
-          </span>
           <h1>{fundDisplayName(data.organization.name)}</h1>
           <p>{data.organization.description}</p>
         </div>
@@ -180,7 +157,7 @@ export function OrganizationPage() {
       )}
       <div className="two-columns">
         <section className="card form-card">
-          <h2>Collection</h2>
+          <h2>Funds</h2>
           {data.funds.length ? (
             data.funds.map((fund) => (
               <Link
@@ -204,7 +181,7 @@ export function OrganizationPage() {
         </section>
         <section className="card form-card">
           <div className="section-title">
-            <h2>Members</h2>
+            <h2>Members ({data.members.length})</h2>
             {data.role === "admin" && (
               <button className="secondary" disabled={busy} onClick={createInvite}>
                 Invite member

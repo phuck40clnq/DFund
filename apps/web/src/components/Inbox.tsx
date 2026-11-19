@@ -18,7 +18,6 @@ import {
 } from "../chain";
 
 type Task = {
-  key: string;
   to: string;
   fundName: string;
   title: string;
@@ -70,7 +69,6 @@ async function collectTasks(funds: { fund_address: string; name: string }[], wal
                     : null;
           if (action)
             tasks.push({
-              key: `request-${request.id}`,
               to: `/requests/${request.id}`,
               fundName: fundDisplayName(item.name),
               title: request.title,
@@ -122,7 +120,6 @@ async function collectTasks(funds: { fund_address: string; name: string }[], wal
         if (ownRecovery && [0, 1, 6].includes(state))
           tasks.push({
             ...base,
-            key: `${fund}-${id}-mine`,
             title: `Your wallet is being replaced: ${summary}`,
             action: "Veto the replacement if you did not request it",
             tone: "red",
@@ -130,14 +127,12 @@ async function collectTasks(funds: { fund_address: string; name: string }[], wal
         if (state === ProposalState.Active && vote === 0)
           tasks.push({
             ...base,
-            key: `${fund}-${id}-vote`,
             action: "Your vote is needed",
             tone: "amber",
           });
         if (state === ProposalState.Approved && vote === 1)
           tasks.push({
             ...base,
-            key: `${fund}-${id}-go`,
             action: delay > 0 ? "Approved: ready to queue" : "Approved: ready to execute",
             tone: "green",
           });
@@ -146,14 +141,12 @@ async function collectTasks(funds: { fund_address: string; name: string }[], wal
           if (ready && vote === 1)
             tasks.push({
               ...base,
-              key: `${fund}-${id}-exec`,
               action: "Waiting period ended: ready to execute",
               tone: "green",
             });
           if (!ready && !vetoed && info.policy.vetoThreshold > 0 && !ownRecovery)
             tasks.push({
               ...base,
-              key: `${fund}-${id}-veto`,
               action: "Waiting: you can veto",
               tone: "amber",
             });
@@ -162,17 +155,21 @@ async function collectTasks(funds: { fund_address: string; name: string }[], wal
       return tasks;
     }),
   );
-  return perFund.flat();
+  const byDestination = new Map<string, Task>();
+  for (const task of perFund.flat()) {
+    const existing = byDestination.get(task.to);
+    if (!existing) byDestination.set(task.to, task);
+    else if (existing.action !== task.action) existing.action += ` · ${task.action}`;
+  }
+  return [...byDestination.values()];
 }
 
 export function Inbox({
   funds,
   wallet,
-  showEmpty = false,
 }: {
   funds: { fund_address: string; name: string }[];
   wallet: EvmWallet;
-  showEmpty?: boolean;
 }) {
   const [tasks, setTasks] = useState<Task[] | null>(null);
   const [loadError, setLoadError] = useState(false);
@@ -184,14 +181,14 @@ export function Inbox({
       setLoadError(true);
     }
   }, [funds, wallet]);
-  useAutoRefresh(load, false, localDemo ? 8000 : 30000);
+  useAutoRefresh(load, funds.length === 0, localDemo ? 8000 : 30000);
   useEffect(() => {
     if (!funds.length) return;
     queueMicrotask(() => {
-      load().catch(() => setTasks([]));
+      void load();
     });
   }, [funds, load]);
-  if (loadError && showEmpty)
+  if (loadError)
     return (
       <section className="empty" role="status">
         <h2>Could not load tasks</h2>
@@ -201,14 +198,11 @@ export function Inbox({
       </section>
     );
   if (!tasks || tasks.length === 0)
-    return showEmpty ? (
+    return (
       <section className="empty" role="status">
         <h2>{funds.length > 0 && tasks === null ? "Loading tasks..." : "No pending tasks"}</h2>
-        <Link className="secondary" to="/">
-          View funds
-        </Link>
       </section>
-    ) : null;
+    );
   return (
     <section className="section inbox">
       <div className="section-title">
@@ -217,7 +211,7 @@ export function Inbox({
       </div>
       <div className="inbox-list">
         {tasks.map((task) => (
-          <Link className="proposal-row" to={task.to} key={task.key}>
+          <Link className="proposal-row" to={task.to} key={task.to}>
             <div>
               <strong>{task.title}</strong>
               <small>
