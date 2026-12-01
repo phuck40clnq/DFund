@@ -9,6 +9,8 @@
 | Bạn muốn…                                     | Đọc                                                                                       |
 | --------------------------------------------- | ----------------------------------------------------------------------------------------- |
 | Hiểu dự án trong 5 phút                       | [README gốc](../README.md)                                                                |
+| Hiểu phần mềm, các tính năng & cách sử dụng   | [USER_GUIDE.md](USER_GUIDE.md)                                                            |
+| Hiểu kiến trúc & mô tả chi tiết toàn bộ code  | [CODEBASE.md](CODEBASE.md)                                                                |
 | Biết vì sao quỹ đồng ý và duyệt chi như vậy   | [GOVERNANCE_DESIGN.md](GOVERNANCE_DESIGN.md)                                              |
 | Chạy demo và trình bày với thầy               | [DEMO_SCRIPT.md](DEMO_SCRIPT.md), mục "Chạy nhanh" bên dưới                               |
 | Biết hệ thống an toàn tới đâu, giới hạn ở đâu | [THREAT_MODEL.md](THREAT_MODEL.md), [SECURITY_REVIEW.md](../contracts/SECURITY_REVIEW.md) |
