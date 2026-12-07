@@ -1,0 +1,138 @@
+# 02 — Luật nghiệp vụ tới 11/12
+
+| Thuộc tính | Giá trị |
+|---|---|
+| Trạng thái | Bản nháp. Luật có ghi **CHỜ CHỐT** phụ thuộc điểm O tương ứng ở [README](README.md) §5 |
+| Liên quan | [03 Thiết kế két](03-contract.md) (công thức và hàm), [04 Ví và đăng nhập](04-wallet-auth.md), [05 App](05-app.md) |
+| Nguồn trên `main` | `main:docs/product/12-business-rules.md` (BR-), `main:docs/onchain/32-share-accounting.md` |
+
+Tài liệu này phát biểu **luật của sản phẩm tới 11/12** bằng ngôn ngữ nghiệp vụ. Mỗi luật có mã `R-NN` cố định. Thêm luật mới thì nối tiếp số, không đánh số lại.
+
+- **Tầng** cho biết ai bảo đảm luật:
+  - **Két**: smart contract bảo đảm. Không ai vượt qua được, kể cả DFund.
+  - **Máy chủ**: máy chủ DFund bảo đảm, chỉ cho dữ liệu ngoài chuỗi.
+  - **Giao diện**: giao diện bảo đảm để người dùng không thao tác nhầm. Đây không phải biện pháp an ninh.
+- **Tính năng** trỏ tới mã ở [README](README.md) §6.
+- Cột **`main`** trỏ tới mã BR- trên `main`. "khác" nghĩa là luật 11/12 cố ý khác `main`; mỗi chỗ khác có một dòng trong [06 Bảng chỗ lệch](06-gap.md).
+- Công thức chính xác, thứ tự kiểm tra và tên lỗi nằm ở [03](03-contract.md). Khi tài liệu này và 03 khác nhau thì **03 đúng**, và tài liệu này phải sửa.
+
+**Ký hiệu trong công thức:**
+- `N`: số thành viên hiện tại.
+- `M`: ngưỡng duyệt (số phiếu cần cho đề xuất thường).
+- `B`: số dư tUSD của két.
+- `MC`: ngăn vốn thành viên (tiền góp còn lại).
+- `CP = B − MC`: ngăn chung (tiền ủng hộ, tiền gửi thẳng, phần làm tròn).
+- `k`: số đơn vị sở hữu của một thành viên; `S`: tổng đơn vị sở hữu.
+
+Ví dụ tính tay dùng 1 tUSD = 1 đơn vị gốc cho dễ đọc. Thật ra tUSD có 6 chữ số thập phân, nên 1 tUSD = 1.000.000 đơn vị gốc.
+
+## 1. Quỹ và mẫu quỹ
+
+| Mã | Luật | Tầng | Tính năng | `main` |
+|---|---|---|---|---|
+| R-01 | Mọi quỹ mới, cả hai mẫu, là một két `SharedFund` riêng do `SharedFundFactory` tạo. Mỗi két giữ đúng một loại tiền (tUSD thử nghiệm), không bao giờ đổi. Két không có quản trị viên, không có nút tạm dừng, không nâng cấp được | Két | K1–K6 | BR-01, BR-07 |
+| R-02 | Mẫu quỹ (Nhóm bạn, CLB) chỉ là **cài đặt sẵn** ở máy chủ và giao diện. Két không lưu mẫu và đối xử với mọi quỹ như nhau. Không chuyển đổi mẫu sau khi tạo (D11) | Máy chủ, Giao diện | — | — |
+| R-03 | Màn hình tạo quỹ chọn mẫu bằng **một câu hỏi**: "Tiền bỏ vào còn là của người bỏ, hay cho hẳn?". "Còn là của mình" thì chọn Nhóm bạn: mọi người là thành viên, nút chính là "Góp". "Cho hẳn" thì chọn CLB: thành viên là ban duyệt, người ngoài bấm "Ủng hộ", có luồng yêu cầu chi và báo cáo | Giao diện | — | — |
+| R-04 | Quỹ bắt đầu với 2–20 thành viên, không trùng, không có địa chỉ 0. Người tạo phải có trong danh sách. Sau khi tạo, người tạo **không có quyền gì hơn** thành viên khác | Két | — | BR-02, BR-03 |
+| R-05 | Ngưỡng duyệt luôn là đa số tuyệt đối: `⌊N/2⌋ + 1 ≤ M ≤ N`. Ví dụ: `N = 5` thì `M` là 3, 4 hoặc 5 | Két | — | BR-15 |
+| R-06 | **Chế độ phao** ([README](README.md) §4). Mặc định, mọi quỹ mới tạo bằng `SharedFundFactory`. Xưởng cũ `TreasuryFactory` chỉ dùng để tạo quỹ khi bật chế độ phao. Quỹ CLB cũ đã có trên chuỗi luôn đọc và thao tác được | Máy chủ | — | — |
+
+## 2. Thành viên và phiếu
+
+| Mã | Luật | Tầng | Tính năng | `main` |
+|---|---|---|---|---|
+| R-10 | **CHỜ CHỐT O1.** Một thành viên một phiếu, góp bao nhiêu cũng vậy. Thành viên góp 0 vẫn có phiếu. Lý do không tính phiếu theo tiền: người góp 60% sẽ tự chi được một mình. Kèm theo, giao diện hiện ai chưa góp và có nút nhắc (R-71) | Két | — | BR-10 |
+| R-11 | Thêm thành viên, loại thành viên và thay ví đều phải qua đề xuất được duyệt. Ban duyệt CLB tự thêm, bớt người theo cách này; không có bầu ban (D11) | Két | — | BR-11 |
+| R-12 | **CHỜ CHỐT O8.** Mọi thay đổi thành viên hoặc luật làm **mọi đề xuất chưa kết thúc** chuyển sang "Bị thay thế". Thay đổi gồm: thực thi đề xuất thêm, loại, thay ví, đổi ngưỡng, đổi chính sách, giải thể; **và một người tự rời quỹ**. Muốn tiếp tục thì tạo lại đề xuất và bỏ phiếu lại. Ví dụ: quỹ 5 người, khoản chi 3 triệu đang trong 2 phút chờ. Chi rời quỹ ở giây thứ 30, nên khoản chi bị thay thế. 4 người còn lại tạo lại đề xuất (giờ cần 3 trên 4 phiếu) và chờ lại từ đầu | Két | K1 | BR-16 |
+| R-13 | Thay ví khi mất chìa: quỹ có ít nhất 3 thành viên; cần `N − 1` phiếu (mọi người trừ chủ ví cũ); chờ ít nhất `max(thời gian chờ của quỹ, 3 ngày)`; chủ ví cũ **một mình** phủ quyết được trong thời gian chờ. Ghế, đơn vị sở hữu và lịch sử góp chuyển sang ví mới | Két | — | BR-14 |
+| R-14 | Khi `N` đổi trong lúc quỹ mở, ngưỡng tự kéo về khoảng R-05: `M ← min(max(M, ⌊N/2⌋ + 1), N)`. Ví dụ: `N = 3, M = 2`, thêm 1 người thì `N = 4, M = 3`; `N = 5, M = 5`, một người rời thì `N = 4, M = 4` | Két | K1 | BR-15 |
+| R-15 | Người vào sau không bỏ phiếu được cho đề xuất tạo trước khi họ vào, vì việc thêm họ đã làm đề xuất cũ bị thay thế (R-12) | Két | — | INV-18 |
+
+## 3. Tiền vào và phần sở hữu
+
+| Mã | Luật | Tầng | Tính năng | `main` |
+|---|---|---|---|---|
+| R-20 | **Góp:** chỉ thành viên góp được. Góp `x` thì nhận `s` đơn vị sở hữu theo `main:docs/onchain/32` §4.1: khi `S = 0` thì `s = x × 10⁶`; ngược lại `s = ⌊x × S / MC⌋`. Người góp sau không làm thiệt người góp trước | Két | K1 | BR-20 |
+| R-21 | **Ủng hộ:** ai cũng ủng hộ được, kể cả người ngoài và thành viên. Tiền ủng hộ vào ngăn chung: không tạo đơn vị sở hữu, không ai mang đi khi rời quỹ, **không lấy lại được**, chỉ ra khỏi két qua đề xuất chi hoặc giải thể | Két | K2 | BR-21 |
+| R-22 | Token chuyển thẳng vào địa chỉ két (không qua nút ủng hộ) thuộc ngăn chung. Két không chặn được việc này | Két | K2 | BR-22 |
+| R-23 | **Khoản chi trừ theo tỷ lệ** (D12). Khoản chi `y` trừ vào hai ngăn theo tỷ lệ của chúng trong số dư: ngăn vốn mất `min(MC, ⌈y × MC / B⌉)`, ngăn chung mất phần còn lại. Trong ngăn vốn, mỗi người mất cùng một tỷ lệ phần của mình. Ví dụ: A góp 400, B 400, C 200, không có ủng hộ; chi 900 thì còn A 40, B 40, C 20 | Két | K1 | BR-23 |
+| R-24 | **Phần rút** của thành viên là phần của họ trên ngăn vốn: `⌊k × MC / S⌋`. Người giữ đơn vị sở hữu cuối cùng (`k = S`) nhận hết `MC`. Phần rút **không** gồm ngăn chung. Ví dụ (`main:docs/onchain/32` §7.1): A, B, C mỗi người góp 100; quỹ chi 270; A góp thêm 300 và nhận 3000 × 10⁶ đơn vị. B rời nhận **10**. Két cũ trả 55, trong đó 45 là tiền của A | Két | K1 | BR-24 |
+| R-25 | Khi ngăn vốn đã bị chi cạn (`MC = 0`, hoặc `S > MC × 10¹²`), lần góp kế tiếp xóa mọi đơn vị sở hữu cũ rồi mới phát hành mới. Phần vốn sót lại chuyển sang ngăn chung. Ví dụ: `main:docs/onchain/32` §7.3 | Két | K1 | BR-26 |
+| R-26 | Ứng dụng chỉ xin quyền dùng token (`approve`) **đúng bằng** số tiền góp hoặc ủng hộ, cho đúng địa chỉ két | Giao diện | K1, K2 | BR-28 |
+| R-27 | Mẫu Nhóm bạn gợi ý mọi người góp bằng nhau. Trước lần góp đầu tiên, giao diện giải thích "khoản chi trừ theo tỷ lệ phần góp". Góp bằng nhau thì trừ theo tỷ lệ và chia đều ra cùng kết quả. Ai muốn bao cả nhóm thì dùng "Ủng hộ" | Giao diện | K1 | — |
+
+## 4. Đề xuất và bỏ phiếu
+
+| Mã | Luật | Tầng | Tính năng | `main` |
+|---|---|---|---|---|
+| R-30 | Có 7 loại đề xuất: **Chi tiền** (đúng 1 người nhận), Thêm thành viên, Loại thành viên, Đổi ngưỡng, Đổi chính sách, Thay ví, **Giải thể**. Chi cho nhiều người một lúc (K7) không làm tới 11/12 | Két | K6 | khác BR-30 |
+| R-31 | Chỉ thành viên tạo được đề xuất, khi quỹ chưa giải thể. Mô tả dài 1–280 byte (giữ như két cũ, `CommunityFund.sol:253`), công khai vĩnh viễn trên chuỗi, không sửa được | Két | — | BR-31, khác BR-32 (1024 byte) |
+| R-32 | Người nhận tiền không được là địa chỉ 0, chính két, hay contract tUSD. Ngoài ra người nhận có thể là bất kỳ ai, kể cả người đề xuất (ví dụ hoàn tiền cho người đã ứng trước) | Két | — | BR-33, BR-34 |
+| R-33 | **Số phiếu cần được chốt lúc tạo** đề xuất, không đổi về sau dù số dư đổi. Lý do: ở két cũ, số phiếu cần tính lại theo số dư mỗi lần đọc (`CommunityFund.sol:405–406`); chỉ khi đã vào thời gian chờ mới thôi tính lại (`:213–219`). Ví dụ lỗi: một khoản lớn cần 4 phiếu, đã có 3. Có người ủng hộ thêm làm nó thành khoản nhỏ, chỉ cần 3, nên đề xuất tự đủ phiếu mà không có lượt bỏ phiếu nào. Vì không có lượt bỏ phiếu nào làm đủ số, thời gian chờ ở R-40 không bao giờ bắt đầu. Không chốt thì ai ủng hộ tiền cũng làm đổi được số phiếu cần | Két | K3 | BR-35 |
+| R-34 | **Duyệt khoản lớn** (khi quỹ bật, `largeSpendBps > 0`): đề xuất chi có `số tiền × 10000 > B × largeSpendBps` (`B` lúc tạo), và **mọi** đề xuất không phải chi tiền, cần `max(M, min(largeThreshold, N))` phiếu. Ví dụ: quỹ 5 người, `M = 3`, `largeSpendBps = 3000`, `largeThreshold = 4`, `B = 10` triệu. Chi 3 triệu cần 3 phiếu (3 × 10000 = 30000, không lớn hơn 10 × 3000 = 30000); chi 3,5 triệu cần 4 phiếu | Két | — | khác BR-36 (`main` dùng tỷ lệ `largeApprovalBps`) |
+| R-35 | Mỗi thành viên bỏ tối đa 1 phiếu Đồng ý hoặc Từ chối cho mỗi đề xuất, không đổi được. Người đề xuất không tự có phiếu; giao diện đề nghị "Đồng ý luôn" bằng một giao dịch thứ hai | Két | — | BR-40, BR-41 |
+| R-36 | Đủ số phiếu đồng ý thì **được duyệt ngay**, và thời gian chờ bắt đầu (R-40). Khi `N − số phiếu từ chối < số phiếu cần` thì **bị bác ngay**. Hết hạn bỏ phiếu mà chưa có kết quả thì **hết hạn**. Không bỏ phiếu coi như không đồng ý. Hạn bỏ phiếu chọn lúc tạo quỹ, từ 1 giờ tới 30 ngày (giữ như két cũ, `CommunityFund.sol:69–70`) | Két | K3 | BR-42, BR-43, BR-44 |
+| R-37 | Người đề xuất hủy được đề xuất của mình khi nó đang bỏ phiếu, đang chờ hoặc đang chờ thực thi | Két | — | BR-37 |
+
+## 5. Thời gian chờ, phủ quyết, thực thi
+
+| Mã | Luật | Tầng | Tính năng | `main` |
+|---|---|---|---|---|
+| R-40 | **CHỜ CHỐT O6.** **Thời gian chờ bắt buộc.** Mọi quỹ có thời gian chờ từ 60 giây tới 14 ngày; không có lựa chọn "không chờ". Chờ bắt đầu **ngay ở phiếu đồng ý làm đủ số**, không cần ai bấm "xếp hàng". Thay ví chờ ít nhất 3 ngày (R-13). Hệ quả: không khoản chi nào ra khỏi két trong cùng lúc với phiếu cuối | Két | K3 | BR-50, BR-51 |
+| R-41 | Trong thời gian chờ, mỗi thành viên có thể: rời quỹ và nhận phần rút (R-50); khi đó đề xuất bị thay thế (R-12). Hoặc phủ quyết, nếu quỹ bật (R-42). Hoặc không làm gì. Người đề xuất có thể hủy | Két | K1, K3 | BR-52 |
+| R-42 | **Phủ quyết** chỉ có khi quỹ bật (`vetoThreshold > 0`), và chỉ trong thời gian chờ (trước `executableAt`). Mỗi thành viên phủ quyết tối đa 1 lần; người đã bầu đồng ý vẫn phủ quyết được. Đủ `min(vetoThreshold, N)` phủ quyết thì đề xuất bị chặn **vĩnh viễn**. Chủ ví cũ trong đề xuất thay ví phủ quyết một mình được, kể cả khi quỹ tắt phủ quyết | Két | K3 | khác BR-53 (`main` dùng tỷ lệ `vetoBps`) |
+| R-43 | **CHỜ CHỐT O7.** Hết thời gian chờ thì **bất kỳ địa chỉ nào** cũng thực thi được, kể cả người nhận tiền và người ngoài quỹ. Người bấm không đổi được nội dung. Hôm nay két cũ chỉ cho thành viên đã bầu đồng ý (`CommunityFund.sol:337`, lỗi `NotApprover` ở `:346`) | Két | K4 | BR-54 |
+| R-44 | **CHỜ CHỐT O6.** **Hạn thực thi:** đề xuất phải được thực thi trong **7 ngày** (604.800 giây) kể từ lúc hết thời gian chờ. Quá hạn thì đề xuất hết hiệu lực | Két | K5 | BR-55 (khác: `main` cho mỗi quỹ chọn) |
+| R-45 | Mỗi đề xuất thực thi đúng một lần. Két không giữ trước tiền cho đề xuất. Lúc thực thi mà số dư không đủ thì thực thi bị từ chối; đề xuất vẫn chờ và thử lại được trong hạn | Két | K4 | BR-25, BR-56 |
+| R-46 | Máy chủ không tự thực thi thay ai. Giao diện nhắc trong app khi đề xuất sẵn sàng thực thi | Máy chủ, Giao diện | K4 | BR-57 |
+
+## 6. Rời quỹ, bị loại, giải thể
+
+| Mã | Luật | Tầng | Tính năng | `main` |
+|---|---|---|---|---|
+| R-50 | **Rời quỹ** bất cứ lúc nào khi quỹ chưa giải thể và còn ít nhất 2 thành viên, không cần ai đồng ý. Người rời nhận ngay phần rút (R-24) trong cùng giao dịch. Thành viên cuối cùng không rời được; họ dùng đề xuất giải thể. Đây là "rút tiền" loại (b) của D13 | Két | K1 | BR-12 |
+| R-51 | Thành viên **bị loại** nhận phần rút trong cùng giao dịch thực thi. Đa số không loại được ai để giữ tiền của họ. Ở mẫu CLB, người duyệt góp 0 thì bị loại nhận 0 | Két | K1 | BR-13 |
+| R-52 | Không có "rút một phần mà vẫn ở lại" (D13). Muốn lấy tiền ra mà vẫn ở lại thì tạo đề xuất chi cho chính mình. Đó là "rút tiền" loại (a) của D13: phải đủ phiếu và qua thời gian chờ | — | — | — |
+| R-53 | **CHỜ CHỐT O2.** **Giải thể** là một đề xuất, cần số phiếu như đổi luật (khoản lớn nếu bật, R-34) và qua thời gian chờ. Đề xuất giải thể **ghi rõ một người nhận ngăn chung**. Khi thực thi, toàn bộ ngăn chung chuyển cho người đó và quỹ đóng vĩnh viễn | Két | K6 | khác BR-60, BR-62 |
+| R-54 | Sau giải thể: không góp, không ủng hộ, không tạo đề xuất, không bỏ phiếu, không rời quỹ; mọi đề xuất đang mở bị thay thế. Mỗi thành viên tự bấm **"Nhận phần"** và nhận đúng phần rút (R-24). Không có hạn chót để nhận | Két | K6 | BR-61, BR-63 |
+
+## 7. Tài khoản và ví
+
+| Mã | Luật | Tầng | Tính năng | `main` |
+|---|---|---|---|---|
+| R-60 | Đăng ký và đăng nhập bằng tên đăng nhập + mật khẩu, giữ nguyên trải nghiệm hôm nay. Tên: 3–30 ký tự `[a-zA-Z0-9_]`. Mật khẩu: 8–128 ký tự ASCII in được (hôm nay: `apps/backend/src/passwords.ts:11`, `:17`; `apps/backend/src/auth.ts:48`) | Máy chủ, Giao diện | A1 | khác (`main`: Google qua Privy) |
+| R-61 | Chìa (khóa ví) được tạo, khóa và mở khóa **trong trình duyệt**. Máy chủ chỉ cất hộp chìa đã khóa. Máy chủ KHÔNG ĐƯỢC nhận mật khẩu hay chìa ở bất kỳ endpoint nào | Máy chủ, Giao diện | A2 | ADR-004#1 |
+| R-62 | Máy chủ lưu và so **SHA-256 của nửa đầu** kết quả scrypt, không lưu nguyên. Tài khoản cũ chuyển sang dạng này bằng một lệnh UPDATE (O9) | Máy chủ | A2 | — |
+| R-63 | Đăng ký mới phải kèm chữ ký của chìa vừa tạo, ký trên một đoạn chữ ngẫu nhiên do máy chủ cấp. Chữ ký chứng minh người đăng ký cầm chìa của địa chỉ đó | Máy chủ | A2, A3 | INV-31 |
+| R-64 | **Xuất chìa:** phải nhập lại mật khẩu; hiện cảnh báo "Ai có chìa này thì điều khiển được ví của bạn"; chìa chỉ hiện trên màn hình, không gửi đi đâu | Giao diện | A4 | — |
+| R-65 | Trước khi ký, hộp xác nhận đọc các giá trị trọng yếu **thẳng từ két**, không lấy từ máy chủ. Hộp "Rời quỹ" lấy số tiền từ hàm `previewExit` của két | Giao diện | B5 | BR-91, INV-28 |
+| R-66 | Tài khoản tạo trước A2 vẫn dùng được. Giao diện ghi rõ "Máy chủ đã từng thấy chìa của tài khoản này" (O5) | Giao diện | A2 | — |
+| R-67 | **Đăng nhập bằng chữ ký ví:** máy chủ cấp một đoạn chữ ngẫu nhiên dùng một lần, hết hạn sau 5 phút. Ví ký, máy chủ kiểm chữ ký rồi mở phiên | Máy chủ | A3 | INV-31 |
+
+## 8. Ứng dụng ngoài két
+
+| Mã | Luật | Tầng | Tính năng | `main` |
+|---|---|---|---|---|
+| R-70 | **Mục tiêu góp:** số tiền mục tiêu và hạn chót lưu ở máy chủ. Tiến độ là tổng tiền đã vào két (góp + ủng hộ), **đọc từ két**. Không đạt mục tiêu thì không có hoàn tiền tự động | Máy chủ, Giao diện | M1 | F-B08 |
+| R-71 | **Ai đã góp, ai chưa:** đọc từ két (tổng đã góp của từng thành viên). Nút "Nhắc" tạo một thông báo trong app cho người chưa góp. Chỉ nhắc: **không** tự trừ tiền, **không** gửi email. Mỗi người nhắc một người tối đa 1 lần mỗi 24 giờ trong một quỹ | Máy chủ, Giao diện | M2 | F-D04, F-D05 |
+| R-72 | Trước khi ủng hộ, hộp xác nhận ghi: "Ủng hộ là cho hẳn, không lấy lại được. DFund không xác minh người đứng sau quỹ." Người ủng hộ phải đánh dấu đồng ý mới ký được (O11, nên có) | Giao diện | K2 | — |
+| R-73 | Khi người nhận của một đề xuất chi là thành viên của quỹ, giao diện ghi nhãn "Người nhận là thành viên duyệt". Đây chỉ là dấu hiệu, không phải bằng chứng (O11, có thì tốt) | Giao diện | — | BR-34 |
+| R-74 | Máy chủ KHÔNG ĐƯỢC có endpoint nào tạo đề xuất, bỏ phiếu, phủ quyết, hủy, thực thi, góp, ủng hộ, rời quỹ hay nhận phần **cho quỹ `SharedFund`**, kể cả gửi hộ chữ ký (relayer) (O4) | Máy chủ | — | `main` 44 §7 |
+| R-75 | Với quỹ `SharedFund`, nút `/audit` phải ẩn hoặc hiện "Chưa hỗ trợ kiểm chứng tự động cho loại quỹ này". Lý do: 17 phép kiểm hiện có viết cho két cũ, chạy trên két mới sẽ báo sai. Viết phép kiểm cho `SharedFund` là việc có thì tốt | Giao diện | — | — |
+| R-76 | Luồng yêu cầu chi và báo cáo của mẫu CLB dùng được với quỹ `SharedFund`, giống quỹ CLB cũ | Máy chủ, Giao diện | — | — |
+
+## 9. Những gì DFund tới 11/12 không bảo vệ (phải nói rõ)
+
+| Mã | Giới hạn |
+|---|---|
+| R-L1 | Một **đa số** đủ phiếu luôn chi được tiền của quỹ, kể cả cho chính họ. Thiểu số được bảo vệ bằng thời gian chờ, quyền rời quỹ mang theo phần mình (chỉ với tiền góp), và phủ quyết nếu quỹ bật. Người ủng hộ (ngăn chung) không có lối ra |
+| R-L2 | DFund không biết các tài khoản có phải cùng một người hay không. Một người có thể lập quỹ CLB mà cả ban duyệt là nick của mình (O11). DFund chứng minh **tiền đi đâu**, không chứng minh **người đứng sau là người tốt** |
+| R-L3 | Máy chủ DFund là bên gửi mã trang web cho trình duyệt. Máy chủ bị chiếm thì có thể sửa trang để lấy chìa khi người dùng nhập mật khẩu. Đây là giới hạn chung của mọi ví chạy trên web (O9) |
+| R-L4 | Một người rời quỹ thì khoản chi đang chờ bị thay thế (R-12). Nhưng người đó phải **rời hẳn** quỹ; nhóm còn lại tạo lại đề xuất và bỏ phiếu lại |
+| R-L5 | Mọi thứ trên chuỗi là công khai: địa chỉ, số tiền, phiếu, tên quỹ, mô tả đề xuất |
+| R-L6 | Lộ cơ sở dữ liệu thì kẻ xấu có hộp chìa đã khóa, nhưng phải dò mật khẩu bằng scrypt mới mở được. Mật khẩu yếu thì dò được |
+| R-L7 | Khi chia sẻ demo qua link, trang `/audit` đọc chuỗi qua máy chủ demo (`apps/backend/src/demoRpc.ts`), nên kết quả kiểm chứng vẫn dựa vào máy chủ đưa dữ liệu đúng |
+
+## 10. Ví dụ chi tiết
+
+*(Vòng 3: ví dụ đi từng bước cho R-12, R-23, R-24, R-33, R-40–R-44, R-53.)*
