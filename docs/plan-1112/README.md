@@ -2,7 +2,7 @@
 
 | Thuộc tính | Giá trị |
 |---|---|
-| Trạng thái | Bản nháp, chờ hai thành viên đọc. Mọi điểm O1–O12 đang **CHỜ CHỐT** |
+| Trạng thái | Bản nháp, chờ hai thành viên đọc. Mọi điểm O1–O14 đang **CHỜ CHỐT** |
 | Nhánh | `docs/plan-1112`, tách từ `origin/demo` tại commit `0b37be7` |
 | Đọc trang này | Khoảng 10 phút. Toàn bộ thư mục: 30–45 phút |
 | Phạm vi | Từ thứ Hai 7/12 tới thứ Năm 10/12/2026 (4 ngày code, khóa code tối thứ Năm). Thứ Sáu 11/12 demo |
@@ -28,7 +28,7 @@ Bộ tài liệu này là **kế hoạch và chỗ nối** để hai thành viê
 | Ai bỏ phiếu | Mọi thành viên, mỗi người 1 phiếu | Ban duyệt (2–20 người) |
 | Ví dụ | Quỹ Đà Nẵng: 5 người, mỗi người góp 2 triệu | CLB Guitar: 40 bạn ủng hộ, mỗi bạn 250 nghìn; ban 5 người duyệt chi |
 
-Hai mẫu chỉ là **cài đặt sẵn** trên cùng một két mới tên `SharedFund`. Két có **hai ngăn**: ngăn vốn thành viên (tiền góp) và ngăn chung (tiền ủng hộ). Một quỹ có thể có cả hai loại tiền.
+Hai mẫu chỉ là **cài đặt sẵn** trên cùng một két mới tên `SharedFund`. Ngoài mẫu, mỗi quỹ có một **loại quỹ** theo chủ đề (Du lịch, Từ thiện, Môi trường…). Loại quỹ chỉ đổi mục đích và giao diện, không đổi luật tiền (O13). Két có **hai ngăn**: ngăn vốn thành viên (tiền góp) và ngăn chung (tiền ủng hộ). Một quỹ có thể có cả hai loại tiền.
 
 **Thay đổi chính so với code `demo` hôm nay:**
 
@@ -115,9 +115,11 @@ Mỗi điểm có đề xuất của người viết. Lý lẽ đầy đủ nằ
 | O7 | "Ai cũng thực thi được" là bất kỳ địa chỉ nào, hay chỉ thành viên? | **Bất kỳ địa chỉ nào**, kể cả người nhận tiền (giống BR-54 trên `main`) | [02](02-rules.md) R-43 |
 | O8 | Đổi thành viên khi đang có đề xuất mở | Giữ cách của code hôm nay (khớp BR-16 trên `main`): mọi thay đổi thành viên hoặc luật, **kể cả một người tự rời quỹ** và giải thể, làm mọi đề xuất chưa kết thúc thành "Bị thay thế" | [02](02-rules.md) R-12 |
 | O9 | Sau A2, máy chủ lưu gì và thấy gì? | Trình duyệt tự trộn mật khẩu bằng scrypt rồi gửi nửa đầu. Máy chủ PHẢI lưu và so **SHA-256 của nửa đầu**, không lưu nguyên. Ghi thật giới hạn: lễ tân xấu vẫn sửa được trang web để lấy chìa | [04](04-wallet-auth.md) §2, §12 |
-| O10 | Ai làm phần nào? | Một người giữ toàn bộ `contracts/`. Gợi ý: người giữ thiết kế viết test két từ đặc tả, bắt đầu từ trường hợp lỗi; người giữ code demo viết két cho tới khi test qua | [07](07-plan.md) |
+| O10 | Ai làm phần nào? | Mỗi luồng S1–S5 một session, một worktree. **Chỉ một session sửa `contracts/`**, gồm cả test lẫn mã két (S1). Đề xuất: người giữ code demo làm S1 và S5; người giữ thiết kế làm S2, S3, S4 và đọc đối chiếu test của S1 với đặc tả | [07](07-plan.md) §5 |
 | O11 | Lừa đảo bằng nick ảo: cả ban duyệt CLB là nick của một người | DFund **không chặn được**. Tới 11/12: hộp xác nhận trước khi ủng hộ (nên có); cảnh báo khi người nhận khoản chi là người duyệt (có thì tốt); câu trả lời trung thực trong kịch bản demo | [02](02-rules.md) R-72, R-73; [08](08-demo.md) |
 | O12 | Có cho tạo tài khoản DFund chỉ bằng MetaMask, không có mật khẩu? | **Không**, tới 11/12. Tài khoản như vậy không có hộp chìa, nên mọi luồng đăng ký, đăng nhập, mở khóa, xuất chìa phải thêm một nhánh. MetaMask vẫn dùng được để đăng nhập vào tài khoản đã có (A3) và để ký (A5) | [04](04-wallet-auth.md) §8.3; [02](02-rules.md) R-69 |
+| O13 | Danh sách **loại quỹ** theo chủ đề (mục đích + giao diện, không đổi luật tiền) | 8 loại. Mẫu Nhóm bạn: Nhóm bạn, Du lịch, Sinh hoạt chung. Mẫu CLB: Cộng đồng/CLB, Từ thiện, Môi trường (giao diện "garden"), Học tập/Học bổng, Sáng kiến/Dự án. Lưu ở máy chủ, không lên chuỗi, không nằm trên đường găng | [01](01-product.md) §4; [02](02-rules.md) R-77, R-78; [05](05-app.md) |
+| O14 | Mức chính sách chọn sẵn trên màn hình tạo quỹ | Cả hai mẫu chọn sẵn **"Cân bằng"**; người tạo đổi được sang "Đơn giản" hoặc "Chặt". Chỉ trên chuỗi cục bộ (chain 31337) có thêm "Demo: chờ 2 phút" = mức của mẫu với thời gian chờ 120 giây. Không đổi két: ba mức chỉ là cài đặt sẵn ở giao diện | [05](05-app.md) SC-02; [03](03-contract.md) §2.3 |
 
 **Hạn trả lời:** trước khi bắt đầu code luồng S1 (két). O2, O3, O6, O7 chặn chỗ nối của két. O9 chặn chỗ nối của ví.
 
@@ -148,6 +150,7 @@ Mức: **Phải có** > **Nên có** > **Có thì tốt**. Luật cắt: làm t�
 | B5 | Đọc két trước khi ký: số tiền rời quỹ lấy thẳng từ két | Phải có | INV-28 |
 | M1 | Mục tiêu góp: số tiền, hạn chót, thanh tiến độ | Có thì tốt | F-B08 |
 | M2 | Danh sách ai đã góp, ai chưa; nút "Nhắc" tạo thông báo trong app | Có thì tốt (lên Nên có nếu chốt O1 như đề xuất) | F-D04, F-D05 |
+| L1 | Loại quỹ theo chủ đề: tên, mô tả, hình minh họa, bộ màu sáng/tối; dữ liệu mẫu 1–2 quỹ mỗi loại | Nên có (cắt được xuống 3 loại dùng trong demo) | — |
 
 **Không làm, và giải thích được vì sao:** két không nâng cấp được (có nút nâng cấp nghĩa là có người sửa được luật); không có token riêng; đa chuỗi, oracle, account abstraction thuộc production.
 
@@ -162,14 +165,19 @@ Mã **không có gạch nối** và mã `R-`, `T-`, `GAP-`, `SC-` thuộc riêng
 | Mã | Nghĩa | Định nghĩa ở |
 |---|---|---|
 | D1–D13 | Quyết định đã có | §3 trang này |
-| O1–O12 | Điểm CHỜ CHỐT | §5 trang này |
-| K, A, B, M | Tính năng két, ví, blockchain khác, tính năng nhỏ | §6 trang này |
-| F1–F15 | Sự thật đã kiểm trong code `demo` | [06](06-gap.md) |
+| O1–O14 | Điểm CHỜ CHỐT | §5 trang này |
+| K, A, B, M, L | Tính năng két, ví, blockchain khác, tính năng nhỏ, loại quỹ | §6 trang này |
+| F1–F26 | Sự thật đã kiểm trong code `demo` | [06](06-gap.md) |
 | R-NN | Luật nghiệp vụ cho 11/12 | [02](02-rules.md) |
 | T-NN | Ca kiểm thử của két | [03](03-contract.md) §11 |
 | SC-NN | Màn hình | [05](05-app.md) |
 | GAP-NN | Một chỗ lệch giữa code, kế hoạch 11/12 và `main` | [06](06-gap.md) |
 | S1–S5 | Luồng việc và phiếu giao việc | [07](07-plan.md) |
+| R-L1–R-L7 | Giới hạn DFund không bảo vệ, phải nói rõ | [02](02-rules.md) §9 |
+| V1–V6 | Ví dụ số dùng làm test vector của két | [03](03-contract.md) §5.2 |
+| Mốc 0–Mốc 5 | Mốc của kế hoạch 4 ngày | [07](07-plan.md) §1 |
+| QD1–QD4 | Quỹ chuẩn bị sẵn cho buổi demo | [08](08-demo.md) §2 |
+| H1–H15 | Câu hỏi chuẩn bị sẵn kèm câu trả lời | [08](08-demo.md) §7 |
 
 ---
 
@@ -178,7 +186,7 @@ Mã **không có gạch nối** và mã `R-`, `T-`, `GAP-`, `SC-` thuộc riêng
 | File | Trạng thái |
 |---|---|
 | README.md | Vòng 1, xong |
-| [02 Luật nghiệp vụ](02-rules.md) | Vòng 1: bảng mã luật. Vòng 3: ví dụ đầy đủ |
+| [02 Luật nghiệp vụ](02-rules.md) | Vòng 1 và 3, xong |
 | [03 Thiết kế két](03-contract.md), [04 Ví và đăng nhập](04-wallet-auth.md), [06 Bảng chỗ lệch](06-gap.md) | Vòng 2, xong |
-| [01 Sản phẩm](01-product.md), [05 App](05-app.md), [07 Kế hoạch](07-plan.md) | Vòng 3 |
-| [08 Demo](08-demo.md), `index.html` | Vòng 4 |
+| [01 Sản phẩm](01-product.md), [05 App](05-app.md), [07 Kế hoạch](07-plan.md) | Vòng 3, xong |
+| [08 Demo](08-demo.md), `index.html`, `seams.html` | Vòng 4, đang làm |

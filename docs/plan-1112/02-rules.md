@@ -122,6 +122,9 @@ Ví dụ tính tay dùng 1 tUSD = 1 đơn vị gốc cho dễ đọc. Thật ra 
 | R-74 | Máy chủ KHÔNG ĐƯỢC có endpoint nào tạo đề xuất, bỏ phiếu, phủ quyết, hủy, thực thi, góp, ủng hộ, rời quỹ hay nhận phần **cho quỹ `SharedFund`**, kể cả gửi hộ chữ ký (relayer) (O4) | Máy chủ | — | `main` 44 §7 |
 | R-75 | Với quỹ `SharedFund`, nút `/audit` phải ẩn hoặc hiện "Chưa hỗ trợ kiểm chứng tự động cho loại quỹ này". Lý do: 17 phép kiểm hiện có viết cho két cũ, chạy trên két mới sẽ báo sai. Viết phép kiểm cho `SharedFund` là việc có thì tốt | Giao diện | — | — |
 | R-76 | Luồng yêu cầu chi và báo cáo của mẫu CLB dùng được với quỹ `SharedFund`, giống quỹ CLB cũ | Máy chủ, Giao diện | — | — |
+| R-77 | **Loại quỹ** (Nhóm bạn, Du lịch, Từ thiện, Môi trường…) là **chủ đề**: mục đích và giao diện. Loại quỹ KHÔNG đổi luật tiền, KHÔNG lên chuỗi, két không biết nó. Luật tiền chỉ do mẫu quyết (R-02). Mỗi loại gợi ý sẵn một mẫu; người tạo vẫn chọn mẫu bằng câu hỏi ở R-03. Danh sách loại: **CHỜ CHỐT O13** ([05](05-app.md)) | Máy chủ, Giao diện | — | — |
+| R-78 | Nhãn loại quỹ (ví dụ "Từ thiện", "Môi trường") do người tạo tự chọn. DFund KHÔNG xác minh tổ chức hay mục đích đứng sau nhãn. Mọi quỹ mẫu CLB, dù loại gì, đều có hộp xác nhận trước khi ủng hộ (R-72) | Giao diện | K2 | — |
+| R-79 | **Ai đặt mục tiêu góp:** chỉ thành viên của quỹ (máy chủ đọc `isMember` từ két) đặt, đổi hoặc bỏ mục tiêu. Ai đăng nhập cũng xem được mục tiêu. Mục tiêu không phải điều kiện của két và không chặn giao dịch nào. API: [05](05-app.md) §7 | Máy chủ, Giao diện | M1 | F-B08 |
 
 ## 9. Những gì DFund tới 11/12 không bảo vệ (phải nói rõ)
 
@@ -137,4 +140,69 @@ Ví dụ tính tay dùng 1 tUSD = 1 đơn vị gốc cho dễ đọc. Thật ra 
 
 ## 10. Ví dụ chi tiết
 
-*(Vòng 3: ví dụ đi từng bước cho R-12, R-23, R-24, R-33, R-40–R-44, R-53.)*
+Các ví dụ dùng 1 tUSD = 1 đơn vị cho dễ đọc. Công thức chính xác và test tương ứng: [03](03-contract.md) §5, §11.
+
+### 10.1 Trừ theo tỷ lệ và phần rút (R-23, R-24)
+
+Quỹ Nhóm bạn 3 người. A góp 400, B góp 400, C góp 200. Ngăn vốn `MC = 1.000`, ngăn chung `CP = 0`.
+
+| Bước | Số dư | `MC` | `CP` | Phần rút A / B / C |
+|---|---|---|---|---|
+| Sau khi góp | 1.000 | 1.000 | 0 | 400 / 400 / 200 |
+| Một người ngoài ủng hộ 500 | 1.500 | 1.000 | 500 | 400 / 400 / 200 (ủng hộ không vào phần rút) |
+| Chi 900. Ngăn vốn gánh `⌈900 × 1.000 / 1.500⌉ = 600`, ngăn chung gánh 300 | 600 | 400 | 200 | 160 / 160 / 80 |
+| C rời quỹ, nhận 80 | 520 | 320 | 200 | 160 / 160 / — |
+
+Mỗi người mất cùng một tỷ lệ phần của mình (60%), và ngăn chung cũng mất 60%. So với cách chia đều (D12, không có ủng hộ): chi 900 thì mỗi người gánh 300, mà C chỉ góp 200, nên C âm 100; két không đòi nợ được.
+
+### 10.2 Rời quỹ làm khoản chi đang chờ bị thay thế (R-12, R-41)
+
+Quỹ 5 người, `M = 3`, thời gian chờ 120 giây.
+
+1. Giây 0: A đề xuất chi 3 triệu cho X.
+2. Giây 60: A, B, C đồng ý. Phiếu của C là phiếu thứ 3, đủ số, nên thời gian chờ bắt đầu. Đề xuất sẵn sàng thực thi từ giây 180.
+3. Giây 90: D không đồng ý khoản chi. D bấm "Rời quỹ" và nhận ngay phần rút của mình.
+4. Rời quỹ làm `epoch` tăng, nên khoản chi chuyển sang "Bị thay thế". Từ giây 180 không ai thực thi được nữa.
+5. Bốn người còn lại muốn chi tiếp thì tạo đề xuất mới. Lúc này `N = 4`, `M` vẫn là 3. Họ bỏ phiếu lại và chờ lại 120 giây.
+
+Một người rời quỹ chặn được khoản chi đang chờ, nhưng chỉ khi họ **rời hẳn** (R-L4). Nhóm còn lại vẫn chi được nếu đủ phiếu.
+
+### 10.3 Số phiếu cần chốt lúc tạo (R-33, R-34)
+
+Quỹ 5 người, `M = 3`, `largeSpendBps = 3.000`, `largeThreshold = 4`. Số dư 10 triệu.
+
+1. A đề xuất chi 3,5 triệu. Ta có `3,5 × 10.000 = 35.000 > 10 × 3.000 = 30.000`, nên đây là khoản lớn, cần **4** phiếu. Số này được ghi vào đề xuất.
+2. A, B, C đồng ý: 3 phiếu, chưa đủ.
+3. Một người ngoài ủng hộ 5 triệu, số dư thành 15 triệu. Theo số dư mới thì 3,5 triệu là khoản nhỏ (`35.000 ≤ 45.000`).
+4. Két mới: đề xuất **vẫn cần 4**, vẫn đang bỏ phiếu.
+5. Nếu két mới tính lại như két cũ (`CommunityFund.sol:405–406`), số phiếu cần tụt về 3. Đề xuất tự thành "đã duyệt" mà không có lượt bỏ phiếu nào. Thời gian chờ chỉ bắt đầu ở phiếu quyết định (R-40), nên nó không bao giờ bắt đầu. Và ai ủng hộ tiền cũng đổi được số phiếu cần.
+
+### 10.4 Thời gian chờ, phủ quyết, hạn thực thi (R-40…R-44)
+
+Quỹ CLB, ban 5 người, `M = 3`, thời gian chờ 120 giây, `vetoThreshold = 2`. Đặt mốc phiếu quyết định là giây 1.000.
+
+| Thời điểm | Trạng thái | Ai làm được gì |
+|---|---|---|
+| Giây 1.000 (phiếu thứ 3) | Đang chờ | `executableAt = 1.120`; `executionDeadline = 1.120 + 604.800 = 605.920` |
+| Giây 1.050 | Đang chờ | D phủ quyết (1/2). Bất kỳ thành viên nào cũng rời quỹ được |
+| Giây 1.100 | Đang chờ | E phủ quyết (2/2): đề xuất **bị chặn vĩnh viễn** |
+
+Nếu không ai phủ quyết:
+
+| Thời điểm | Trạng thái | Ai làm được gì |
+|---|---|---|
+| Giây 1.119 | Đang chờ | Còn phủ quyết được |
+| Giây 1.120 | Sẵn sàng thực thi | **Bất kỳ ai** bấm thực thi được, kể cả người nhận. Không còn phủ quyết được |
+| Giây 605.919 | Sẵn sàng thực thi | Lần cuối thực thi được |
+| Giây 605.920 | Quá hạn thực thi | Không ai thực thi được |
+
+### 10.5 Giải thể (R-53, R-54; CHỜ CHỐT O2)
+
+Quỹ CLB, ban 3 người, không ai góp. 40 người ủng hộ, mỗi người 250: ngăn chung 10.000. Ban quyết định đóng quỹ và chuyển phần còn lại cho một quỹ khác, ví dụ địa chỉ X.
+
+1. A đề xuất giải thể, ghi người nhận ngăn chung là X.
+2. Đề xuất cần số phiếu như đổi luật (R-34), và qua thời gian chờ.
+3. Khi thực thi: X nhận 10.000; quỹ đóng; mọi đề xuất khác bị thay thế.
+4. Ba người duyệt bấm "Nhận phần" và nhận 0, vì họ không góp. Người cuối cùng nhận nốt số dư còn lại nếu có (R-54).
+
+Người ủng hộ thấy trước X trên đề xuất. Nếu X là ví của chính một người duyệt, giao diện ghi nhãn R-73. Đây chỉ là dấu hiệu, không phải bằng chứng.

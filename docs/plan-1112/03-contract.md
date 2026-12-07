@@ -730,6 +730,7 @@ Viết test **trước** mã két. Ca lỗi viết trước ca đúng. Mỗi l�
 | T-63 | V4 (D12: 400/400/200 chi 900) | `previewExit`: 40, 40, 20 |
 | T-64 | V5 (quỹ chỉ có ủng hộ) | Chi trừ toàn bộ vào ngăn chung; người bị loại nhận 0 |
 | T-65 | V6 (giải thể có hai ngăn) | X nhận 60, A nhận 30, B nhận 10 |
+| T-75 | Ví dụ [02](02-rules.md) §10.1, cũng là quỹ QD1 của [08](08-demo.md): A, B, C góp 400, 400, 200; người ngoài ủng hộ 500; chi 900; rồi C rời | Sau khi chi: `MC = 400`, `CP = 200`, `previewExit` 160, 160, 80. C rời nhận 80; còn `MC = 320`, `CP = 200` |
 
 ### 11.4 Biên thời gian
 
@@ -830,5 +831,5 @@ Kết quả ghi vào bảng B2 (giao diện hoặc slide demo, xem [08](08-demo.
 **Cách báo kết quả (bắt buộc trung thực):**
 - Ghi phiên bản Slither, ngày chạy, tổng số cảnh báo theo mức (High, Medium, Low, Informational).
 - Mỗi cảnh báo High hoặc Medium: đã sửa (ghi commit), hoặc chấp nhận kèm lý do một câu.
-- KHÔNG ĐƯỢC viết "đã audit", "không có lỗi" hay "an toàn tuyệt đối". Viết: "Slither X.Y báo N cảnh báo; đã sửa M; chấp nhận K, lý do ở bảng".
+- KHÔNG ĐƯỢC viết rằng két đã qua kiểm toán, không có lỗi, hay an toàn tuyệt đối. Viết: "Slither X.Y báo N cảnh báo; đã sửa M; chấp nhận K, lý do ở bảng".
 - Slither không thay được một đợt audit thật. Câu này PHẢI có trong slide giới hạn ([08](08-demo.md)).
