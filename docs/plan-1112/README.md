@@ -189,4 +189,4 @@ Mã **không có gạch nối** và mã `R-`, `T-`, `GAP-`, `SC-` thuộc riêng
 | [02 Luật nghiệp vụ](02-rules.md) | Vòng 1 và 3, xong |
 | [03 Thiết kế két](03-contract.md), [04 Ví và đăng nhập](04-wallet-auth.md), [06 Bảng chỗ lệch](06-gap.md) | Vòng 2, xong |
 | [01 Sản phẩm](01-product.md), [05 App](05-app.md), [07 Kế hoạch](07-plan.md) | Vòng 3, xong |
-| [08 Demo](08-demo.md), `index.html`, `seams.html` | Vòng 4, đang làm |
+| [08 Demo](08-demo.md), `index.html`, `seams.html` | Vòng 4, xong. Các bảng trong `index.html` chép tự động từ Markdown ngày 7/12; sửa Markdown sau ngày này thì HTML có thể cũ |
