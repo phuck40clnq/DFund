@@ -2,7 +2,7 @@
 
 | Thuộc tính | Giá trị |
 |---|---|
-| Trạng thái | Bản nháp, chờ hai thành viên đọc. Mọi điểm O1–O11 đang **CHỜ CHỐT** |
+| Trạng thái | Bản nháp, chờ hai thành viên đọc. Mọi điểm O1–O12 đang **CHỜ CHỐT** |
 | Nhánh | `docs/plan-1112`, tách từ `origin/demo` tại commit `0b37be7` |
 | Đọc trang này | Khoảng 10 phút. Toàn bộ thư mục: 30–45 phút |
 | Phạm vi | Từ thứ Hai 7/12 tới thứ Năm 10/12/2026 (4 ngày code, khóa code tối thứ Năm). Thứ Sáu 11/12 demo |
@@ -117,6 +117,7 @@ Mỗi điểm có đề xuất của người viết. Lý lẽ đầy đủ nằ
 | O9 | Sau A2, máy chủ lưu gì và thấy gì? | Trình duyệt tự trộn mật khẩu bằng scrypt rồi gửi nửa đầu. Máy chủ PHẢI lưu và so **SHA-256 của nửa đầu**, không lưu nguyên. Ghi thật giới hạn: lễ tân xấu vẫn sửa được trang web để lấy chìa | [04](04-wallet-auth.md) §2, §12 |
 | O10 | Ai làm phần nào? | Một người giữ toàn bộ `contracts/`. Gợi ý: người giữ thiết kế viết test két từ đặc tả, bắt đầu từ trường hợp lỗi; người giữ code demo viết két cho tới khi test qua | [07](07-plan.md) |
 | O11 | Lừa đảo bằng nick ảo: cả ban duyệt CLB là nick của một người | DFund **không chặn được**. Tới 11/12: hộp xác nhận trước khi ủng hộ (nên có); cảnh báo khi người nhận khoản chi là người duyệt (có thì tốt); câu trả lời trung thực trong kịch bản demo | [02](02-rules.md) R-72, R-73; [08](08-demo.md) |
+| O12 | Có cho tạo tài khoản DFund chỉ bằng MetaMask, không có mật khẩu? | **Không**, tới 11/12. Tài khoản như vậy không có hộp chìa, nên mọi luồng đăng ký, đăng nhập, mở khóa, xuất chìa phải thêm một nhánh. MetaMask vẫn dùng được để đăng nhập vào tài khoản đã có (A3) và để ký (A5) | [04](04-wallet-auth.md) §8.3; [02](02-rules.md) R-69 |
 
 **Hạn trả lời:** trước khi bắt đầu code luồng S1 (két). O2, O3, O6, O7 chặn chỗ nối của két. O9 chặn chỗ nối của ví.
 
@@ -161,7 +162,7 @@ Mã **không có gạch nối** và mã `R-`, `T-`, `GAP-`, `SC-` thuộc riêng
 | Mã | Nghĩa | Định nghĩa ở |
 |---|---|---|
 | D1–D13 | Quyết định đã có | §3 trang này |
-| O1–O11 | Điểm CHỜ CHỐT | §5 trang này |
+| O1–O12 | Điểm CHỜ CHỐT | §5 trang này |
 | K, A, B, M | Tính năng két, ví, blockchain khác, tính năng nhỏ | §6 trang này |
 | F1–F15 | Sự thật đã kiểm trong code `demo` | [06](06-gap.md) |
 | R-NN | Luật nghiệp vụ cho 11/12 | [02](02-rules.md) |
@@ -178,6 +179,6 @@ Mã **không có gạch nối** và mã `R-`, `T-`, `GAP-`, `SC-` thuộc riêng
 |---|---|
 | README.md | Vòng 1, xong |
 | [02 Luật nghiệp vụ](02-rules.md) | Vòng 1: bảng mã luật. Vòng 3: ví dụ đầy đủ |
-| [03 Thiết kế két](03-contract.md), [04 Ví và đăng nhập](04-wallet-auth.md), [06 Bảng chỗ lệch](06-gap.md) | Vòng 2 |
+| [03 Thiết kế két](03-contract.md), [04 Ví và đăng nhập](04-wallet-auth.md), [06 Bảng chỗ lệch](06-gap.md) | Vòng 2, xong |
 | [01 Sản phẩm](01-product.md), [05 App](05-app.md), [07 Kế hoạch](07-plan.md) | Vòng 3 |
 | [08 Demo](08-demo.md), `index.html` | Vòng 4 |

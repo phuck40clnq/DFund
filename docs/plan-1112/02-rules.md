@@ -33,7 +33,7 @@ Ví dụ tính tay dùng 1 tUSD = 1 đơn vị gốc cho dễ đọc. Thật ra 
 | R-01 | Mọi quỹ mới, cả hai mẫu, là một két `SharedFund` riêng do `SharedFundFactory` tạo. Mỗi két giữ đúng một loại tiền (tUSD thử nghiệm), không bao giờ đổi. Két không có quản trị viên, không có nút tạm dừng, không nâng cấp được | Két | K1–K6 | BR-01, BR-07 |
 | R-02 | Mẫu quỹ (Nhóm bạn, CLB) chỉ là **cài đặt sẵn** ở máy chủ và giao diện. Két không lưu mẫu và đối xử với mọi quỹ như nhau. Không chuyển đổi mẫu sau khi tạo (D11) | Máy chủ, Giao diện | — | — |
 | R-03 | Màn hình tạo quỹ chọn mẫu bằng **một câu hỏi**: "Tiền bỏ vào còn là của người bỏ, hay cho hẳn?". "Còn là của mình" thì chọn Nhóm bạn: mọi người là thành viên, nút chính là "Góp". "Cho hẳn" thì chọn CLB: thành viên là ban duyệt, người ngoài bấm "Ủng hộ", có luồng yêu cầu chi và báo cáo | Giao diện | — | — |
-| R-04 | Quỹ bắt đầu với 2–20 thành viên, không trùng, không có địa chỉ 0. Người tạo phải có trong danh sách. Sau khi tạo, người tạo **không có quyền gì hơn** thành viên khác | Két | — | BR-02, BR-03 |
+| R-04 | Quỹ bắt đầu với 2–20 thành viên, không trùng, không có địa chỉ 0 hay địa chỉ tUSD. Người tạo phải có trong danh sách. Sau khi tạo, người tạo **không có quyền gì hơn** thành viên khác | Két | — | BR-02, BR-03 |
 | R-05 | Ngưỡng duyệt luôn là đa số tuyệt đối: `⌊N/2⌋ + 1 ≤ M ≤ N`. Ví dụ: `N = 5` thì `M` là 3, 4 hoặc 5 | Két | — | BR-15 |
 | R-06 | **Chế độ phao** ([README](README.md) §4). Mặc định, mọi quỹ mới tạo bằng `SharedFundFactory`. Xưởng cũ `TreasuryFactory` chỉ dùng để tạo quỹ khi bật chế độ phao. Quỹ CLB cũ đã có trên chuỗi luôn đọc và thao tác được | Máy chủ | — | — |
 
@@ -44,7 +44,7 @@ Ví dụ tính tay dùng 1 tUSD = 1 đơn vị gốc cho dễ đọc. Thật ra 
 | R-10 | **CHỜ CHỐT O1.** Một thành viên một phiếu, góp bao nhiêu cũng vậy. Thành viên góp 0 vẫn có phiếu. Lý do không tính phiếu theo tiền: người góp 60% sẽ tự chi được một mình. Kèm theo, giao diện hiện ai chưa góp và có nút nhắc (R-71) | Két | — | BR-10 |
 | R-11 | Thêm thành viên, loại thành viên và thay ví đều phải qua đề xuất được duyệt. Ban duyệt CLB tự thêm, bớt người theo cách này; không có bầu ban (D11) | Két | — | BR-11 |
 | R-12 | **CHỜ CHỐT O8.** Mọi thay đổi thành viên hoặc luật làm **mọi đề xuất chưa kết thúc** chuyển sang "Bị thay thế". Thay đổi gồm: thực thi đề xuất thêm, loại, thay ví, đổi ngưỡng, đổi chính sách, giải thể; **và một người tự rời quỹ**. Muốn tiếp tục thì tạo lại đề xuất và bỏ phiếu lại. Ví dụ: quỹ 5 người, khoản chi 3 triệu đang trong 2 phút chờ. Chi rời quỹ ở giây thứ 30, nên khoản chi bị thay thế. 4 người còn lại tạo lại đề xuất (giờ cần 3 trên 4 phiếu) và chờ lại từ đầu | Két | K1 | BR-16 |
-| R-13 | Thay ví khi mất chìa: quỹ có ít nhất 3 thành viên; cần `N − 1` phiếu (mọi người trừ chủ ví cũ); chờ ít nhất `max(thời gian chờ của quỹ, 3 ngày)`; chủ ví cũ **một mình** phủ quyết được trong thời gian chờ. Ghế, đơn vị sở hữu và lịch sử góp chuyển sang ví mới | Két | — | BR-14 |
+| R-13 | Thay ví khi mất chìa: quỹ có ít nhất 3 thành viên; cần `N − 1` phiếu (mọi người trừ chủ ví cũ); chờ ít nhất `max(thời gian chờ của quỹ, 3 ngày)`; chủ ví cũ **một mình** phủ quyết được bất kỳ lúc nào trước khi hết thời gian chờ (lúc đang bỏ phiếu hoặc đang chờ). Ghế, đơn vị sở hữu và lịch sử góp chuyển sang ví mới | Két | — | BR-14 |
 | R-14 | Khi `N` đổi trong lúc quỹ mở, ngưỡng tự kéo về khoảng R-05: `M ← min(max(M, ⌊N/2⌋ + 1), N)`. Ví dụ: `N = 3, M = 2`, thêm 1 người thì `N = 4, M = 3`; `N = 5, M = 5`, một người rời thì `N = 4, M = 4` | Két | K1 | BR-15 |
 | R-15 | Người vào sau không bỏ phiếu được cho đề xuất tạo trước khi họ vào, vì việc thêm họ đã làm đề xuất cũ bị thay thế (R-12) | Két | — | INV-18 |
 
@@ -94,20 +94,22 @@ Ví dụ tính tay dùng 1 tUSD = 1 đơn vị gốc cho dễ đọc. Thật ra 
 | R-51 | Thành viên **bị loại** nhận phần rút trong cùng giao dịch thực thi. Đa số không loại được ai để giữ tiền của họ. Ở mẫu CLB, người duyệt góp 0 thì bị loại nhận 0 | Két | K1 | BR-13 |
 | R-52 | Không có "rút một phần mà vẫn ở lại" (D13). Muốn lấy tiền ra mà vẫn ở lại thì tạo đề xuất chi cho chính mình. Đó là "rút tiền" loại (a) của D13: phải đủ phiếu và qua thời gian chờ | — | — | — |
 | R-53 | **CHỜ CHỐT O2.** **Giải thể** là một đề xuất, cần số phiếu như đổi luật (khoản lớn nếu bật, R-34) và qua thời gian chờ. Đề xuất giải thể **ghi rõ một người nhận ngăn chung**. Khi thực thi, toàn bộ ngăn chung chuyển cho người đó và quỹ đóng vĩnh viễn | Két | K6 | khác BR-60, BR-62 |
-| R-54 | Sau giải thể: không góp, không ủng hộ, không tạo đề xuất, không bỏ phiếu, không rời quỹ; mọi đề xuất đang mở bị thay thế. Mỗi thành viên tự bấm **"Nhận phần"** và nhận đúng phần rút (R-24). Không có hạn chót để nhận | Két | K6 | BR-61, BR-63 |
+| R-54 | Sau giải thể: không góp, không ủng hộ, không tạo đề xuất, không bỏ phiếu, không rời quỹ; mọi đề xuất đang mở bị thay thế. Mỗi thành viên tự bấm **"Nhận phần"** và nhận đúng phần rút (R-24). Người nhận cuối cùng lấy hết số dư còn lại, kể cả phần làm tròn và tiền gửi thẳng tới sau khi đóng. Không có hạn chót để nhận | Két | K6 | BR-61, BR-63 |
 
 ## 7. Tài khoản và ví
 
 | Mã | Luật | Tầng | Tính năng | `main` |
 |---|---|---|---|---|
-| R-60 | Đăng ký và đăng nhập bằng tên đăng nhập + mật khẩu, giữ nguyên trải nghiệm hôm nay. Tên: 3–30 ký tự `[a-zA-Z0-9_]`. Mật khẩu: 8–128 ký tự ASCII in được (hôm nay: `apps/backend/src/passwords.ts:11`, `:17`; `apps/backend/src/auth.ts:48`) | Máy chủ, Giao diện | A1 | khác (`main`: Google qua Privy) |
-| R-61 | Chìa (khóa ví) được tạo, khóa và mở khóa **trong trình duyệt**. Máy chủ chỉ cất hộp chìa đã khóa. Máy chủ KHÔNG ĐƯỢC nhận mật khẩu hay chìa ở bất kỳ endpoint nào | Máy chủ, Giao diện | A2 | ADR-004#1 |
-| R-62 | Máy chủ lưu và so **SHA-256 của nửa đầu** kết quả scrypt, không lưu nguyên. Tài khoản cũ chuyển sang dạng này bằng một lệnh UPDATE (O9) | Máy chủ | A2 | — |
-| R-63 | Đăng ký mới phải kèm chữ ký của chìa vừa tạo, ký trên một đoạn chữ ngẫu nhiên do máy chủ cấp. Chữ ký chứng minh người đăng ký cầm chìa của địa chỉ đó | Máy chủ | A2, A3 | INV-31 |
+| R-60 | Đăng ký và đăng nhập bằng tên đăng nhập + mật khẩu, giữ nguyên trải nghiệm hôm nay. Tên: 3–30 ký tự `[a-zA-Z0-9_]`, máy chủ và giao diện cùng kiểm. Mật khẩu: 8–128 ký tự ASCII in được (hôm nay máy chủ kiểm: `apps/backend/src/passwords.ts:11`, `:17`; `apps/backend/src/auth.ts:48`). Sau A2 máy chủ không thấy mật khẩu, nên luật mật khẩu **chỉ giao diện** bảo đảm ([04](04-wallet-auth.md) §3) | Máy chủ (tên), Giao diện | A1 | khác (`main`: Google qua Privy) |
+| R-61 | Chìa (khóa ví) được tạo, khóa và mở khóa **trong trình duyệt**. Máy chủ chỉ cất hộp chìa đã khóa. Máy chủ KHÔNG ĐƯỢC nhận mật khẩu hay chìa ở bất kỳ endpoint nào. Trước khi gửi đăng ký, trình duyệt PHẢI tự mở lại hộp chìa và kiểm ra đúng địa chỉ | Máy chủ, Giao diện | A2 | ADR-004#1 |
+| R-62 | Máy chủ lưu và so **SHA-256 của nửa đầu** kết quả scrypt (`authKey`), không lưu nguyên. Tài khoản cũ chuyển sang dạng này bằng một lệnh UPDATE (O9). Mọi chỗ ghi `password_hash`, kể cả nhập dữ liệu mẫu, PHẢI ghi dạng băm với `hash_version = 2`. Gặp hàng `hash_version ≠ 2` thì từ chối đăng nhập ([04](04-wallet-auth.md) §2.4) | Máy chủ | A2 | — |
+| R-63 | Đăng ký mới phải kèm chữ ký của chìa vừa tạo, ký trên một thông điệp do máy chủ cấp theo dạng SIWE ([04](04-wallet-auth.md) §7.2), mục đích `register`. Chữ ký chứng minh người đăng ký cầm chìa của địa chỉ đó | Máy chủ | A2, A3 | INV-31 |
 | R-64 | **Xuất chìa:** phải nhập lại mật khẩu; hiện cảnh báo "Ai có chìa này thì điều khiển được ví của bạn"; chìa chỉ hiện trên màn hình, không gửi đi đâu | Giao diện | A4 | — |
 | R-65 | Trước khi ký, hộp xác nhận đọc các giá trị trọng yếu **thẳng từ két**, không lấy từ máy chủ. Hộp "Rời quỹ" lấy số tiền từ hàm `previewExit` của két | Giao diện | B5 | BR-91, INV-28 |
 | R-66 | Tài khoản tạo trước A2 vẫn dùng được. Giao diện ghi rõ "Máy chủ đã từng thấy chìa của tài khoản này" (O5) | Giao diện | A2 | — |
-| R-67 | **Đăng nhập bằng chữ ký ví:** máy chủ cấp một đoạn chữ ngẫu nhiên dùng một lần, hết hạn sau 5 phút. Ví ký, máy chủ kiểm chữ ký rồi mở phiên | Máy chủ | A3 | INV-31 |
+| R-67 | **Đăng nhập bằng chữ ký ví:** máy chủ cấp một thông điệp dạng SIWE có domain, chainId, nonce dùng một lần, hết hạn sau 5 phút, mục đích `login`. Ví ký, máy chủ kiểm chữ ký và mục đích rồi mở phiên. Chữ ký cho mục đích `register` không dùng để đăng nhập được, và ngược lại | Máy chủ | A3 | INV-31 |
+| R-68 | Máy chủ KHÔNG ĐƯỢC trả hộp chìa chỉ dựa vào cookie phiên. Mở khóa và xuất chìa PHẢI kèm `authKey` đúng. Lý do: kẻ trộm cookie sẽ đem hộp về dò mật khẩu offline | Máy chủ | A2, A4 | — |
+| R-69 | Đăng nhập bằng chữ ký ví chỉ mở phiên cho địa chỉ **đã có** tài khoản. Không tạo tài khoản mới, không đổi tên hiển thị, trừ khi chạy test. Tạo tài khoản chỉ bằng MetaMask: O12 | Máy chủ | A3 | — |
 
 ## 8. Ứng dụng ngoài két
 
@@ -131,7 +133,7 @@ Ví dụ tính tay dùng 1 tUSD = 1 đơn vị gốc cho dễ đọc. Thật ra 
 | R-L4 | Một người rời quỹ thì khoản chi đang chờ bị thay thế (R-12). Nhưng người đó phải **rời hẳn** quỹ; nhóm còn lại tạo lại đề xuất và bỏ phiếu lại |
 | R-L5 | Mọi thứ trên chuỗi là công khai: địa chỉ, số tiền, phiếu, tên quỹ, mô tả đề xuất |
 | R-L6 | Lộ cơ sở dữ liệu thì kẻ xấu có hộp chìa đã khóa, nhưng phải dò mật khẩu bằng scrypt mới mở được. Mật khẩu yếu thì dò được |
-| R-L7 | Khi chia sẻ demo qua link, trang `/audit` đọc chuỗi qua máy chủ demo (`apps/backend/src/demoRpc.ts`), nên kết quả kiểm chứng vẫn dựa vào máy chủ đưa dữ liệu đúng |
+| R-L7 | Khi chia sẻ demo qua link, trang web đọc chuỗi và gửi giao dịch **qua máy chủ demo** (`/rpc`, [06](06-gap.md) F21). Vì vậy cả `/audit` lẫn hộp xác nhận trước khi ký đều dựa vào máy chủ đưa dữ liệu đúng. Buổi demo chính chạy trên máy, trình duyệt đọc thẳng chuỗi Anvil |
 
 ## 10. Ví dụ chi tiết
 
