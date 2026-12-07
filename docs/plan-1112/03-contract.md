@@ -25,7 +25,7 @@ Tài liệu này mô tả két mới `SharedFund` và xưởng `SharedFundFactor
 | | Phương án 1: sửa két cũ | Phương án 2: két mới (đề xuất) |
 |---|---|---|
 | Làm gì | Sửa `CommunityFund.sol` và các hàm ghi đè trong `CommunityTreasury.sol` (`contribute` `:28`, `shareOf` `:36`, `leave` `:40`, `_removeMember` `:54`, `_replaceMember` `:73`) | Thêm hai file mới `contracts/src/SharedFund.sol`, `contracts/src/SharedFundFactory.sol`. Ba file két cũ giữ nguyên từng dòng |
-| tUSD và dữ liệu mẫu | Đổi sang tUSD mới (xem §1.2). 123 tài khoản mẫu có số dư 0 ở tUSD mới | Dùng lại tUSD đang chạy. Số dư mẫu giữ nguyên |
+| tUSD và dữ liệu mẫu | Đổi sang tUSD mới (xem §1.2). 100 tài khoản mẫu (`apps/backend/scripts/prepare-demo-seed.ts:30`) có số dư 0 ở tUSD mới | Dùng lại tUSD đang chạy. Số dư mẫu giữ nguyên |
 | Test cũ | Khoảng 27 lệnh `execute` trong test giả định không có thời gian chờ sẽ vỡ (F11): `CommunityFund.t.sol` 22, `CommunityTreasury.t.sol` 3, `TreasuryWorkflow.t.sol` 2, không file nào gọi `queue` | 73 test cũ (8 bộ) giữ nguyên làm cổng hồi quy. Đã chạy ngày 7/12: 73 passed, 0 failed |
 | Phao (D5) | Mất lớp 2: không còn cách tạo quỹ CLB kiểu cũ | Giữ cả hai lớp ([README](README.md) §4) |
 | Chi phí thêm | Khoảng 0,5–1 ngày công so với phương án 2: viết lại các hàm ghi đè trong `CommunityTreasury` (0,25–0,5 ngày), chỉnh script triển khai và dữ liệu mẫu (vài giờ) | Một ABI thứ hai trong `packages/shared`; máy chủ nhận hai xưởng (§1.3). Ước lượng thô 0,5 ngày, tính trong S3 |
@@ -262,12 +262,14 @@ Lấy từ `main:docs/onchain/32` §2–§4. Ký hiệu trước thao tác: `B` 
 | **Đặt lại** (đầu `contribute`, R-25) | Nếu `S > 0` và (`MC = 0` hoặc `S > MC × MAX_SHARES_PER_UNIT`): mọi `sharesOf[m] ← 0`, `S ← 0`, `MC ← 0`; phát `SharesReset(S cũ, MC cũ)`. Vòng lặp tối đa 20 thành viên | — |
 | **Góp** `x` (R-20) | `s = x × INITIAL_SHARES_PER_UNIT` nếu `S = 0`; ngược lại `s = mulDiv(x, S, MC)`. Yêu cầu `s > 0`. Rồi `sharesOf[m] += s`, `S += s`, `MC += x` | **Xuống**: người góp không nhận dư |
 | **Ủng hộ** `x` (R-21) | Không đổi `MC`, `S`, `k` của ai. `totalDonated += x` | — |
-| **Chi** `y` (R-23), yêu cầu `y ≤ B` | `mp = (B = 0) ? 0 : mulDiv(y, MC, B, Ceil)`; `mp ← min(mp, MC)`; `MC −= mp` | **Lên**: thành viên gánh phần làm tròn, ngăn chung không gánh thay |
+| **Chi** `y` (R-23, **CHỜ CHỐT O15**), yêu cầu `y ≤ B`; `CP = B − MC` trước khi chi | **(a)** theo tỷ lệ hai ngăn (BR-23): `mp = (B = 0) ? 0 : mulDiv(y, MC, B, Ceil)`; `mp ← min(mp, MC)`. **(b)** ngăn chung trước (**đề xuất**): `mp = (y > CP) ? y − CP : 0`; vì `y ≤ B = MC + CP` nên luôn có `mp ≤ MC`. Cả hai: `MC −= mp` | (a) **Lên**: thành viên gánh phần làm tròn, ngăn chung không gánh thay. (b) Không làm tròn: phép trừ đúng |
 | **Rời / bị loại** (R-24, R-50, R-51) | `p = (k = S) ? MC : mulDiv(k, MC, S)`; `sharesOf[m] ← 0`; `S −= k`; `MC −= p` | **Xuống**. Người giữ cuối cùng (`k = S`) nhận hết `MC` |
 | **Thay ví** (R-13) | `sharesOf[mới] ← sharesOf[cũ]`, `contributedBy[mới] ← contributedBy[cũ]`, xóa ở ví cũ. `S`, `MC` không đổi | — |
 | **Nhận phần sau giải thể** (R-54, phương án (a) ở §6) | Nếu `N = 1`: `p = B`. Ngược lại: `p = (k = S) ? MC : mulDiv(k, MC, S)`. Rồi `sharesOf[m] ← 0`, `S −= k`, `MC −= min(p, MC)` | **Xuống**. Người nhận cuối cùng lấy hết số dư còn lại, kể cả tiền gửi thẳng tới sau khi đóng |
 
 Mọi phần làm tròn đều có lợi cho quỹ. Phần dư nằm lại và người cuối cùng nhận hết (`main:docs/onchain/32` §6 T7).
+
+**O15 PHẢI chốt trước Mốc 2** (khóa ABI, tối thứ Ba 8/12, [07](07-plan.md) §1). Hai phương án có cùng chữ ký hàm, cùng event, cùng lỗi; chỉ khác dòng "Chi" ở trên, INV-39 và kết quả mong đợi của T-61, T-75, T-76, T-77. Khi không có tiền ủng hộ (`CP = 0`) hai phương án cho cùng kết quả (V1, V4). Phương án (b) khác BR-23 của `main` ([06](06-gap.md) GAP-28). Ví dụ vì sao đề xuất (b): [02](02-rules.md) §10.6.
 
 ### 5.2 Ví dụ đối chiếu (test vector)
 
@@ -284,13 +286,15 @@ Các ví dụ dùng tài sản 0 chữ số thập phân cho dễ tính. Test th
 
 B nhận 10. Két cũ trả `330 × 100 / 600 = 55`.
 
-**V2. Ủng hộ không bị mang đi** (`main:docs/onchain/32` §7.2): A, B mỗi người góp 50 (`B = 100`, `MC = 100`). Người ngoài ủng hộ 900 (`B = 1000`, `MC = 100`, `CP = 900`). A rời nhận `p = ⌊50·10⁶·100/100·10⁶⌋ = 50`. Quỹ chi 475: `mp = ⌈475·50/950⌉ = 25`, còn `MC = 25`, `CP = 450`.
+**V2. Ủng hộ không bị mang đi** (`main:docs/onchain/32` §7.2): A, B mỗi người góp 50 (`B = 100`, `MC = 100`). Người ngoài ủng hộ 900 (`B = 1000`, `MC = 100`, `CP = 900`). A rời nhận `p = ⌊50·10⁶·100/100·10⁶⌋ = 50`, còn `B = 950`, `MC = 50`, `CP = 900`. Quỹ chi 475:
+- (a): `mp = ⌈475·50/950⌉ = 25`, còn `MC = 25`, `CP = 450`.
+- (b): `475 ≤ 900` nên `mp = 0`, còn `MC = 50`, `CP = 425`.
 
 **V3. Đặt lại** (`main:docs/onchain/32` §7.3): A góp 100. Quỹ chi hết 100 (`mp = 100`, `MC = 0`). B góp 50: vì `MC = 0` nên đặt lại, phát `SharesReset`, B nhận `50·10⁶`. A rời: `k = 0 < S`, nên `p = 0`.
 
-**V4. Trừ theo tỷ lệ** (D12, R-23): A góp 400, B 400, C 200 (`MC = B = 1000`, `S = 1000·10⁶`). Chi 900: `mp = ⌈900·1000/1000⌉ = 900`, còn `MC = 100`. Phần rút: A `⌊400·10⁶·100/1000·10⁶⌋ = 40`, B 40, C 20.
+**V4. Trừ theo tỷ lệ, không có ủng hộ** (D12, R-23; (a) và (b) cho cùng kết quả vì `CP = 0`): A góp 400, B 400, C 200 (`MC = B = 1000`, `S = 1000·10⁶`). Chi 900: `mp = ⌈900·1000/1000⌉ = 900`, còn `MC = 100`. Phần rút: A `⌊400·10⁶·100/1000·10⁶⌋ = 40`, B 40, C 20.
 
-**V5. Quỹ CLB chỉ có ủng hộ:** 3 người duyệt, không ai góp (`S = 0`, `MC = 0`). 40 người ủng hộ, mỗi người 250 (`B = CP = 10.000`). Chi 3.000: `mp = 0` vì `MC = 0`, nên toàn bộ trừ vào ngăn chung. Một người duyệt bị loại nhận `p = MC = 0` (R-51).
+**V5. Quỹ CLB chỉ có ủng hộ:** 3 người duyệt, không ai góp (`S = 0`, `MC = 0`). 40 người ủng hộ, mỗi người 250 (`B = CP = 10.000`). Chi 3.000: `mp = 0` ở cả (a) (vì `MC = 0`) lẫn (b) (vì `3.000 ≤ 10.000`), nên toàn bộ trừ vào ngăn chung. Một người duyệt bị loại nhận `p = MC = 0` (R-51).
 
 **V6. Giải thể, phương án (a):** `B = 100`, `MC = 40` (A có `300·10⁶`, B có `100·10⁶`), `CP = 60`. Đề xuất giải thể ghi người nhận ngăn chung là X. Khi thực thi: X nhận 60, quỹ đóng, còn `B = 40`. A nhận phần: `N = 2`, `p = ⌊300·10⁶·40/400·10⁶⌋ = 30`. B nhận phần: `N = 1`, `p = B = 10`.
 
@@ -318,7 +322,7 @@ Giao diện PHẢI lấy số "Phần của bạn nếu rời quỹ" từ `previ
 | Thực thi | Chuyển `CP = B − MC` cho `target`, rồi đóng | Đóng. Ngăn chung xuất hiện sau đó (ví dụ tiền gửi thẳng) về tay người nhận phần cuối cùng | Đóng |
 | Nhận phần | Mỗi người nhận phần vốn (§5.1) | Như (a) | Mỗi người nhận phần vốn **và** phần ngăn chung theo đơn vị sở hữu; khi `S = 0` thì chia đều ngăn chung |
 | Ưu | Người ủng hộ thấy trước tiền đi đâu; mọi người bỏ phiếu trên đúng người nhận đó; thành viên không chia được tiền ủng hộ | Ít mã nhất | Khớp `main` |
-| Nhược | Thêm một tham số; người nhận có thể là chính thành viên (R-73 cảnh báo, R-L1) | Quỹ CLB phải chi hết ngăn chung bằng đề xuất chi trước khi giải thể | Ở mẫu CLB, ban duyệt góp 0 nên `S = 0`, ngăn chung **chia đều cho ban duyệt**. Trái R-21: tiền ủng hộ không ai mang đi |
+| Nhược | Thêm một tham số; người nhận có thể là chính thành viên (R-73 cảnh báo, R-L1) | Quỹ CLB phải chi hết ngăn chung bằng đề xuất chi trước khi giải thể. Tiền ủng hộ tới trong lúc đề xuất giải thể đang bỏ phiếu hoặc đang chờ thì không ai chặn được, và sau khi đóng nó về tay người nhận phần cuối cùng | Ở mẫu CLB, ban duyệt góp 0 nên `S = 0`, ngăn chung **chia đều cho ban duyệt**. Trái R-21: tiền ủng hộ không ai mang đi |
 
 Đề xuất (a). Nếu thiếu thời gian thì dùng (b). Không nên dùng (c) cho 11/12.
 
@@ -628,7 +632,7 @@ Viết theo `main:docs/onchain/34`, đổi tên biến cho khớp `SharedFund`. 
 | INV-42 | `totalShares = 0 ⇒ memberCapital = 0` | H |
 | INV-37 | Mỗi lần rời hoặc bị loại: `payout ≤ k × MC / S` (trước khi rút); giá trị mỗi đơn vị của người ở lại không giảm | H |
 | INV-38 | Sau `contribute` không đặt lại: giá trị phần của người khác không giảm | H |
-| INV-39 | Thực thi `Spend` `y`: `memberCapital` giảm đúng `min(MC, ⌈y × MC / B⌉)` | U, H |
+| INV-39 | Thực thi `Spend` `y` (CHỜ CHỐT O15; `B`, `MC`, `CP = B − MC` lấy trước khi chi): `memberCapital` giảm đúng **(a)** `min(MC, ⌈y × MC / B⌉)`, hoặc **(b)** `y − CP` nếu `y > CP`, ngược lại 0. Test chỉ kiểm phương án đã chốt | U, H |
 | INV-45 | `leave` và `RemoveMember` không làm giảm `B − memberCapital` | H |
 | INV-44 | Sau `claim` của thành viên cuối cùng: `B = 0` | U |
 | INV-33 | Mọi đề xuất đã thực thi: thời điểm thực thi `≥ approvedAt + 60`; thay ví `≥ approvedAt + 259.200` | B, H |
@@ -725,12 +729,14 @@ Viết test **trước** mã két. Ca lỗi viết trước ca đúng. Mỗi l�
 | Mã | Ca | Kỳ vọng |
 |---|---|---|
 | T-60 | V1 (sửa lỗi két cũ), 0 và 6 chữ số thập phân | B nhận đúng 10 (hoặc 10·10⁶) |
-| T-61 | V2 (ủng hộ không bị mang đi) | A nhận 50; sau khi chi 475 còn `MC = 25`, `CP = 450` |
+| T-61 | V2 (ủng hộ không bị mang đi) | A nhận 50. Sau khi chi 475: (a) `MC = 25`, `CP = 450`; (b) `MC = 50`, `CP = 425` |
 | T-62 | V3 (đặt lại) | `SharesReset` phát; A rời nhận 0 |
 | T-63 | V4 (D12: 400/400/200 chi 900) | `previewExit`: 40, 40, 20 |
-| T-64 | V5 (quỹ chỉ có ủng hộ) | Chi trừ toàn bộ vào ngăn chung; người bị loại nhận 0 |
+| T-64 | V5 (quỹ chỉ có ủng hộ) | Cả (a) và (b): chi trừ toàn bộ vào ngăn chung; người bị loại nhận 0 |
 | T-65 | V6 (giải thể có hai ngăn) | X nhận 60, A nhận 30, B nhận 10 |
-| T-75 | Ví dụ [02](02-rules.md) §10.1, cũng là quỹ QD1 của [08](08-demo.md): A, B, C góp 400, 400, 200; người ngoài ủng hộ 500; chi 900; rồi C rời | Sau khi chi: `MC = 400`, `CP = 200`, `previewExit` 160, 160, 80. C rời nhận 80; còn `MC = 320`, `CP = 200` |
+| T-75 | Ví dụ [02](02-rules.md) §10.1, cũng là quỹ QD1 của [08](08-demo.md): A, B, C góp 400, 400, 200; người ngoài ủng hộ 500; chi 900; rồi C rời | (a): sau khi chi `MC = 400`, `CP = 200`, `previewExit` 160, 160, 80; C rời nhận 80; còn `MC = 320`, `CP = 200`. (b): sau khi chi `MC = 600`, `CP = 0`, `previewExit` 240, 240, 120; C rời nhận 120; còn `MC = 480`, `CP = 0` |
+| T-76 | Ví dụ CLB ở [02](02-rules.md) §10.6: 5 người góp 100; ủng hộ 9.500; chi 5.000 | (a): `MC = 250`, `CP = 4.750`, `previewExit` mỗi người 50. (b): `MC = 500`, `CP = 4.500`, `previewExit` mỗi người 100 |
+| T-77 | Ví dụ Nhóm bạn ở [02](02-rules.md) §10.6: A, B, C góp 100; D ủng hộ 300; chi 300 | (a): `MC = 150`, `CP = 150`, `previewExit` mỗi người 50. (b): `MC = 300`, `CP = 0`, `previewExit` mỗi người 100 |
 
 ### 11.4 Biên thời gian
 
@@ -749,7 +755,7 @@ Viết test **trước** mã két. Ca lỗi viết trước ca đúng. Mỗi l�
 | T-71 | Fuzz `contribute` / `leave` / chi với số tiền `1 … 10¹²` × 10⁶ | INV-37, INV-38, INV-41 đúng |
 | T-72 | `forge test` toàn bộ | 73 test cũ vẫn qua, cộng mọi test mới |
 | T-73 | Sau khi thêm `SharedFund.sol`, chạy `pnpm --filter @dfund/backend deploy:local` trên chuỗi demo có sẵn | In "Using existing treasury factory" (`deploy-local.ts:33`): `sourceHash` không đổi, tUSD không đổi |
-| T-74 | Đo kích thước mã chạy của `SharedFundFactory` sau `forge build` | ≤ 24.576 byte (giới hạn EIP-170), xem §12.2 |
+| T-74 | Đo kích thước mã chạy của `SharedFundFactory`: lần đầu trên khung két trong giờ đầu tiên, rồi sau mỗi nhóm hàm và trước Mốc 2 | ≤ 24.576 byte (giới hạn EIP-170), xem §12.2 |
 
 ---
 
@@ -787,7 +793,9 @@ Gas là đơn vị công việc trên chuỗi, chưa phải tiền. Đổi ra ph
 Một contract trên chuỗi tối đa **24.576 byte** mã chạy (EIP-170). Mã chạy của xưởng chứa trọn mã khởi tạo của két nó tạo ra. Vậy mã khởi tạo của `SharedFund` NÊN dưới khoảng **23.000 byte**.
 - `SharedFund` bỏ `voteBySig` và EIP-712 nên nhỏ đi.
 - Nhưng két thêm phần sở hữu, giải thể, nhận phần và các hàm xem trước nên lớn lên.
-- Chưa biết kết quả cuối. Người giữ két PHẢI đo sau lần build đầu (T-74).
+- Chưa biết kết quả cuối, và két **có thể vượt** 24.576 byte.
+
+Vì vậy, trong **giờ đầu tiên** của S1, người giữ két NÊN dựng khung két: mọi biến trạng thái, mọi hàm với thân rỗng, mọi event, mọi lỗi; rồi `forge build` và đo T-74 ngay. Khung chưa có thân hàm, nên con số đo được là mức sàn. Nếu mã khởi tạo của khung đã lớn hơn của `CommunityFund` (17.183 byte), báo người giữ thiết kế ngay, trước khi viết thân hàm. Đo lại sau mỗi nhóm hàm (§7.3–§7.6) và trước Mốc 2.
 
 Nếu vượt, xử lý theo thứ tự:
 1. Bỏ bớt hàm đọc không bắt buộc (`previewContribute`, `totalPaidOut`, `totalExitPaid`).

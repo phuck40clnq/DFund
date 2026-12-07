@@ -75,9 +75,9 @@ Số của QD1 lấy đúng từ ví dụ [02](02-rules.md) §10.1, để ngư�
 4. Bằng tài khoản mẫu cũ, qua script hoặc giao diện: ủng hộ QD1, QD2; tạo QD3 với ban duyệt gồm A và 2 tài khoản mẫu cũ, rồi tạo các khoản chi của QD3 bằng phiếu của 2 tài khoản mẫu cũ. Người ủng hộ là người ngoài, nên dùng tài khoản mẫu cũ không ảnh hưởng câu nói ở cảnh 1.
 5. Từ A: đề xuất chi 900 ở QD1; A và B đồng ý. Chờ hơn 120 giây, kiểm QD1 hiện "Sẵn sàng thực thi".
 6. Trong hồ sơ K: thêm dấu trang tới trang QD1 và QD2. Địa chỉ két không đổi khi chép lại bản "đầu demo", nên dấu trang dùng được mãi.
-7. Dừng demo (Ctrl+C, chờ tắt hẳn để ảnh chụp chuỗi được ghi xong), rồi chép cả `.demo/` thành bản **"đầu demo"**.
+7. Dừng demo (Ctrl+C, chờ tắt hẳn để ảnh chụp chuỗi được ghi xong), rồi chép mọi thứ trong `.demo/`, trừ thư mục `backups/`, vào `.demo/backups/dau-demo/`. Đó là bản **"đầu demo"**. Bản này PHẢI nằm trong `.demo/` để git bỏ qua (`.gitignore:12`), vì nó chứa mật khẩu tài khoản mẫu ở `.demo/seed/`. KHÔNG ĐƯỢC chia sẻ hay commit nó ([07](07-plan.md) §6).
 
-Mỗi lần tập, và trước buổi demo thật: dừng demo, chép bản "đầu demo" đè lại `.demo/`, rồi `pnpm demo`. Như vậy không phải tạo lại dữ liệu bằng tay. Lần nào cũng đăng ký lại `khach_1112` ở cảnh 1, vì bản "đầu demo" chưa có tài khoản này.
+Mỗi lần tập, và trước buổi demo thật: dừng demo, chép nội dung bản "đầu demo" đè lại `.demo/`, giữ nguyên thư mục `.demo/backups/`, rồi `pnpm demo`. Như vậy không phải tạo lại dữ liệu bằng tay. Lần nào cũng đăng ký lại `khach_1112` ở cảnh 1, vì bản "đầu demo" chưa có tài khoản này.
 
 **Nếu O5 chốt khác** (cho dùng tài khoản mẫu cũ trong kịch bản chính): A, B, C là `demo26_001`, `demo26_002`, `demo26_003`; bỏ bước 1; ở cảnh 1 chỉ nói câu "máy chủ không thấy chìa" về tài khoản K.
 
@@ -94,7 +94,7 @@ Mỗi lần tập, và trước buổi demo thật: dừng demo, chép bản "đ
 **Trước 60 phút:**
 
 1. Máy demo ở đúng tag `demo-1112-rc` ([07](07-plan.md) Mốc 4).
-2. Chép bản "đầu demo" (§2) đè lại `.demo/`. Giữ nguyên bản "đầu demo" để dùng lại.
+2. Chép nội dung bản "đầu demo" (§2) đè lại `.demo/`, giữ nguyên thư mục `.demo/backups/`. Bản "đầu demo" vẫn còn để dùng lại.
 3. `pnpm demo` chạy tới dòng "DFund demo is ready". Mở trang, không có lỗi đỏ trong console.
 4. Hồ sơ A, C, A′, C′ đăng nhập lại sau khi chép bản "đầu demo" (phiên cũ có thể không còn trong CSDL), ví đã mở khóa. Hồ sơ K trống, chưa đăng nhập.
 5. Tên `khach_1112` chưa có trong CSDL (bản "đầu demo" không có tên này). Hồ sơ K có dấu trang tới QD1, QD2.
@@ -152,16 +152,16 @@ Cột "Nói" là ý chính, không phải câu học thuộc. Không dùng các 
 
 **Trong luồng chính, KHÔNG ai rời QD2.** Rời QD2 làm đề xuất này bị thay thế (R-12), và cảnh 6 không còn gì để thực thi. Muốn minh họa thì kể bằng lời ở phần hỏi đáp (§7, H4, H5).
 
-### Cảnh 4. Thực thi, trừ theo tỷ lệ, rời quỹ (3:15–4:40)
+### Cảnh 4. Thực thi, trừ khoản chi, rời quỹ (3:15–4:40)
 
 | Cửa sổ | Thao tác | Nói | Chứng minh |
 |---|---|---|---|
 | C | Mở QD1. "Phần của bạn nếu rời quỹ bây giờ" hiện **200** | "C đã góp 200. Rời bây giờ thì C nhận đủ 200." | R-24; B5 |
 | K | Mở QD1 bằng dấu trang. Chỉ vào: số dư 1.500; ngăn vốn 1.000; ngăn chung 500. Đề xuất chi 900 đang **Sẵn sàng thực thi** | "Nhóm góp 400, 400, 200. Một người ngoài ủng hộ 500. Nhóm đã bầu chi 900, và đã qua thời gian chờ." | R-20, R-21 |
 | K | K **không phải thành viên QD1**. Mở đề xuất, bấm Thực thi | "Hết thời gian chờ thì ai cũng bấm thực thi được, kể cả người ngoài. Người bấm không đổi được số tiền hay người nhận." | R-43; O7; [05](05-app.md) SC-08 |
-| K | Sau khi thực thi: số dư 600; ngăn vốn 400; ngăn chung 200 | "Ngăn vốn gánh 600, ngăn chung gánh 300. Cả hai ngăn đều mất 60%." | R-23; [02](02-rules.md) §10.1 |
-| C | Tải lại QD1. "Phần của bạn" còn **80** | "C góp 200, giờ còn 80: mất 60%. A và B cũng mất 60%, từ 400 còn 160. Không ai bị âm." | R-23, R-24 |
-| C | Bấm Rời quỹ. Hộp xác nhận hiện "Bạn nhận 80 tUSD". Ký. C nhận 80; ngăn vốn còn 320 | "Số 80 app đọc thẳng từ két ngay trước khi ký. Rời quỹ không cần ai đồng ý. Đa số cũng không giữ được phần của người rời." | K1, B5, INV-28; R-50 |
+| K | Sau khi thực thi, số dư 600. O15 (b): ngăn vốn 600; ngăn chung 0. O15 (a): ngăn vốn 400; ngăn chung 200 | (b): "Tiền ủng hộ 500 được tiêu trước. Ngăn vốn chỉ gánh phần còn lại, 400." (a): "Ngăn vốn gánh 600, ngăn chung gánh 300. Cả hai ngăn đều mất 60%." | R-23; O15; [02](02-rules.md) §10.1 |
+| C | Tải lại QD1. "Phần của bạn" còn **120** với (b), **80** với (a) | (b): "C góp 200, giờ còn 120: mất 40%. A và B cũng mất 40%, từ 400 còn 240. Không ai bị âm." (a): "C góp 200, giờ còn 80: mất 60%. A và B cũng mất 60%, từ 400 còn 160. Không ai bị âm." | R-23, R-24 |
+| C | Bấm Rời quỹ. Hộp xác nhận hiện "Bạn nhận 120 tUSD" với (b), "Bạn nhận 80 tUSD" với (a). Ký. Ngăn vốn còn 480 với (b), 320 với (a) | "Số này app đọc thẳng từ két ngay trước khi ký. Rời quỹ không cần ai đồng ý. Đa số cũng không giữ được phần của người rời." | K1, B5, INV-28; R-50 |
 
 **Nếu thực thi hỏng:** chuyển sang QD4 (§5), nói thật bước nào hỏng.
 

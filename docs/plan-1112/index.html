@@ -698,7 +698,7 @@
         <dl class="meta">
           <div>
             <dt>Trạng thái</dt>
-            <dd>Bản nháp. O1–O14 đang CHỜ CHỐT</dd>
+            <dd>Bản nháp. O1–O15 đang CHỜ CHỐT</dd>
           </div>
           <div>
             <dt>Demo</dt>
@@ -733,7 +733,7 @@
           <a href="README.md"
             ><b>1. README</b
             ><span
-              >Tóm tắt, quyết định D1–D13, CHỜ CHỐT O1–O14, chế độ phao, phạm vi. 10 phút</span
+              >Tóm tắt, quyết định D1–D13, CHỜ CHỐT O1–O15, chế độ phao, phạm vi. 10 phút</span
             ></a
           >
           <a href="03-contract.md"
@@ -1087,8 +1087,8 @@
       <section id="chot">
         <h2>CHỜ CHỐT: hai thành viên cần chốt trước khi code</h2>
         <p class="src">
-          Nguồn: <a href="README.md">README</a> §5. Hạn: trước khi bắt đầu luồng S1. O2, O3, O6, O7
-          chặn chỗ nối của két; O9 chặn chỗ nối của ví.
+          Nguồn: <a href="README.md">README</a> §5. Hạn: trước khi bắt đầu luồng S1. O1, O2, O3, O4,
+          O6, O7, O8 chặn chỗ nối của két; O9 chặn chỗ nối của ví; O15 muộn nhất trước Mốc 2.
         </p>
         <div class="scroll">
           <table>
@@ -1107,7 +1107,8 @@
                 <td>
                   <strong>Có</strong>: là thành viên thì có phiếu. Kèm theo, giao diện hiện ai chưa
                   góp và có nút nhắc (M2). Mẫu CLB cần đúng điều này, vì ban duyệt thường không góp.
-                  Mặt trái phải nói thật: ở Nhóm bạn, người góp 0 vẫn bầu chi tiền của người khác
+                  Mặt trái phải nói thật: ở Nhóm bạn, người góp 0 vẫn bầu chi tiền của người khác.
+                  Ba phương án (a), (b), (c) với ưu nhược: R-10
                 </td>
                 <td><a href="02-rules.md">02</a> R-10</td>
               </tr>
@@ -1137,9 +1138,11 @@
                 <td>
                   Két mới <strong>không có</strong> <code>voteBySig</code>, máy chủ không gửi hộ
                   phiếu cho <code>SharedFund</code>. Relayer chỉ còn cho quỹ CLB cũ (phao). Khóa in
-                  tiền thử giữ nguyên
+                  tiền thử giữ nguyên. Ngoại lệ phải nói thật: ở chế độ chia sẻ demo, máy chủ chuyển
+                  tiếp mọi giao dịch đã ký qua <code>/rpc</code>, nên giữ lại hoặc làm chậm được
+                  giao dịch (R-L7)
                 </td>
-                <td><a href="06-gap.md">06</a>, <a href="05-app.md">05</a></td>
+                <td><a href="02-rules.md">02</a> R-74, R-L7; <a href="06-gap.md">06</a> GAP-19</td>
               </tr>
               <tr>
                 <td><strong>O5</strong></td>
@@ -1216,8 +1219,9 @@
                 <td>Có cho tạo tài khoản DFund chỉ bằng MetaMask, không có mật khẩu?</td>
                 <td>
                   <strong>Không</strong>, tới 11/12. Tài khoản như vậy không có hộp chìa, nên mọi
-                  luồng đăng ký, đăng nhập, mở khóa, xuất chìa phải thêm một nhánh. MetaMask vẫn
-                  dùng được để đăng nhập vào tài khoản đã có (A3) và để ký (A5)
+                  luồng đăng ký, đăng nhập, mở khóa, xuất chìa phải thêm một nhánh. Đăng nhập bằng
+                  MetaMask (A3) và kết nối MetaMask (A5) cũng để sau 11/12 theo D2, trừ khi hai
+                  thành viên chốt khác
                 </td>
                 <td><a href="04-wallet-auth.md">04</a> §8.3; <a href="02-rules.md">02</a> R-69</td>
               </tr>
@@ -1247,6 +1251,21 @@
                   ở giao diện
                 </td>
                 <td><a href="05-app.md">05</a> SC-02; <a href="03-contract.md">03</a> §2.3</td>
+              </tr>
+              <tr>
+                <td><strong>O15</strong></td>
+                <td>Quỹ có tiền ủng hộ thì khoản chi trừ vào ngăn nào?</td>
+                <td>
+                  <strong>(b) Ngăn chung trước</strong>: ngăn vốn chỉ mất phần vượt quá ngăn chung,
+                  chia theo đơn vị sở hữu. (a) là trừ theo tỷ lệ hai ngăn như BR-23 trên
+                  <code>main</code>. Ví dụ Nhóm bạn: A, B, C góp 100; D ủng hộ 300; chi bữa ăn 300.
+                  Với (a) mỗi người mất 50; với (b) không ai mất. (b) khác BR-23 nên phải ghi ở
+                  <a href="06-gap.md">06</a> GAP-28. PHẢI chốt trước Mốc 2
+                </td>
+                <td>
+                  <a href="02-rules.md">02</a> R-23, §10.1, §10.6;
+                  <a href="03-contract.md">03</a> §5.1
+                </td>
               </tr>
             </tbody>
           </table>
@@ -1344,7 +1363,12 @@
                   <td>
                     Chọn mẫu quỹ theo câu hỏi "tiền bỏ vào còn là của người bỏ, hay cho hẳn?". Hai
                     mẫu là cài đặt sẵn trên cùng một két hai ngăn. Tới 11/12: không chuyển đổi mẫu,
-                    không bầu ban; ban tự thêm hoặc bớt người bằng bỏ phiếu
+                    không bầu ban; ban tự thêm hoặc bớt người bằng bỏ phiếu. Câu "ủng hộ là cho hẳn,
+                    tiền góp vẫn là của người góp" chỉ đúng trọn vẹn nếu O15 chốt (b): với (a), mỗi
+                    khoản chi vẫn trừ một phần tiền góp dù ngăn chung còn đủ (<a href="02-rules.md"
+                      >02</a
+                    >
+                    §10.6)
                   </td>
                   <td>Đã quyết</td>
                 </tr>
@@ -1354,7 +1378,7 @@
                     Khoản chi trừ vào phần của từng người <strong>theo tỷ lệ sở hữu</strong>, không
                     chia đều. Ví dụ: A góp 400, B 400, C 200; quỹ chi 900 thì còn A 40, B 40, C 20.
                     Chia đều thì C âm 100, mà két không đòi nợ được. Mẫu Nhóm bạn gợi ý góp bằng
-                    nhau
+                    nhau. Khi quỹ có tiền ủng hộ, khoản chi trừ vào ngăn nào trước: CHỜ CHỐT O15
                   </td>
                   <td>Đã quyết</td>
                 </tr>
@@ -1384,8 +1408,10 @@
           <div class="ms">
             <b>Mốc 0. Chốt điểm mở</b><span class="when">Thứ Hai 7/12, trước khi S1 bắt đầu</span
             ><span
-              >O1–O14 có câu trả lời (ít nhất O2, O3, O6, O7 cho két; O9 cho ví). Người viết đổi
-              nhãn thành ĐÃ CHỐT và cập nhật các file</span
+              >O1–O15 có câu trả lời. Ít nhất: O1, O2, O3, O4, O6, O7, O8, O15 cho chỗ nối két; O9
+              cho chỗ nối ví. O15 muộn nhất trước Mốc 2, vì nó đổi kết quả mong đợi của T-61,
+              T-75…T-77 (<a href="03-contract.md">03</a> §5.1). Người viết đổi nhãn thành ĐÃ CHỐT và
+              cập nhật các file</span
             ><span class="who">Ai quyết: Hai thành viên</span>
           </div>
           <div class="ms">
@@ -1402,7 +1428,7 @@
             ><span
               ><code>SharedFund</code> qua mọi test ở <a href="03-contract.md">03</a> §11.1–§11.4;
               ABI thật khớp ABI viết tay của S3. Sau mốc này <strong>không đổi két</strong> nữa.
-              Quyết K7 phải xong <strong>trước</strong> mốc này</span
+              Quyết K7 và O15 phải xong <strong>trước</strong> mốc này</span
             ><span class="who">Ai quyết: Người giữ két, người giữ S3</span>
           </div>
           <div class="ms">
@@ -1547,9 +1573,9 @@
             <tbody>
               <tr>
                 <th class="lane-name s1">S1 két</th>
-                <td>Mốc 0, Mốc 1. Test ca lỗi T-01…T-41; khung két</td>
+                <td>Mốc 0, Mốc 1. Giờ đầu: khung két và đo T-74. Test ca lỗi T-01…T-41</td>
                 <td>
-                  Két qua T-01…T-69, T-75; <strong>T-74 kích thước</strong>; gửi ABI →
+                  Két qua T-01…T-69, T-75…T-77; <strong>đo lại T-74</strong>; gửi ABI →
                   <strong>Mốc 2 tối nay</strong>
                 </td>
                 <td>Bất biến T-70, T-71; gas (B2); Slither (B3); độ phủ</td>
@@ -1559,8 +1585,8 @@
                 <th class="lane-name s2">S2 ví</th>
                 <td>Mật mã trình duyệt; <code>/auth/salt</code>; thử mở hộp chìa cũ</td>
                 <td>Đăng ký, đăng nhập, mở khóa đầu-cuối; chuyển dạng băm (sao lưu trước)</td>
-                <td>Xuất chìa (A4); đăng nhập bằng chữ ký (A3)</td>
-                <td>A5 nếu dư sức; sửa lỗi</td>
+                <td>Xuất chìa (A4); test đầu-cuối A2; sửa lỗi</td>
+                <td>Sửa lỗi</td>
               </tr>
               <tr>
                 <th class="lane-name s3">S3 máy chủ</th>
@@ -1577,8 +1603,8 @@
                 <td>Thành phần dùng chung, bộ màu; khung trang quỹ theo ABI viết tay</td>
                 <td>Tạo quỹ (mẫu, loại, chính sách); góp, ủng hộ, rời quỹ</td>
                 <td>
-                  Đề xuất, phủ quyết, đếm ngược, thực thi, giải thể, nhận phần; ẩn
-                  <code>/audit</code>; M1, M2
+                  Đề xuất, phủ quyết, đếm ngược, thực thi, giải thể, nhận phần; chặn
+                  <code>/audit</code> cho két mới; M1, M2
                 </td>
                 <td>Thêm nếu dư sức (§4); sửa lỗi</td>
               </tr>
@@ -1682,11 +1708,10 @@
                 <td><strong>GAP-06</strong></td>
                 <td><strong>Đăng nhập bằng chữ ký ví</strong></td>
                 <td>
-                  Bật thật, nonce 5 phút dùng một lần (A3, R-67). Chỉ mở phiên cho địa chỉ đã có tài
-                  khoản (R-69). Tạo tài khoản chỉ bằng MetaMask: O12, CHỜ CHỐT (<a
-                    href="04-wallet-auth.md"
-                    >04</a
-                  >)
+                  <strong>Để sau 11/12</strong> (A3, D2), trừ khi hai thành viên chốt khác. Nếu giữ:
+                  bật thật, nonce 5 phút dùng một lần (R-67); chỉ mở phiên cho địa chỉ đã có tài
+                  khoản (R-69); xong khi có test máy chủ ký thử thách bằng một tài khoản viem. Tạo
+                  tài khoản chỉ bằng MetaMask: O12, CHỜ CHỐT (<a href="04-wallet-auth.md">04</a>)
                 </td>
               </tr>
               <tr>
@@ -1725,7 +1750,9 @@
                 <td><strong>Giải thể</strong></td>
                 <td>
                   Đề xuất giải thể ghi người nhận ngăn chung; thành viên tự nhận phần vốn (K6, R-53,
-                  R-54; O2 CHỜ CHỐT)
+                  R-54; O2 CHỜ CHỐT). Dự phòng (b): chỉ cho giải thể khi ngăn chung bằng 0. Nhược
+                  của (b): tiền ủng hộ tới trong lúc đang bỏ phiếu hoặc đang chờ giải thể về tay
+                  người nhận phần cuối cùng (<a href="03-contract.md">03</a> §6)
                 </td>
               </tr>
               <tr>
@@ -1785,9 +1812,14 @@
                   <strong>GAP-19</strong> <span class="block">trái DECIDED</span>
                   <small>ở chế độ chia sẻ</small>
                 </td>
-                <td><strong>Chia sẻ demo qua link: mọi đọc chuỗi đi qua máy chủ.</strong></td>
                 <td>
-                  Nói thật (R-L7). Buổi demo chính chạy local: trình duyệt đọc Anvil trực tiếp ở
+                  <strong
+                    >Chia sẻ demo qua link: mọi đọc chuỗi và mọi giao dịch đi qua máy chủ.</strong
+                  >
+                </td>
+                <td>
+                  Ngoại lệ của riêng chế độ chia sẻ; nói thật (R-L7, R-74; O4). Buổi demo chính chạy
+                  local: trình duyệt đọc và gửi thẳng tới Anvil ở
                   <code>http://127.0.0.1:8545</code> (<code>scripts/demo.mjs:236</code>)
                 </td>
               </tr>
@@ -1805,8 +1837,10 @@
                   <strong><code>/audit</code> cho két mới</strong>
                 </td>
                 <td>
-                  Ẩn nút, hoặc hiện "chưa hỗ trợ" cho quỹ <code>SharedFund</code> (R-75). Viết phép
-                  kiểm cho két mới: có thì tốt
+                  R-75: ẩn nút ở trang quỹ; trang <code>/audit</code> PHẢI gọi
+                  <code>sharedFundVersion()</code> và hiện "Chưa hỗ trợ" cho quỹ
+                  <code>SharedFund</code>; danh sách chọn quỹ trên trang PHẢI đánh dấu hoặc bỏ quỹ
+                  <code>SharedFund</code>. Viết phép kiểm cho két mới: có thì tốt
                 </td>
               </tr>
               <tr>
@@ -1863,6 +1897,20 @@
                   Thêm nếu dư sức (<a href="07-plan.md">07</a> §4): lưới thẻ quỹ và thanh "cần bạn"
                   ngay trên trang cộng đồng, khoảng 1,5–2 giờ của S4 (<a href="05-app.md">05</a>
                   SC-11). Nhãn loại quỹ trên thẻ quỹ là việc của L1 (R-77). Thanh tab để sau 11/12
+                </td>
+              </tr>
+              <tr>
+                <td><strong>GAP-28</strong></td>
+                <td><strong>Khoản chi trừ vào ngăn nào khi quỹ có tiền ủng hộ</strong></td>
+                <td>
+                  <strong>CHỜ CHỐT O15</strong>, đề xuất (b): trừ ngăn chung trước, ngăn vốn chỉ mất
+                  phần vượt quá (R-23; <a href="03-contract.md">03</a> §5.1). Lý do: với (a), quỹ
+                  CLB có 9.500 tiền ủng hộ chi 5.000 mà mỗi người trong ban vẫn mất một nửa tiền
+                  góp; Nhóm bạn được một người bao bữa ăn mà mỗi người vẫn trả 50 (<a
+                    href="02-rules.md"
+                    >02</a
+                  >
+                  §10.6)
                 </td>
               </tr>
             </tbody>

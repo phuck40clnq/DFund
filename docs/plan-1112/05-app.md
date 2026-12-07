@@ -233,7 +233,7 @@ Chỉ mục: `(recipient, created_at DESC)`; `(fund_address, sender, recipient, 
 
 ### 3.3 Cột của bên khác mà màn hình dùng
 
-- `password_accounts.key_seen_by_server`: định nghĩa ở [04](04-wallet-auth.md) §2.4. Màn hình SC-10 đọc qua `GET /me` (`keySeenByServer`). Tài liệu này không định nghĩa lại.
+- `password_accounts.key_seen_by_server`: định nghĩa ở [04](04-wallet-auth.md) §2.4. Màn hình SC-10 đọc qua `GET /me` (`user.keySeenByServer`, [04](04-wallet-auth.md) §10). Tài liệu này không định nghĩa lại.
 - `organizations`, `organization_members` (`db.ts:111–119`): giữ nguyên; SC-11 dùng.
 
 ---
@@ -565,7 +565,7 @@ Ba cách dùng bắt buộc:
 
 - **Mục đích:** thành viên bỏ tiền vào ngăn vốn và nhận đơn vị sở hữu.
 - **Hộp xác nhận** (§5.5): "Số tiền"; "Đơn vị sở hữu nhận được" = `previewContribute(x)` (chuỗi); "Quyền dùng token" = đúng số tiền, cho đúng địa chỉ két.
-- **Giải thích trước lần góp đầu** (R-27): "Khoản chi trừ theo tỷ lệ phần góp."
+- **Giải thích trước lần góp đầu** (R-27), theo phương án O15 đã chốt. (b): "Khoản chi trừ vào tiền ủng hộ trước. Khi tiền ủng hộ hết, phần còn lại trừ vào tiền góp theo tỷ lệ phần góp." (a): "Mỗi khoản chi trừ vào cả tiền ủng hộ lẫn tiền góp, theo tỷ lệ của chúng trong số dư; phần trừ vào tiền góp chia theo tỷ lệ phần góp."
 - **Hành động:** `approve(két, x)` nếu hạn mức chưa đủ, rồi `contribute(x)` ([03](03-contract.md) §7.3). Như `Fund.tsx:534–565`, đổi ABI theo loại két.
 - **Luật:** R-20, R-25, R-26, R-27, R-65.
 - **Quỹ cũ:** như hôm nay.
@@ -656,7 +656,9 @@ Ba cách dùng bắt buộc:
 
 ### SC-13 Kiểm chứng
 
-- **Quỹ `SharedFund`:** ẩn liên kết "Run verification" (`Fund.tsx:1054–1056`). Thay bằng dòng "Chưa hỗ trợ kiểm chứng tự động cho loại quỹ này" (R-75). Mở thẳng `/audit/<quỹ SharedFund>` cũng hiện đúng câu đó, không chạy 17 phép kiểm cũ ([06](06-gap.md) GAP-21).
+- **Hai lối vào.** (1) Liên kết "Run verification" ở trang quỹ (`Fund.tsx:1054–1056`). (2) Trang `/audit` riêng: có mục "Verify" trên thanh điều hướng (`apps/web/src/components/Layout.tsx:75`), mở được cả khi chưa đăng nhập (`apps/web/src/App.tsx:143–144` → `apps/web/src/AuditGate.tsx:23`), và nhận **mọi địa chỉ** gõ vào (`apps/web/src/pages/Audit.tsx:126`). Danh sách chọn quỹ trên trang lấy từ `/funds` (`Audit.tsx:79–81`, `apps/web/src/components/AuditFundPicker.tsx:8`). Ẩn liên kết ở trang quỹ thôi thì chưa đủ.
+- **Quỹ `SharedFund`, lối (1):** ẩn liên kết; thay bằng dòng "Chưa hỗ trợ kiểm chứng tự động cho loại quỹ này" (R-75).
+- **Quỹ `SharedFund`, lối (2):** trước khi chạy phép kiểm, trang PHẢI gọi `sharedFundVersion()` trên địa chỉ đó. Gọi được thì đó là `SharedFund`: hiện đúng câu trên và KHÔNG ĐƯỢC chạy 17 phép kiểm cũ. Danh sách chọn quỹ PHẢI ghi "(chưa hỗ trợ)" cạnh quỹ `SharedFund`, hoặc bỏ chúng khỏi danh sách ([06](06-gap.md) GAP-21).
 - **Quỹ cũ:** như hôm nay.
 - Viết phép kiểm cho `SharedFund`: "thêm nếu dư sức" ([07](07-plan.md) §4).
 
@@ -771,7 +773,7 @@ Ví dụ một dòng của `GET /notifications`:
 - [ ] Mở một quỹ `SharedFund` và một quỹ cũ cạnh nhau. Nhãn trạng thái đúng bảng của từng loại (§5.4), kể cả "Hết hạn bỏ phiếu" khác "Quá hạn thực thi".
 - [ ] Hộp "Rời quỹ" hiện đúng `previewExit` đọc từ két. Kiểm bằng cách so với lệnh `cast call <két> "previewExit(address)" <ví>`.
 - [ ] Hộp "Ủng hộ" không cho ký khi chưa đánh dấu ô R-72, ở mọi loại quỹ.
-- [ ] Quỹ `SharedFund`: không có nút "Xếp hàng", không có gửi phiếu hộ, không có liên kết `/audit` (thay bằng câu R-75). Người ngoài quỹ thấy nút "Thực thi" khi `Executable`.
+- [ ] Quỹ `SharedFund`: không có nút "Xếp hàng", không có gửi phiếu hộ, không có liên kết `/audit` (thay bằng câu R-75). Gõ địa chỉ quỹ `SharedFund` vào trang `/audit` thì hiện câu R-75, không chạy phép kiểm; danh sách chọn quỹ đánh dấu hoặc bỏ quỹ đó. Người ngoài quỹ thấy nút "Thực thi" khi `Executable`.
 - [ ] Tạo được quỹ cho cả hai mẫu. Chọn được 8 loại (hoặc 3 loại nếu cắt). Phao bật: câu hỏi mẫu ẩn, dòng báo hiện.
 - [ ] Mỗi loại quỹ dùng đúng 9 biến ở §4.3. Mọi cặp màu đạt bảng tương phản ở §4.3 và §5.4: đo lại bằng công cụ của trình duyệt trên ít nhất 3 loại dùng trong demo.
 - [ ] M1: thanh tiến độ khớp `totalContributed + totalDonated` đọc từ két. M2: nút "Nhắc" vô hiệu đúng 24 giờ; SC-14 hiện lời nhắc ở tài khoản người nhận.

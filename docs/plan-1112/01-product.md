@@ -108,7 +108,7 @@ Quên mật khẩu mà chưa xuất chìa thì mất ví; không có cách khôi
 1. Người lập quỹ tạo quỹ loại "Du lịch", mẫu Nhóm bạn, mời 4 bạn. Ngưỡng duyệt là 3 trên 5 (đa số tuyệt đối, R-05).
 2. Két mới được tạo. Người lập quỹ không có quyền gì hơn 4 người còn lại (R-04).
 3. Mỗi người bấm "Góp" 2 triệu. App xin quyền dùng **đúng 2 triệu**, không hơn (R-26).
-4. Két ghi phần sở hữu của từng người (R-20). Trước lần góp đầu, app giải thích: "Khoản chi trừ theo tỷ lệ phần góp" (R-27).
+4. Két ghi phần sở hữu của từng người (R-20). Trước lần góp đầu, app giải thích khoản chi trừ vào phần góp thế nào (R-27; câu chữ theo O15, [05](05-app.md) SC-04).
 5. Màn hình quỹ hiện ai đã góp, ai chưa, đọc từ két (R-71).
 
 ### 5.3 Ủng hộ một quỹ CLB (K2)
@@ -145,6 +145,8 @@ Ví dụ trừ theo tỷ lệ (D12, R-23): A góp 400 nghìn, B 400 nghìn, C 20
 2. C bấm "Rời quỹ". Hộp xác nhận đọc số tiền **thẳng từ két** (`previewExit`), không lấy từ lễ tân (R-65): "Bạn sẽ nhận 20 nghìn."
 3. C ký. Két trả 20 nghìn cho C **ngay trong cùng giao dịch**. Không cần ai đồng ý (R-50).
 4. Tiền ủng hộ trong ngăn chung ở lại quỹ (R-24).
+
+Ví dụ trên không có tiền ủng hộ. Khi quỹ có tiền ủng hộ, khoản chi trừ vào ngăn nào trước là **CHỜ CHỐT O15** (R-23). Đề xuất: trừ tiền ủng hộ trước. Ví dụ A, B, C mỗi người góp 100 nghìn, D bao bữa ăn bằng cách ủng hộ 300 nghìn, bữa ăn 300 nghìn: với đề xuất, không ai mất tiền góp; với cách trừ theo tỷ lệ hai ngăn, mỗi người vẫn mất 50 nghìn ([02](02-rules.md) §10.6).
 
 **Lưu ý quan trọng:** rời quỹ làm **mọi đề xuất chưa kết thúc** chuyển sang "Bị thay thế" (R-12, **CHỜ CHỐT O8**). Ví dụ: khoản chi 3 triệu đang trong 2 phút chờ. Một người rời quỹ ở giây thứ 30, nên khoản chi bị thay thế. 4 người còn lại phải tạo lại đề xuất và bỏ phiếu lại (giờ cần 3 trên 4).
 
