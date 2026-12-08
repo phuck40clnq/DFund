@@ -114,11 +114,16 @@ if (serveWeb) {
 await app.listen({ port: Number(process.env.PORT ?? 3001), host: process.env.HOST ?? "127.0.0.1" });
 if (local) {
   const { applyPendingDemoSeed } = await import("./demoSeed.js");
-  void applyPendingDemoSeed((message) => console.log(message)).catch(() => {
-    console.error(
-      "Demo dataset import could not write its checkpoint. Existing app data is preserved.",
-    );
-  });
+  const { applyPendingDemoFunds } = await import("./demoFunds.js");
+  const log = (message: string) => console.log(message);
+  // The demo funds (plan-1112 S5) need the dataset's accounts, so they run after its import.
+  void applyPendingDemoSeed(log)
+    .then(() => applyPendingDemoFunds(log))
+    .catch(() => {
+      console.error(
+        "Demo dataset import could not write its checkpoint. Existing app data is preserved.",
+      );
+    });
 }
 void syncAllFunds(app);
 // Anvil mines instantly, so poll often in the demo; public RPCs get a gentler interval.

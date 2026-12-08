@@ -18,6 +18,10 @@ import { db, transaction } from "./db.js";
 import { authKeyHash, unlockWallet } from "./passwords.js";
 import { seedTransaction } from "./seedTransaction.js";
 import {
+  legacySeedTheme,
+  localDeploymentFile,
+  localRpcUrl,
+  seedDirectory,
   seedDonationKey,
   seedTokenAmount,
   totalSeedDonations,
@@ -25,7 +29,7 @@ import {
   type DemoSeedManifest,
 } from "./demoSeedPlan.js";
 
-const creditAbi = [
+export const creditAbi = [
   {
     type: "function",
     name: "issuer",
@@ -44,7 +48,7 @@ const creditAbi = [
 type SeedSigner = PrivateKeyAccount | ReturnType<typeof mnemonicToAccount>;
 
 export async function applyPendingDemoSeed(log: (message: string) => void) {
-  const directory = resolve(import.meta.dirname, "../../../.demo/seed");
+  const directory = seedDirectory();
   const pending = resolve(directory, "request.json");
   if (process.env.DEMO_LOCAL !== "1" || !existsSync(pending)) return;
   const statusFile = resolve(directory, "status.json");
@@ -62,7 +66,7 @@ export async function applyPendingDemoSeed(log: (message: string) => void) {
     validateSeedManifest(manifest);
     if (JSON.parse(readFileSync(pending, "utf8")).batchId !== manifest.batchId)
       throw new Error("Seed batch does not match request");
-    const transport = http("http://127.0.0.1:8545", { timeout: 10_000, retryCount: 0 });
+    const transport = http(localRpcUrl(), { timeout: 10_000, retryCount: 0 });
     const client = createPublicClient({
       chain: foundry,
       transport,
@@ -70,9 +74,10 @@ export async function applyPendingDemoSeed(log: (message: string) => void) {
       cacheTime: 0,
     });
     if ((await client.getChainId()) !== 31337) throw new Error("Seed requires local Anvil");
-    const deployment = JSON.parse(
-      readFileSync(resolve(directory, "../../deployments/local.json"), "utf8"),
-    ) as { factoryAddress: Address; tokenAddress: Address };
+    const deployment = JSON.parse(readFileSync(localDeploymentFile(), "utf8")) as {
+      factoryAddress: Address;
+      tokenAddress: Address;
+    };
     if (process.env.FACTORY_ADDRESS?.toLowerCase() !== deployment.factoryAddress.toLowerCase())
       throw new Error("Seed factory does not match backend");
     const token = await client.readContract({
@@ -241,7 +246,7 @@ export async function applyPendingDemoSeed(log: (message: string) => void) {
           );
         }
         await sql.query(
-          "INSERT INTO drafts(id,owner_address,name,description,threshold,voting_duration,fund_address,transaction_hash,organization_id,large_spend_bps,large_threshold,timelock,veto_threshold) VALUES($1,$2,$3,$4,$5,86400,$6,$7,$8,$9,$10,$11,$12) ON CONFLICT DO NOTHING",
+          "INSERT INTO drafts(id,owner_address,name,description,threshold,voting_duration,fund_address,transaction_hash,organization_id,large_spend_bps,large_threshold,timelock,veto_threshold,template,theme,factory_address,fund_kind) VALUES($1,$2,$3,$4,$5,86400,$6,$7,$8,$9,$10,$11,$12,'club',$13,$14,'legacy') ON CONFLICT DO NOTHING",
           [
             fund.id,
             owner.address.toLowerCase(),
@@ -255,6 +260,8 @@ export async function applyPendingDemoSeed(log: (message: string) => void) {
             policy.largeThreshold,
             policy.timelock,
             policy.vetoThreshold,
+            legacySeedTheme(fund.name),
+            deployment.factoryAddress.toLowerCase(),
           ],
         );
         for (const account of manifest.accounts.slice(0, fund.approvers)) {
