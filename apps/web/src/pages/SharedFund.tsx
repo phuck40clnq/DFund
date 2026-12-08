@@ -191,6 +191,7 @@ export function SharedFundPage({ address, wallet }: { address: Address; wallet: 
   const theme = profile?.theme ?? "community";
   const template = profile?.template ?? "club";
   const isMember = info.isMember;
+  const myCapital = info.contributedBy.get(me.toLowerCase()) ?? 0n;
   const openCount = proposals.filter(({ value }) => sharedOpenStates.includes(value.state)).length;
   const description = profile?.description && fundDisplayDescription(profile.description);
 
@@ -415,19 +416,12 @@ export function SharedFundPage({ address, wallet }: { address: Address; wallet: 
                 <dd>{money(info.commonPool)}</dd>
               </div>
             </dl>
-            <p className="field-help">
-              Payments use donations first, then member capital in proportion to each share. A
-              member who leaves takes their share of member capital; donations stay with the fund.
-            </p>
-            {isMember && !info.closed && (
+            {isMember && !info.closed && (template !== "club" || info.exitPreview > 0n) && (
               <div className="review-grid">
                 <span>If you leave now, you receive</span>
                 <strong>{money(info.exitPreview)}</strong>
               </div>
             )}
-            <p className="field-help">
-              Automatic verification is not yet supported for this kind of fund.
-            </p>
           </section>
 
           {info.closed ? (
@@ -488,39 +482,38 @@ export function SharedFundPage({ address, wallet }: { address: Address; wallet: 
                 >
                   {busy ? "Sending…" : "Donate"}
                 </button>
-                <p className="field-help">
-                  Donations go to the common pool and cannot be taken back.
-                </p>
               </section>
               <section className="card form-card">
                 <h2>Your wallet</h2>
                 <div className="review-grid">
                   <span>Available balance</span>
                   <strong>{money(walletBalance)}</strong>
-                  {isMember && (
+                  {isMember && (template !== "club" || myCapital > 0n) && (
                     <>
                       <span>Your contributions</span>
-                      <strong>{money(info.contributedBy.get(me.toLowerCase()) ?? 0n)}</strong>
+                      <strong>{money(myCapital)}</strong>
                     </>
                   )}
                 </div>
-                <TestFunding onFunded={refresh} disabled={busy} />
-                {isMember && (
-                  <>
-                    <button
-                      className="secondary"
-                      disabled={busy || info.members.length < 2}
-                      onClick={() => action(leave)}
-                    >
-                      Leave fund
-                    </button>
-                    {info.members.length < 2 && (
-                      <p className="field-help">
-                        You are the last member. Propose to dissolve the fund.
-                      </p>
-                    )}
-                  </>
-                )}
+                <div className="button-row">
+                  <TestFunding onFunded={refresh} disabled={busy} />
+                  {isMember && (
+                    <>
+                      <button
+                        className="secondary"
+                        disabled={busy || info.members.length < 2}
+                        onClick={() => action(leave)}
+                      >
+                        Leave fund
+                      </button>
+                      {info.members.length < 2 && (
+                        <p className="field-help">
+                          You are the last member. Propose to dissolve the fund.
+                        </p>
+                      )}
+                    </>
+                  )}
+                </div>
               </section>
             </div>
           )}
@@ -597,28 +590,33 @@ export function SharedFundPage({ address, wallet }: { address: Address; wallet: 
                       <strong>{nameOf(member)}</strong>
                       <AddressDetails value={member} />
                     </div>
-                    <span className={`pill ${contributed > 0n ? "green" : "gray"}`}>
-                      {contributed > 0n
-                        ? `Contributed ${money(contributed)}`
-                        : "Not contributed yet"}
-                    </span>
-                    {contributed === 0n && member.toLowerCase() !== me.toLowerCase() && (
-                      <div className="member-actions">
-                        <button
-                          className="text-button"
-                          disabled={waiting}
-                          onClick={() => void remind(member)}
-                        >
-                          Remind
-                        </button>
-                        {waiting && (
-                          <small>
-                            Can remind again after{" "}
-                            {new Date(next).toLocaleTimeString("en-GB", {
-                              hour: "2-digit",
-                              minute: "2-digit",
-                            })}
-                          </small>
+                    {/* A club's board does not contribute, so it has nothing to show or remind. */}
+                    {template !== "club" && (
+                      <div>
+                        <span className={`pill ${contributed > 0n ? "green" : "gray"}`}>
+                          {contributed > 0n
+                            ? `Contributed ${money(contributed)}`
+                            : "Not contributed yet"}
+                        </span>
+                        {contributed === 0n && member.toLowerCase() !== me.toLowerCase() && (
+                          <div className="member-actions">
+                            <button
+                              className="text-button"
+                              disabled={waiting}
+                              onClick={() => void remind(member)}
+                            >
+                              Remind
+                            </button>
+                            {waiting && (
+                              <small>
+                                Can remind again after{" "}
+                                {new Date(next).toLocaleTimeString("en-GB", {
+                                  hour: "2-digit",
+                                  minute: "2-digit",
+                                })}
+                              </small>
+                            )}
+                          </div>
                         )}
                       </div>
                     )}

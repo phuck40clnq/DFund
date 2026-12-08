@@ -1127,7 +1127,7 @@ const historyLabels: Record<string, string> = {
   MemberRemoved: "Member left",
   ThresholdChanged: "Threshold changed",
   ProposalQueued: "Queued",
-  VetoCast: "Your withdrawable share",
+  VetoCast: "Veto",
   ProposalCancelled: "Cancelled",
   PolicyChanged: "Policy changed",
   MemberReplaced: "Wallet replaced",
@@ -1286,7 +1286,10 @@ export function History({
       refresh().catch((cause: Error) => setError(cause.message));
     });
   }, [refresh]);
-  const visible = filter === "all" ? items : items.filter((item) => item.event_name === filter);
+  const labelOf = (item: HistoryEvent) => historyLabels[item.event_name] ?? item.event_name;
+  // One chip per kind of activity the fund actually has; the old and new contracts share labels.
+  const kinds = [...new Set(items.map(labelOf))];
+  const visible = filter === "all" ? items : items.filter((item) => labelOf(item) === filter);
   return (
     <section className="card form-card">
       <div className="section-title">
@@ -1306,7 +1309,7 @@ export function History({
         {stale && " · Activity may be out of date"}
       </p>
       <div className="filter-row" role="group" aria-label="Filter activity">
-        {[["all", "All"], ...Object.entries(historyLabels)].map(([value, label]) => (
+        {[["all", "All"], ...kinds.map((kind) => [kind, kind])].map(([value, label]) => (
           <button
             key={value}
             className={`chip ${filter === value ? "selected" : ""}`}
@@ -1323,7 +1326,7 @@ export function History({
           <div className="history-row" key={`${item.transaction_hash}-${item.log_index}`}>
             <span className="history-dot" />
             <div>
-              <strong>{historyLabels[item.event_name] ?? item.event_name}</strong>
+              <strong>{labelOf(item)}</strong>
               <span className="history-text">{describe(item, nameOf)}</span>
               <small>
                 {item.block_time

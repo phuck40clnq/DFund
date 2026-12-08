@@ -191,10 +191,7 @@ export function ExplorerLink({
     return (
       <span className="copy-inline">
         {children && <span className="copy-label">{children}</span>}
-        <CopyButton
-          value={value}
-          label={type === "tx" ? "Copy transaction hash" : "Copy address"}
-        />
+        <CopyButton value={value} label={type === "tx" ? "Copy hash" : "Copy address"} />
       </span>
     );
   return (

@@ -56,7 +56,6 @@ export function NotificationsPage() {
       ) : (
         <p className="muted">No notifications yet.</p>
       )}
-      <p className="field-help">DFund does not send emails or push notifications.</p>
     </div>
   );
 }

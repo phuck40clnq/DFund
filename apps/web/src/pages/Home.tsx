@@ -394,7 +394,7 @@ export function CreateDraft() {
               <span>A gift: people donate and a board approves spending (Club rules).</span>
             </label>
             <small className="field-help">
-              The theme is only a label and a look. The money rules come from this answer.
+              The theme is only a label; the money rules come from this answer.
             </small>
           </fieldset>
         )}

@@ -120,7 +120,6 @@ export function Layout({
             </summary>
             <div className="account-menu-panel">
               <AddressDetails value={wallet.address} label="Wallet" />
-              {user.keySeenByServer && <small>The server has seen this account&apos;s key.</small>}
               <Link className="text-button" to="/account">
                 Account
               </Link>

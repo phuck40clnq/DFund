@@ -325,6 +325,9 @@
 .proposal-sidebar {
   min-width: 0;
 }
+.proposal-heading .eyebrow {
+  margin-left: 8px;
+}
 .proposal-heading h1 {
   max-width: 900px;
   overflow-wrap: anywhere;
@@ -693,7 +696,11 @@
   color: var(--muted);
   font-size: 14px;
   line-height: 1.5;
-  margin: -8px 0 14px;
+  margin: 6px 0 14px;
+}
+/* Tucked under the field it explains; anywhere else a negative margin lays it over the box above. */
+:is(input, select, textarea) + .field-help {
+  margin-top: -8px;
 }
 .filter-row {
   display: flex;
