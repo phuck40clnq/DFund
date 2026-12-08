@@ -13,6 +13,7 @@ import {
   validAddress,
 } from "../chain";
 import { api } from "../api";
+import { isSharedFund } from "../sharedChain";
 import { AuditFundPicker, type AuditFundOption } from "../components/AuditFundPicker";
 import { statePills } from "../proposalText";
 
@@ -53,6 +54,8 @@ function describe(event: FundEvent) {
  * Verification replays blockchain events independently. An optional authenticated
  * server list helps select a fund; it never supplies verification results.
  */
+const SHARED_UNSUPPORTED = "Automatic verification is not yet supported for this kind of fund.";
+
 export function AuditPage({ signedIn = false }: { signedIn?: boolean }) {
   const { address: raw } = useParams();
   const navigate = useNavigate();
@@ -98,6 +101,17 @@ export function AuditPage({ signedIn = false }: { signedIn?: boolean }) {
     queueMicrotask(() => {
       if (cancelled) return;
       setVerification({ address, progress: "" });
+      // R-75: the 17 checks are for the old contracts. Ask sharedFundVersion() first and stop there.
+      void isSharedFund(address).then((shared) => {
+        if (cancelled) return;
+        if (shared) {
+          setVerification({ address, error: SHARED_UNSUPPORTED });
+          return;
+        }
+        runAudit();
+      });
+    });
+    const runAudit = () =>
       auditFund(publicClient as unknown as PublicClient, address, {
         chunk: localDemo ? 100_000n : 2_000n,
         onProgress: (progress) => {
@@ -114,7 +128,6 @@ export function AuditPage({ signedIn = false }: { signedIn?: boolean }) {
               error: cause instanceof Error ? cause.message : "Verification failed. Try again.",
             });
         });
-    });
     return () => {
       cancelled = true;
     };
@@ -146,7 +159,9 @@ export function AuditPage({ signedIn = false }: { signedIn?: boolean }) {
         onVerify={verify}
         onRetry={() => setListAttempt((value) => value + 1)}
       />
-      {error && <Notice message={error} kind="error" />}
+      {error && (
+        <Notice message={error} kind={error === SHARED_UNSUPPORTED ? undefined : "error"} />
+      )}
       {address && !report && !error && <Notice message={`Verifying… ${progress}`} />}
       {report && (
         <>

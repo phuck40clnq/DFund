@@ -1,7 +1,17 @@
 import { fundDisplayName } from "../fundDisplayName";
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { getAddress } from "viem";
+import { getAddress, type Address } from "viem";
+import {
+  isSharedFund,
+  readSharedFund,
+  SharedKind,
+  SharedState,
+  sharedFundAbi,
+  sharedOpenStates,
+  sharedProposalList,
+  stateView,
+} from "../sharedChain";
 import { ProposalState, waitFor } from "@dfund/shared";
 import { useAutoRefresh } from "../hooks";
 import { proposalStates } from "../proposalData";
@@ -33,6 +43,7 @@ async function collectTasks(funds: { fund_address: string; name: string }[], wal
   const perFund = await Promise.all(
     funds.map(async (item) => {
       const fund = getAddress(item.fund_address);
+      if (await isSharedFund(fund)) return sharedTasks(fund, fundDisplayName(item.name), me);
       const info = await readFund(fund);
       const isApprover = info.members.some((member) => member.toLowerCase() === me.toLowerCase());
       const tasks: Task[] = [];
@@ -162,6 +173,53 @@ async function collectTasks(funds: { fund_address: string; name: string }[], wal
     else if (existing.action !== task.action) existing.action += ` · ${task.action}`;
   }
   return [...byDestination.values()];
+}
+
+/** SC-15 for a SharedFund: its own state table, and "Execute" for every member (R-46). */
+async function sharedTasks(fund: Address, fundName: string, me: Address): Promise<Task[]> {
+  const info = await readSharedFund(fund, me);
+  if (!info.isMember || info.closed) return [];
+  const now = Math.floor(Date.now() / 1000);
+  const tasks: Task[] = [];
+  for (const { id, value } of await sharedProposalList(fund, info.proposalCount)) {
+    const view = stateView(value.state, value.proposal, now);
+    if (!sharedOpenStates.includes(view.state)) continue;
+    const [vote, vetoed] = await Promise.all([
+      publicClient.readContract({
+        address: fund,
+        abi: sharedFundAbi,
+        functionName: "votes",
+        args: [id, me],
+      }),
+      publicClient.readContract({
+        address: fund,
+        abi: sharedFundAbi,
+        functionName: "vetoed",
+        args: [id, me],
+      }),
+    ]);
+    const base = {
+      to: `/fund/${fund}/proposal/${id}`,
+      fundName,
+      title: `#${id} · ${value.proposal.description}`,
+    };
+    const ownRecovery =
+      value.proposal.kind === SharedKind.ReplaceMember &&
+      value.proposal.recipient.toLowerCase() === me.toLowerCase();
+    if (ownRecovery && !vetoed && view.state !== SharedState.Executable)
+      tasks.push({
+        ...base,
+        action: "Veto the replacement if you did not request it",
+        tone: "red",
+      });
+    else if (view.state === SharedState.Active && Number(vote) === 0)
+      tasks.push({ ...base, action: "Your vote is needed", tone: "amber" });
+    else if (view.state === SharedState.Executable)
+      tasks.push({ ...base, action: "Waiting period ended: ready to execute", tone: "green" });
+    else if (view.state === SharedState.Timelocked && info.policy.vetoThreshold > 0 && !vetoed)
+      tasks.push({ ...base, action: "Waiting: you can veto", tone: "amber" });
+  }
+  return tasks;
 }
 
 export function Inbox({

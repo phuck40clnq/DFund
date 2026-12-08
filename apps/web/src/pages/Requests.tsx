@@ -11,6 +11,7 @@ import {
 } from "@dfund/shared";
 import { api, fetchFundRecipients, json, type FundRecipient } from "../api";
 import { send, type EvmWallet, type TxStage } from "../chain";
+import { isSharedFund, sharedFundAbi } from "../sharedChain";
 import { Breadcrumbs } from "../components/Breadcrumbs";
 import { askConfirm } from "../confirm";
 import { Notice, TxProgress, CopyButton, AddressDetails } from "../ui";
@@ -310,10 +311,12 @@ export function RequestPage({ wallet }: { wallet: EvmWallet }) {
       }))
     )
       return;
+    // 05-app.md SC-12: same function and event on both contracts; call each with its own ABI.
+    const shared = await isSharedFund(row.fund_address);
     const { receipt } = await send(
       wallet,
       getAddress(row.fund_address),
-      treasuryAbi,
+      shared ? sharedFundAbi : treasuryAbi,
       "createRequestProposal",
       [getAddress(row.recipient), BigInt(row.amount), row.title, row.digest],
       setStage,

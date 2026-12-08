@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { explorer, localDemo, type TxStage } from "./chain";
 import { copyText } from "./clipboard";
-import { currentConfirm, settleConfirm, subscribeConfirm } from "./confirm";
+import { currentConfirm, settleConfirm, subscribeConfirm, type ConfirmRequest } from "./confirm";
 
 /** Mounted once; renders whatever `askConfirm` asked for. */
 export function ConfirmHost() {
   const request = useSyncExternalStore(subscribeConfirm, currentConfirm);
   const confirmRef = useRef<HTMLButtonElement>(null);
+  const [acknowledged, setAcknowledged] = useState<ConfirmRequest | null>(null);
   useEffect(() => {
     if (!request) return;
     confirmRef.current?.focus();
@@ -39,6 +40,16 @@ export function ConfirmHost() {
           </div>
         )}
         {request.message && <Notice message={request.message} />}
+        {request.acknowledge && (
+          <label className="acknowledge">
+            <input
+              type="checkbox"
+              checked={acknowledged === request}
+              onChange={(event) => setAcknowledged(event.target.checked ? request : null)}
+            />
+            <span>{request.acknowledge}</span>
+          </label>
+        )}
         <div className="modal-actions">
           <button className="secondary" onClick={() => settleConfirm(false)}>
             Cancel
@@ -46,6 +57,7 @@ export function ConfirmHost() {
           <button
             ref={confirmRef}
             className={request.tone === "danger" ? "primary danger" : "primary"}
+            disabled={Boolean(request.acknowledge) && acknowledged !== request}
             onClick={() => settleConfirm(true)}
           >
             {request.confirmLabel ?? "Sign transaction"}

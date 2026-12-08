@@ -52,6 +52,8 @@ import { FundMemberList } from "../components/FundMemberList";
 import { FundFriendInvites } from "../components/FundFriendInvites";
 import { FundArt } from "../components/FundArt";
 import { Requests } from "./Requests";
+import { SharedFundPage } from "./SharedFund";
+import { useFundKind } from "../hooks";
 
 type FundInfo = Awaited<ReturnType<typeof readFund>>;
 type ProposalInfo = Awaited<ReturnType<typeof readProposal>>;
@@ -142,7 +144,17 @@ function FundDetails({
   );
 }
 
+/** Opens the page for the fund's contract kind (05-app.md §2.6); old funds keep their page. */
 export function FundPage({ wallet }: { wallet: EvmWallet }) {
+  const { address: rawAddress } = useParams();
+  const address = rawAddress && validAddress(rawAddress) ? getAddress(rawAddress) : null;
+  const shared = useFundKind(address);
+  if (address && shared === null) return <div>Loading fund data…</div>;
+  if (address && shared) return <SharedFundPage key={address} address={address} wallet={wallet} />;
+  return <LegacyFundPage wallet={wallet} />;
+}
+
+function LegacyFundPage({ wallet }: { wallet: EvmWallet }) {
   const { address: rawAddress } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
   const address = rawAddress && validAddress(rawAddress) ? getAddress(rawAddress) : null;
@@ -1120,6 +1132,12 @@ const historyLabels: Record<string, string> = {
   PolicyChanged: "Policy changed",
   MemberReplaced: "Wallet replaced",
   EvidenceAttached: "Attachment",
+  Contributed: "Contribution",
+  Donated: "Donation",
+  MemberExited: "Member left",
+  ProposalApproved: "Approved",
+  ProposalVetoed: "Vetoed",
+  FundClosed: "Fund dissolved",
 };
 
 function historyPage(address: Address, cursor?: string) {
@@ -1179,12 +1197,42 @@ function describe(item: HistoryEvent, nameOf: (address: string) => string) {
       }, ${Number(args.timelock) ? `wait ${formatDuration(Number(args.timelock))}` : "no waiting period"}, ${
         Number(args.vetoThreshold) ? `${String(args.vetoThreshold)} vetoes` : "vetoes disabled"
       }`;
+    case "Contributed":
+      return `${nameOf(String(args.member))} contributed ${value}`;
+    case "Donated":
+      return `${nameOf(String(args.donor))} donated ${value} to the common pool`;
+    case "MemberExited": {
+      const payout = typeof args.payout === "string" ? money(BigInt(args.payout)) : "their share";
+      return Number(args.reason) === 2
+        ? `${nameOf(String(args.member))} claimed ${payout}`
+        : `${nameOf(String(args.member))} ${Number(args.reason) === 1 ? "was removed" : "left the fund"} and received ${payout}`;
+    }
+    case "ProposalApproved":
+      return `Proposal ${id} has enough approvals; it can be executed after ${new Date(
+        Number(args.executableAt) * 1000,
+      ).toLocaleString("en-GB")}`;
+    case "ProposalRejected":
+      return `Proposal ${id} was rejected`;
+    case "ProposalVetoed":
+      return `Proposal ${id} was vetoed`;
+    case "FundClosed":
+      return `The fund was dissolved; ${
+        typeof args.commonPoolPaid === "string"
+          ? money(BigInt(args.commonPoolPaid))
+          : "the common pool"
+      } of donations went to ${nameOf(String(args.commonPoolRecipient))}`;
     default:
       return item.event_name;
   }
 }
 
-function History({ address, nameOf }: { address: Address; nameOf: (address: string) => string }) {
+export function History({
+  address,
+  nameOf,
+}: {
+  address: Address;
+  nameOf: (address: string) => string;
+}) {
   const [items, setItems] = useState<HistoryEvent[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);

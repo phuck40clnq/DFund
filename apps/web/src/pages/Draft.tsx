@@ -11,8 +11,12 @@ import {
   isValidThreshold,
   minThreshold,
   policyError,
+  policyPresetLabels,
   samePolicy,
+  sharedPolicyError,
+  sharedPolicyPreset,
   type FundPolicy,
+  type PolicyPresetId,
 } from "@dfund/shared";
 import { PolicyEditor } from "../components/PolicyEditor";
 import { FundFriendInvites } from "../components/FundFriendInvites";
@@ -20,7 +24,15 @@ import { AddressDetails, CopyButton, Notice, TxProgress } from "../ui";
 import { askConfirm } from "../confirm";
 import { useAutoRefresh } from "../hooks";
 import { copyText } from "../clipboard";
-import { api, json, type Draft, type DraftFriendInvite, type DraftMember } from "../api";
+import {
+  api,
+  fetchConfig,
+  json,
+  type Draft,
+  type DraftFriendInvite,
+  type DraftMember,
+  type ServerConfig,
+} from "../api";
 
 const inviteLink = (token: string) => `${location.origin}/invite/${token}`;
 import {
@@ -58,6 +70,12 @@ export function DraftPage({ wallet }: { wallet: EvmWallet }) {
   const thresholdTouched = useRef(false);
   const [policy, setPolicy] = useState<FundPolicy>(NO_POLICY);
   const policyTouched = useRef(false);
+  const [config, setConfig] = useState<ServerConfig | null>(null);
+  useEffect(() => {
+    fetchConfig()
+      .then(setConfig)
+      .catch(() => undefined);
+  }, []);
   const refresh = useCallback(async () => {
     if (!id) return;
     const data = await api<{
@@ -106,7 +124,30 @@ export function DraftPage({ wallet }: { wallet: EvmWallet }) {
     vetoThreshold: draft?.veto_threshold ?? 0,
   };
   const unsavedPolicy = draft !== null && !samePolicy(shownPolicy, savedPolicy);
-  const invalidPolicy = policyError(shownPolicy);
+  // A SharedFund always waits at least a minute (03-contract.md §2.3); old funds keep their check.
+  const sharedDraft = config !== null && !config.fallbackMode;
+  const invalidPolicy = sharedDraft ? sharedPolicyError(shownPolicy) : policyError(shownPolicy);
+  const presetChoices: [string, string, FundPolicy][] = [
+    ...(["simple", "balanced", "strict"] as PolicyPresetId[]).map(
+      (preset): [string, string, FundPolicy] => [
+        preset,
+        policyPresetLabels[preset].title,
+        sharedPolicyPreset(preset, Math.max(confirmed.length, 2)),
+      ],
+    ),
+    ...(localDemo
+      ? [
+          [
+            "demo",
+            "Demo: wait 2 minutes",
+            { ...sharedPolicyPreset("balanced", Math.max(confirmed.length, 2)), timelock: 120 },
+          ] as [string, string, FundPolicy],
+        ]
+      : []),
+  ];
+  const currentPreset = presetChoices.find(([, , value]) =>
+    samePolicy(fitPolicy(value, confirmed.length, threshold), shownPolicy),
+  )?.[0];
   async function invite() {
     if (!id) return;
     setBusy(true);
@@ -527,6 +568,31 @@ export function DraftPage({ wallet }: { wallet: EvmWallet }) {
           >
             Save approvals
           </button>
+        )}
+        {confirmed.length >= 2 && sharedDraft && (
+          <label>
+            Suggested rules
+            <select
+              disabled={busy || readiness.inProgress}
+              value={currentPreset ?? "custom"}
+              onChange={(event) => {
+                const chosen = presetChoices.find(([id]) => id === event.target.value);
+                if (!chosen) return;
+                policyTouched.current = true;
+                setPolicy(chosen[2]);
+              }}
+            >
+              {!currentPreset && <option value="custom">Custom</option>}
+              {presetChoices.map(([id, title]) => (
+                <option key={id} value={id}>
+                  {title}
+                </option>
+              ))}
+            </select>
+            <small className="field-help">
+              To change the rules after the fund is created, members vote on a rule-change proposal.
+            </small>
+          </label>
         )}
         {confirmed.length >= 2 && (
           <>

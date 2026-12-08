@@ -52,7 +52,27 @@ export const publicClient = createPublicClient({
 const errorMessages: Record<string, string> = {
   NoWithdrawalRights: "Contributions to organization funds are donations, not withdrawable shares.",
   InvalidConfig: "Invalid fund settings.",
-  NotMember: "You are not an approver for this fund.",
+  NotMember: "You are not a member of this fund.",
+  // SharedFund (docs/plan-1112/03-contract.md §9).
+  CreatorNotMember: "You must be one of the members of the fund you create.",
+  InvalidName: "The fund name must be 1 to 80 bytes.",
+  InvalidMembers: "Invalid member list (2 to 20 people, no duplicates).",
+  InvalidPeriod: "The voting period must be between 1 hour and 30 days.",
+  Closed: "The fund has been dissolved. You can only claim your share.",
+  NotClosed: 'The fund is not dissolved. Use "Leave fund" instead.',
+  ZeroShares: "This contribution is too small.",
+  CannotLeave: "You are the last member. Propose to dissolve the fund to get your money back.",
+  InvalidAccount: "Invalid wallet address.",
+  InvalidPayload: "Invalid proposal data.",
+  ThresholdUnchanged: "The new threshold must differ from the current one.",
+  PolicyUnchanged: "The new policy must differ from the current one.",
+  NotVetoable: "A veto is only possible during the waiting period.",
+  AlreadyVetoed: "You have already vetoed this proposal.",
+  NotCancellable: "This proposal has ended and can no longer be cancelled.",
+  NotExecutable: "The waiting period has not ended yet, or the execution window has passed.",
+  InsufficientBalance:
+    "The fund does not have enough money for this payment yet. Try again when it has more.",
+  CommonPoolNotEmpty: "Spend all donations before dissolving the fund.",
   InvalidAmount: "Enter an amount greater than zero.",
   InvalidRecipient: "Enter a valid recipient address other than the fund itself.",
   InvalidDescription: "The description must be between 1 and 280 UTF-8 bytes.",
@@ -126,6 +146,9 @@ export async function send(
   functionName: string,
   args: readonly unknown[],
   onStage?: (stage: TxStage) => void,
+  // SharedFund `execute` must be simulated at "pending": on Anvil, "latest" keeps the last block's time
+  // while the waiting period has ended by the clock (05-app.md SC-08).
+  options: { blockTag?: "pending" } = {},
 ) {
   if (localDemo) await api("/wallet/local-gas", { method: "POST" });
   const account = wallet.localAccount ?? getAddress(wallet.address);
@@ -137,6 +160,7 @@ export async function send(
       functionName,
       args,
       account,
+      ...(options.blockTag ? { blockTag: options.blockTag } : {}),
     });
   } catch (cause) {
     const message = explainRevert(cause);

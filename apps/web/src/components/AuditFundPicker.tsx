@@ -3,7 +3,12 @@ import { useState, type FormEvent } from "react";
 import { validAddress } from "../chain";
 import { AddressDetails, Notice } from "../ui";
 
-export type AuditFundOption = { id: string; name: string; fund_address: string };
+export type AuditFundOption = {
+  id: string;
+  name: string;
+  fund_address: string;
+  kind?: "shared" | "legacy" | null;
+};
 
 export function AuditFundPicker({
   funds,
@@ -62,7 +67,7 @@ export function AuditFundPicker({
                   : name;
               return (
                 <option key={fund.id} value={fund.fund_address}>
-                  {label}
+                  {fund.kind === "shared" ? `${label} (not supported)` : label}
                 </option>
               );
             })}
