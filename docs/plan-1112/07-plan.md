@@ -1,12 +1,14 @@
-# 07 — Kế hoạch 4 ngày và phiếu giao việc
+# 07 — Kế hoạch tới 15/12 và phiếu giao việc
 
 | Thuộc tính | Giá trị |
 |---|---|
-| Trạng thái | Bản nháp. Ai làm luồng nào: **CHỜ CHỐT O10**. Giờ khóa code: **CHỜ CHỐT** (D8) |
-| Phạm vi | Thứ Hai 7/12 – thứ Năm 10/12/2026 code; thứ Sáu 11/12 demo |
-| Liên quan | [README](README.md) (D, O, phạm vi K/A/B/M), [03](03-contract.md) (chỗ nối két), [04](04-wallet-auth.md) (chỗ nối ví), [05](05-app.md) (máy chủ, màn hình), [06](06-gap.md) §4 (gộp vào `main`) |
+| Trạng thái | O1–O16 **ĐÃ CHỐT** ngày 8/12/2026 ([README](README.md) §5). Ai làm: một người điều phối (O10). Khóa code: Mốc 5, thứ Hai 14/12, 21:00 (D8) |
+| Phạm vi | Code từ Mốc 1 tới Mốc 5 (thứ Hai 14/12/2026, 21:00). Demo thứ Ba 15/12/2026 |
+| Liên quan | [README](README.md) (D, O, ba tầng K/A/B/M/L), [03](03-contract.md) (chỗ nối két), [04](04-wallet-auth.md) (chỗ nối ví), [05](05-app.md) (máy chủ, màn hình), [06](06-gap.md) §4 (gộp vào `main`), [08](08-demo.md) (kịch bản demo) |
 
-Tài liệu này chia việc thành 5 luồng (S1–S5). Mỗi luồng chạy trong **một session riêng**, trên **một git worktree riêng** (một thư mục riêng), trên **một nhánh riêng**, với **một danh sách file được sửa**. Mỗi luồng có một **phiếu giao việc** (§5). Người phụ trách đưa phiếu đó cho AI của mình.
+Tài liệu này chia việc thành 5 luồng (S1–S5). **Một người**, người giữ thiết kế, làm cả năm luồng (O10). Người đó gọi là **người điều phối**. Mỗi luồng chạy trong **một session AI riêng**, trên **một git worktree riêng** (một thư mục riêng), trên **một nhánh riêng**, với **một danh sách file được sửa**. Mỗi luồng có một **phiếu giao việc** (§5). Người điều phối đưa phiếu cho session, đọc kết quả, và merge. Session không merge.
+
+Giới hạn của kế hoạch là **sức đọc của một người**, không phải sức máy. Vì vậy lịch (§8) ghi rõ lúc nào chạy song song, và lúc nào dừng để đọc và gộp.
 
 ---
 
@@ -14,14 +16,15 @@ Tài liệu này chia việc thành 5 luồng (S1–S5). Mỗi luồng chạy tr
 
 | Mốc | Khi | Điều kiện qua mốc | Ai quyết |
 |---|---|---|---|
-| Mốc 0. Chốt điểm mở | Thứ Hai 7/12, trước khi S1 bắt đầu | O1–O15 có câu trả lời. Ít nhất: O1, O2, O3, O4, O6, O7, O8, O15 cho chỗ nối két; O9 cho chỗ nối ví. O15 muộn nhất trước Mốc 2, vì nó đổi kết quả mong đợi của T-61, T-75…T-77 ([03](03-contract.md) §5.1). Người viết đổi nhãn thành ĐÃ CHỐT và cập nhật các file | Hai thành viên |
-| Mốc 1. Bắt đầu | Ngay sau Mốc 0 | PR #3 (bộ tài liệu này) được hai thành viên đọc và **merge vào `demo`**, để mọi worktree có tài liệu. Rồi đặt tag `pre-1112` lên `demo` | Người giữ code demo |
-| Mốc 2. Khóa ABI | **Tối thứ Ba 8/12, 21:00** | `SharedFund` qua mọi test ở [03](03-contract.md) §11.1–§11.4; ABI thật khớp ABI viết tay của S3. Sau mốc này **không đổi két** nữa. Quyết K7 và O15 phải xong **trước** mốc này | Người giữ két, người giữ S3 |
-| Mốc 3. Đủ tính năng | **Tối thứ Tư 9/12, 21:00** | Kịch bản demo ([08](08-demo.md)) chạy trọn trên `SharedFund` ở bản checkout tích hợp. Mọi mục **Phải có** ở [README](README.md) §6 xong hoặc đã bị cắt theo luật dừng | Hai thành viên |
-| Mốc 4. Khóa code | Thứ Năm 10/12. Đề xuất **12:00**; muộn nhất 21:00 (**CHỜ CHỐT**, D8) | Quyết bật hay không bật chế độ phao (§6). Đặt tag `demo-1112-rc` | Hai thành viên |
-| Mốc 5. Demo | Thứ Sáu 11/12 | Chạy từ tag `demo-1112-rc` | — |
+| Mốc 0. Chốt điểm mở | Thứ Ba 8/12 (đã qua) | O1–O16 có câu trả lời, ghi ở [README](README.md) §5 | Hai thành viên |
+| Mốc 1. Bắt đầu | Ngay khi người giữ code demo trả lời [decisions.html](decisions.html) | Người giữ code demo trả lời "OK hết" hoặc "đổi Ox + lý do". Người điều phối sửa tài liệu theo câu trả lời. Người giữ code demo merge PR #3 vào `demo`, rồi đặt tag `pre-1112` lên `demo`. **Đề xuất, chưa chốt:** nếu tới 12:00 thứ Tư 9/12 vẫn chưa qua Mốc 1, S1 tách nhánh từ `origin/demo` (cùng mã với `pre-1112`, vì PR #3 chỉ có tài liệu) và đọc tài liệu từ nhánh `docs/plan-1112` | Người giữ code demo |
+| Mốc 2. Khóa ABI | **Thứ Năm 10/12, 21:00** | `SharedFund` qua mọi test ở [03](03-contract.md) §11.1–§11.4; T-74 ≤ 24.576 byte; ABI thật khớp ABI viết tay của S3, hoặc S3 và S4 đã sửa theo khác biệt. Sau mốc này **không đổi két**. Mục đổi két (§6.1 mục 11–13) PHẢI quyết **trước** mốc | Người điều phối |
+| Mốc 3. Tầng 1 xong | **Thứ Sáu 11/12, 21:00** | Kịch bản [08](08-demo.md) chạy trọn trên `SharedFund` ở bàn tích hợp. Mọi mục tầng 1 ở [README](README.md) §6 xong, hoặc đã cắt theo §6.1. Slither và Aderyn có kết quả ghi đúng như [03](03-contract.md) §13. Chuông hiện N-01, N-03, N-04, N-08 (O16) | Người điều phối |
+| Mốc 4. Tầng 2 xong | **Chủ nhật 13/12, 21:00** | Mọi mục tầng 2 ở §4.2 xong, hoặc đã cắt theo §6.1. Kịch bản [08](08-demo.md) vẫn chạy trọn | Người điều phối |
+| Mốc 5. Khóa code | **Thứ Hai 14/12, 21:00** | Kịch bản [08](08-demo.md) chạy trọn hai lần liên tiếp từ bản sẽ demo. Quyết bật hay không bật chế độ phao (§6). Đặt tag `demo-1512-rc`. Ngay sau mốc: tạo quỹ QD1 ([08](08-demo.md) §2) | Người điều phối, báo người giữ code demo |
+| Demo | Thứ Ba 15/12 | Chạy từ tag `demo-1512-rc` | — |
 
-Thứ Năm dành cho: việc "thêm nếu dư sức" (§4), sửa lỗi, tập demo. Không bắt đầu tính năng Phải có hay Nên có nào mới vào thứ Năm.
+**Tầng 3** chỉ làm giữa Mốc 4 và Mốc 5, và chỉ khi tầng 1 và tầng 2 đã xong (§4.3). Sau Mốc 4 không bắt đầu mục tầng 1 hay tầng 2 nào mới: chỉ sửa lỗi, làm tầng 3 nếu đủ điều kiện, và tập demo.
 
 ---
 
@@ -29,12 +32,13 @@ Thứ Năm dành cho: việc "thêm nếu dư sức" (§4), sửa lỗi, tập d
 
 ### 2.1 Luật
 
-1. Tối đa **5 session** chạy cùng lúc, mỗi luồng một session.
+1. **Một người điều phối, nhiều session.** Mỗi luồng một session. NÊN chạy **tối đa 3 session cùng lúc**. Được chạy 4 khi một session đang làm việc dài chưa cần đọc (ví dụ chạy test bất biến, Slither). Session nào chờ người điều phối đọc thì dừng, không tự làm tiếp sang việc sau.
 2. Mỗi session có worktree riêng, nhánh riêng tách từ tag `pre-1112`, và danh sách file được sửa riêng (§3).
 3. **S1 là đường găng.** Chỉ **một** session sửa `contracts/`. Test két và mã két nằm trong cùng session đó.
 4. Không hai session cùng sửa một file, trừ các file ở §3 có ghi rõ phần được sửa và thứ tự gộp.
-5. Gộp vào `demo` bằng PR. Con người merge, AI không merge. PR chỉ được merge khi đủ ba điều kiện "xong" ở §7.
-6. Không session nào sửa `docs/plan-1112/`. Thấy chỗ nối sai thì báo người biên tập tài liệu; người đó sửa và báo lại mọi luồng.
+5. Gộp vào `demo` bằng PR. Con người merge, AI không merge. Người điều phối đọc PR và merge khi đủ ba điều kiện "xong" ở §7.
+6. Không session nào sửa `docs/plan-1112/`. Session thấy chỗ nối sai thì dừng và báo người điều phối. Người điều phối sửa tài liệu trên một nhánh tài liệu riêng (PR vào `demo`), rồi báo lại mọi session đang chạy.
+7. Khi gộp PR làm đổi file mà session khác đang dùng (ví dụ `App.tsx`, ABI), người điều phối báo session đó rebase trước khi làm tiếp.
 
 ### 2.2 Tạo một worktree (làm một lần cho mỗi luồng)
 
@@ -50,7 +54,8 @@ Thứ Năm dành cho: việc "thêm nếu dư sức" (§4), sửa lỗi, tập d
 - `.demo/` (ảnh chụp chuỗi, CSDL, dữ liệu mẫu) và `deployments/local.json` không nằm trong git (`.gitignore:12–13`). Worktree mới chạy `pnpm demo` sẽ được **một chuỗi trống mới**, không có dữ liệu mẫu. Như vậy là đủ để thử luồng của mình.
 - Dữ liệu mẫu thật chỉ nằm ở **bản checkout chính**, gọi là **bàn tích hợp**. Chỉ bàn tích hợp chạy kịch bản demo đầy đủ.
 - Test đơn vị (`forge test`, `pnpm --filter … test`) không dùng cổng, nên chạy song song được.
-- KHÔNG ĐƯỢC chạy `pnpm demo:reset` ở bàn tích hợp khi chưa sao lưu `.demo/`.
+- **Làm mới (ĐÃ CHỐT O5).** Khi mã két đổi, `pnpm demo` dừng và nhắc ([05](05-app.md) §2.2). Làm đúng ba bước, theo thứ tự: (1) sao lưu `.demo/` theo §6; (2) `pnpm demo:reset`; (3) chạy lại `prepare-demo-seed.ts` ([04](04-wallet-auth.md) §11) rồi `pnpm demo`. Chuỗi và CSDL luôn được làm mới **cùng nhau**.
+- KHÔNG ĐƯỢC chạy `pnpm demo:reset` ở bàn tích hợp khi chưa sao lưu `.demo/`. KHÔNG ĐƯỢC triển khai riêng một xưởng lên chuỗi cũ: tUSD, `TreasuryFactory` và `SharedFundFactory` luôn được triển khai trong cùng một lượt ([05](05-app.md) §2.2).
 
 ---
 
@@ -59,149 +64,224 @@ Thứ Năm dành cho: việc "thêm nếu dư sức" (§4), sửa lỗi, tập d
 | File | Chủ | Người khác được sửa gì | Thứ tự gộp |
 |---|---|---|---|
 | `contracts/**` | S1 | Không ai | — |
-| `packages/shared/src/sharedFund.ts` (mới: `sharedFundAbi`, `sharedFactoryAbi`) | S3 | S1 gửi ABI thật ở Mốc 2; S3 cập nhật | S3 gộp bản viết tay ngày thứ Hai |
-| `packages/shared/src/abi.ts` (ABI lỗi chung), `format.ts` (chính sách gợi ý), `themes.ts` (mới: mã loại quỹ, [05](05-app.md) §4.1), các file khác trong `packages/shared` | S3 | S4 cần gì thì nhờ S3 | — |
+| `packages/shared/src/sharedFund.ts` (mới: `sharedFundAbi`, `sharedFactoryAbi`) | S3 | S1 gửi ABI thật ở Mốc 2; S3 cập nhật | S3 gộp bản viết tay sáng thứ Tư 9/12 |
+| `packages/shared/src/abi.ts` (ABI lỗi chung), `format.ts` (chính sách gợi ý), `themes.ts` (mới: mã loại quỹ, [05](05-app.md) §4.1), các file khác trong `packages/shared` | S3 | S4 cần gì thì báo người điều phối, người điều phối giao cho S3 | — |
 | `apps/backend/src/db.ts` | S3 | S2 chỉ sửa định nghĩa `password_accounts` và `challenges` | S2 trước, S3 sau |
 | `apps/backend/src/index.ts`, `chain.ts`, `indexer.ts`, `drafts.ts`, `requests.ts`, `relayer.ts`, route mới (mục tiêu, thông báo, loại quỹ) | S3 | Không ai | — |
 | `apps/backend/src/auth.ts`, `passwords.ts`, `testWalletAuth.ts`, `helpers.ts` | S2 | Không ai | — |
 | `apps/backend/src/demoSeed.ts`, `apps/backend/scripts/prepare-demo-seed.ts` | S5 | S2 chỉ sửa chỗ ghi `password_hash` (`demoSeed.ts:142–150`, [04](04-wallet-auth.md) §2.4) | S2 trước, S5 sau |
-| `scripts/demo.mjs`, `apps/backend/scripts/deploy-shared-local.ts` (mới), `apps/backend/package.json` | S3 | Không ai | — |
+| `scripts/demo.mjs`, `apps/backend/scripts/deploy-local.ts` (sửa, [05](05-app.md) §2.2), `apps/backend/package.json` | S3 | Không ai | — |
 | `apps/backend/scripts/deploy.ts`, `preflight.ts`, `verify-public.ts` (B1) | S5 | Không ai | Sau Mốc 2 |
 | `apps/web/src/App.tsx`, router | S4 | S2 chỉ sửa các chỗ gọi đăng ký, đăng nhập, mở khóa, tối đa khoảng 20 dòng. Logic mới của S2 đặt trong file mới | S2 trước, S4 rebase |
 | `apps/web/src/accountWallet.ts`, `components/UnlockWallet.tsx`, `credentialValidation.ts`, file mới cho mật mã trình duyệt | S2 | Không ai | — |
-| `apps/web/package.json`, `pnpm-lock.yaml` | S2 (thêm `@noble/hashes`, `@noble/ciphers`, [06](06-gap.md) GAP-26) | Không luồng nào khác thêm thư viện tới 11/12 | — |
-| `apps/web/src/chain.ts`, `pages/**`, các component khác, `App.css` | S4 | Không ai | — |
-| `docs/plan-1112/**` | Người biên tập tài liệu | Không session nào | — |
+| `apps/web/package.json`, `pnpm-lock.yaml` | S2 (thêm `@noble/hashes`, `@noble/ciphers`, [06](06-gap.md) GAP-26) | Không luồng nào khác thêm thư viện tới 15/12 | — |
+| `apps/web/src/chain.ts`, `pages/**`, các component khác (gồm chuông thông báo), `App.css` | S4 | Không ai | — |
+| `docs/plan-1112/**` | Người điều phối | Không session nào | — |
 
 Không có thư mục migration riêng: lược đồ CSDL nằm trong `apps/backend/src/db.ts` ([06](06-gap.md) GAP-17).
 
 ---
 
-## 4. Việc theo mức, và nhóm "thêm nếu dư sức"
+## 4. Việc theo tầng, kèm ước lượng giờ
 
-Mức ưu tiên theo [README](README.md) §6. Luật cắt: làm từ trên xuống; tới mốc mà mục nào chưa xong thì bỏ mục đó (§6).
+Tầng theo [README](README.md) §6. Ước lượng là **giờ-session**: số giờ một session AI làm việc đó, gồm cả lúc người điều phối đọc. Đây là ước lượng thô, chưa đo. Luật cắt: §6.1.
 
-**Thêm nếu dư sức** (chỉ làm sau Mốc 3, chỉ gồm việc **ngoài két**):
+**Luật két:** két chỉ được sửa **trước Mốc 2**. Mục nào đổi két thì không kéo vào sau Mốc 2 (§4.4).
 
-| Việc | Luồng | Ước lượng thô |
+### 4.1 Tầng 1, bắt buộc (xong ở Mốc 3)
+
+| Luồng | Việc tầng 1 | Giờ |
 |---|---|---|
-| `/audit` cho `SharedFund` (thay cho "Chưa hỗ trợ", R-75) | S3 + S4 | 6–8 giờ |
-| Cảnh báo khi người nhận khoản chi là người duyệt (R-73) | S4 | 1–2 giờ |
-| Chế độ tối cho mọi màn hình | S4 | 3–4 giờ |
-| Lưới thẻ quỹ và thanh "cần bạn" ngay trên trang cộng đồng ([05](05-app.md) SC-11, [06](06-gap.md) GAP-27) | S4 | 1,5–2 giờ |
-| Người ngoài quỹ xem được tab lịch sử của quỹ `SharedFund` (hôm nay API trả 403, [05](05-app.md) SC-03) | S3 + S4 | 1–2 giờ |
-| Chăm chút giao diện (khoảng cách, chữ, ảnh minh họa loại quỹ) | S4 | tùy |
+| S1 | K1–K6, B2, B3 (Slither **và** Aderyn), B4 | 23 |
+| S2 | A2, A4 | 17 |
+| S3 | Hai xưởng, `deploy-local.ts`, indexer, nhận loại két, yêu cầu chi, loại quỹ, máy chủ cho chuông O16 (M3), T-73 | 19 |
+| S4 | Màn hình luồng demo chính, B5, 3 loại quỹ dùng trong demo (L1 phần 1), chuông O16 (M3), đồng hồ đếm ngược | 26,5 |
+| S5 | Làm mới bàn tích hợp, dữ liệu mẫu cho 3 loại quỹ demo, tập demo, video dự phòng | 8 |
+| **Tổng** | | **khoảng 94** |
 
-**Việc trong két không nằm trong nhóm này.** Ví dụ chi cho nhiều người nhận (K7) làm đổi chỗ nối két. Nếu muốn làm K7, PHẢI quyết **trước Mốc 2**. Đề xuất: không làm (README §6).
+Từ sáng thứ Tư 9/12 tới 21:00 thứ Sáu 11/12 có khoảng 39 giờ thức (3 ngày × 13 giờ). Ba session song song cho khoảng 117 giờ-session. Còn dư khoảng 23 giờ-session, chưa trừ lúc session phải chờ người điều phối đọc. **Vừa khít.** Vì vậy thứ tự cắt ở §6.1 là thật, không phải hình thức.
+
+### 4.2 Tầng 2, làm trong tuần (xong ở Mốc 4)
+
+Theo thứ tự làm. Mục cuối bảng bị cắt trước (§6.1).
+
+| Việc | Luồng | Giờ |
+|---|---|---|
+| B6: `/audit` cho `SharedFund` (thay cho "Chưa hỗ trợ", R-75) | S3 + S4 | 6–8 |
+| B1: két lên Base Sepolia, một quỹ mẫu, verify mã | S5 | 4 |
+| A3: đăng nhập bằng chữ ký ví (MetaMask) | S2 | 4 |
+| A5: kết nối MetaMask có sẵn | S2 | 3–4 |
+| M1 + M2: mục tiêu góp; ai đã góp, ai chưa; nút "Nhắc" | S3 + S4 | 7 |
+| L1 phần 2: 5 loại quỹ còn lại (3 giờ) và dữ liệu mẫu cho chúng (2 giờ) | S4 + S5 | 5 |
+| Cảnh báo khi người nhận khoản chi là người duyệt (R-73) | S4 | 1–2 |
+| Chế độ tối cho mọi màn hình | S4 | 3–4 |
+| Lưới thẻ quỹ và thanh "cần bạn" trên trang cộng đồng ([05](05-app.md) SC-11, [06](06-gap.md) GAP-27) | S4 | 1,5–2 |
+| Người ngoài quỹ xem được tab lịch sử của quỹ `SharedFund` (hôm nay API trả 403, [05](05-app.md) SC-03) | S3 + S4 | 1–2 |
+| Chăm chút giao diện (khoảng cách, chữ, ảnh minh họa loại quỹ). Giới hạn cứng 4 giờ | S4 | 4 |
+| A6: tạo tài khoản chỉ bằng MetaMask (O12). Làm cuối | S2 | 6–8 |
+| **Tổng** | | **khoảng 46–54** |
+
+Từ sáng thứ Bảy 12/12 tới 21:00 Chủ nhật 13/12 có khoảng 26 giờ thức. Ba session cho khoảng 78 giờ-session, đủ cho tầng 2 cộng phần tầng 1 bị trễ.
+
+### 4.3 Tầng 3, hàng đợi (chỉ giữa Mốc 4 và Mốc 5)
+
+Chỉ bắt đầu khi tầng 1 và tầng 2 đã xong. Theo đúng thứ tự:
+
+| Thứ tự | Việc | Điều kiện trước khi code | Giờ |
+|---|---|---|---|
+| 1 | Email thật cho thông báo (M4) | Một ADR PROPOSED (1 giờ). Người dùng tự tạo tài khoản dịch vụ gửi email trước khi code. Dịch vụ, khóa mới ghi vào `main:docs/architecture/21` §5 | ADR 1 + code 6–8 = 7–9 (chưa tính giờ người dùng tạo tài khoản) |
+| 2 | Đăng nhập Google (A7) | Một ADR PROPOSED trả lời các câu hỏi về ví ở [04](04-wallet-auth.md) §14. Người dùng tự tạo tài khoản dịch vụ trước khi code | ADR và câu trả lời thiết kế 2–4 + code 10–16. **Gần như chắc không làm kịp tuần này** |
+
+Cửa sổ thứ Hai 14/12 từ sáng tới 21:00 có khoảng 13 giờ thức, và còn phải tập demo hai lần. Email vừa cửa sổ nếu tài khoản dịch vụ có sẵn từ sáng. Google không vừa.
+
+### 4.4 Không làm tuần này: đổi két
+
+Các mục dưới đây đổi két, nên không kéo vào sau Mốc 2. Lý do chi tiết: [01](01-product.md) §7.
+
+- Chi cho nhiều người nhận một lúc (K7).
+- Rời quỹ chỉ hủy đề xuất mà người rời đã bỏ phiếu (phương án khác của O8).
+- Người ủng hộ bầu ban hoặc phủ quyết khoản chi.
+- Quỹ có mục tiêu kèm hoàn tiền trên chuỗi.
+- Rút một phần mà vẫn ở lại (D13).
 
 ---
 
 ## 5. Phiếu giao việc
 
-Mỗi phiếu dùng được ngay làm lời giao việc cho AI. Đọc phiếu cùng [README](README.md), [02](02-rules.md) và các mục chỗ nối được ghi trong phiếu. Ước lượng là ước lượng thô, chưa đo.
+Mỗi phiếu dùng được ngay làm lời giao việc cho một session AI. Đọc phiếu cùng [README](README.md), [02](02-rules.md) và các mục chỗ nối được ghi trong phiếu. Ước lượng là ước lượng thô, chưa đo. Cột "Tầng" nói việc đó thuộc tầng nào ở §4.
 
 ### S1 — Két `SharedFund`
 
 | Mục | Nội dung |
 |---|---|
 | Worktree, nhánh | `../DFund-s1`, `feat/contracts-shared-fund` |
-| Mục tiêu | Viết test rồi viết két `SharedFund` + `SharedFundFactory` đúng [03](03-contract.md). Đo gas, kích thước, chạy Slither |
+| Tầng | 1 toàn bộ. Xong trước Mốc 2 (két), trước Mốc 3 (bất biến, gas, Slither, Aderyn) |
+| Mục tiêu | Viết test rồi viết két `SharedFund` + `SharedFundFactory` đúng [03](03-contract.md). Đo gas, kích thước; chạy Slither và Aderyn |
 | Được sửa | `contracts/src/SharedFund.sol`, `contracts/src/SharedFundFactory.sol` (mới), `contracts/test/SharedFund*.t.sol` (mới) |
-| KHÔNG ĐƯỢC sửa | `CommunityFund.sol`, `CommunityTreasury.sol`, `TreasuryFactory.sol`, `FundFactory.sol`, `TreasuryTestUSD.sol`, `TestUSD.sol`, test cũ, `contracts/foundry.toml` ([03](03-contract.md) §12.2: đổi thì `sourceHash` đổi) |
-| Dựa vào | [03](03-contract.md) toàn bộ; quan trọng nhất §4 (trạng thái), §5 (công thức), §7–§9 (chỗ nối) |
-| Thứ tự | (1) **Giờ đầu tiên: dựng khung két** (mọi biến, hàm thân rỗng, event, lỗi), `forge build`, **đo kích thước T-74** ([03](03-contract.md) §12.2). (2) Test ca lỗi T-01…T-41. (3) Mã két tới khi qua; đo lại T-74 sau mỗi nhóm hàm. (4) T-42…T-69, T-75…T-77 (theo phương án O15 đã chốt). (5) Gửi ABI cho S3 trước Mốc 2. (6) Bất biến T-70, T-71. (7) Gas (B2), Slither (B3), độ phủ |
-| Xong khi | `pnpm test:contracts` (hoặc `forge test` trong `contracts/`) qua hết, gồm 73 test cũ; `pnpm lint:contracts` qua; T-73 in "Using existing treasury factory"; T-74 ≤ 24.576 byte; có bảng gas và kết quả Slither ghi đúng như [03](03-contract.md) §13. Dán output thật vào PR |
+| KHÔNG ĐƯỢC sửa | `CommunityFund.sol`, `CommunityTreasury.sol`, `TreasuryFactory.sol`, `FundFactory.sol`, `TreasuryTestUSD.sol`, `TestUSD.sol`, test cũ, `contracts/foundry.toml`. Lý do với `foundry.toml`: đổi `optimizer_runs` hay `via_ir` thì bytecode của két cũ đổi, phao không còn là đúng mã đã qua 73 test cũ ([03](03-contract.md) §12.2) |
+| Dựa vào | [03](03-contract.md) toàn bộ; quan trọng nhất §4 (trạng thái), §5 (công thức, O15 phương án (b)), §7–§9 (chỗ nối), §13 (Slither, Aderyn) |
+| Thứ tự | (1) **Giờ đầu tiên: dựng khung két** (mọi biến, hàm thân rỗng, event, lỗi), `forge build`, **đo kích thước T-74** ([03](03-contract.md) §12.2). (2) Test ca lỗi T-01…T-41. (3) Mã két tới khi qua; đo lại T-74 sau mỗi nhóm hàm. (4) T-42…T-69, T-75…T-77. (5) Gửi ABI cho người điều phối trước Mốc 2. (6) Bất biến T-70, T-71. (7) Gas (B2), Slither và Aderyn (B3), độ phủ. Cài Slither, Aderyn cần người dùng đồng ý trước ([03](03-contract.md) §13). T-73 là việc của S3, không phải S1 |
+| Xong khi | `forge test` trong `contracts/` qua hết, gồm 73 test cũ; `pnpm lint:contracts` qua; T-74 ≤ 24.576 byte; có bảng gas, kết quả Slither và kết quả Aderyn ghi đúng như [03](03-contract.md) §13. Dán output thật vào PR |
 | Phụ thuộc | Không phụ thuộc luồng nào. S3, S4 phụ thuộc S1 ở Mốc 2 |
-| Ước lượng | Test 8 giờ; mã két 8 giờ; bất biến 3 giờ; gas, kích thước, Slither 3 giờ. Tổng khoảng 22 giờ |
-| Nếu trễ | Tới Mốc 2 mà chưa qua ca lỗi và luồng đúng: bỏ giải thể (K6, Nên có) trước, rồi bỏ hạn thực thi (K5). KHÔNG bỏ K1–K4 |
+| Ước lượng | Test 8 giờ; mã két 8 giờ; bất biến 3 giờ; gas, kích thước, Slither, Aderyn 4 giờ. Tổng khoảng 23 giờ |
+| Nếu trễ | Theo §6.1 mục 11–13, chỉ trước Mốc 2: bỏ K5, rồi đổi O2 sang (b), rồi bỏ K6. KHÔNG bỏ K1–K4, B3 |
 
-### S2 — Ví và tài khoản (A1, A2, A4)
+### S2 — Ví và tài khoản (A2, A4; tầng 2: A3, A5, A6)
 
 | Mục | Nội dung |
 |---|---|
 | Worktree, nhánh | `../DFund-s2`, `feat/backend-browser-wallet` |
-| Mục tiêu | Chìa tạo và mở trong trình duyệt; máy chủ chỉ cất hộp chìa và băm `authKey` (A2). Sau đó A4. **A3 và A5 (MetaMask) để sau 11/12** theo D2, trừ khi hai thành viên chốt khác. Nếu giữ A3, A3 chỉ xong khi có test máy chủ ký thử thách bằng một tài khoản viem và đăng nhập được ([04](04-wallet-auth.md)) |
+| Tầng | A2, A4: tầng 1. A3, A5, A6: tầng 2, làm sau Mốc 3, A6 làm cuối |
+| Mục tiêu | Chìa tạo và mở trong trình duyệt; máy chủ chỉ cất hộp chìa và băm `authKey` (A2). Sau đó A4. Tầng 2: A3 chỉ xong khi có test máy chủ ký thử thách bằng một tài khoản viem và đăng nhập được ([04](04-wallet-auth.md) §7); rồi A5; rồi A6 |
 | Được sửa | `apps/backend/src/auth.ts`, `passwords.ts`, `testWalletAuth.ts`, `helpers.ts`; phần `password_accounts`, `challenges` trong `db.ts`; chỗ ghi `password_hash` trong `demoSeed.ts`; `apps/web/src/accountWallet.ts`, `components/UnlockWallet.tsx`, `credentialValidation.ts`, file mới cho mật mã trình duyệt; chỗ gọi đăng nhập trong `App.tsx` (§3); test liên quan, gồm ba file test chèn thẳng vào `password_accounts` và phải ghi `hash_version` (`auth.test.ts`, `friendships.test.ts`, `fundFriendInvites.test.ts`; [04](04-wallet-auth.md) §2.4); `apps/web/package.json` (thêm `@noble/hashes`, `@noble/ciphers` đúng phiên bản trong lockfile, [06](06-gap.md) GAP-26) |
-| Dựa vào | [04](04-wallet-auth.md) §2–§7, §10 (API), §11 (tài khoản cũ); [02](02-rules.md) R-60…R-69 |
-| Trước khi chạy code A2 lần đầu ở bàn tích hợp | **PHẢI sao lưu `.demo/pgdata`** vào một thư mục **nằm trong** `.demo/`, ví dụ `.demo/pgdata-before-a2/`. Sau lệnh chuyển dạng băm, code ở tag cũ không đăng nhập được ai. Bản sao lưu chứa `authKey` thô của mọi tài khoản cũ: KHÔNG ĐƯỢC chia sẻ, KHÔNG ĐƯỢC commit, xóa khi không còn cần ([04](04-wallet-auth.md) §2.4 bước 1) |
-| Xong khi | `pnpm --filter @dfund/backend test` và `pnpm --filter @dfund/web test` qua; mọi ô ở [04](04-wallet-auth.md) §13 có kết quả thật; `pnpm check` qua |
-| Phụ thuộc | Không phụ thuộc S1. S4 rebase sau khi S2 gộp `App.tsx` |
-| Ước lượng | Mật mã trình duyệt 3 giờ; máy chủ 4 giờ; chuyển dạng băm và dữ liệu mẫu 2 giờ; giao diện 4 giờ; A4 2 giờ; test 3 giờ. Tổng khoảng 18 giờ. Nếu hai thành viên chốt giữ A3: thêm 3 giờ |
-| Nếu trễ | Bỏ A4 (Nên có). KHÔNG bỏ A2 |
+| Dựa vào | [04](04-wallet-auth.md) §2–§8, §10 (API), §11 (làm mới, O5); [02](02-rules.md) R-60…R-69 |
+| Trước khi chạy code A2 lần đầu ở bàn tích hợp | Làm mới theo §2.3: sao lưu `.demo/` (§6), `pnpm demo:reset`, chạy lại `prepare-demo-seed.ts`, `pnpm demo`. CSDL mới trống, nên câu UPDATE chuyển dạng băm chạy trên 0 dòng ([04](04-wallet-auth.md) §2.4). Bản sao lưu chứa `authKey` thô của mọi tài khoản cũ: KHÔNG ĐƯỢC chia sẻ, KHÔNG ĐƯỢC commit, xóa khi không còn cần |
+| Xong khi | `pnpm --filter @dfund/backend test` và `pnpm --filter @dfund/web test` qua; mọi ô ở [04](04-wallet-auth.md) §13 của tầng đang làm có kết quả thật; `pnpm check` qua |
+| Phụ thuộc | Không phụ thuộc S1. S4 rebase sau khi S2 gộp `App.tsx`. S5 làm dữ liệu mẫu sau khi S2 gộp `demoSeed.ts` |
+| Ước lượng | Tầng 1: mật mã trình duyệt 3 giờ; máy chủ 4 giờ; chỗ ghi `password_hash` trong dữ liệu mẫu 1 giờ; giao diện 4 giờ; A4 2 giờ; test 3 giờ. Tổng khoảng 17 giờ. Tầng 2: A3 4 giờ, A5 3–4 giờ, A6 6–8 giờ |
+| Nếu trễ | KHÔNG bỏ A2, A4 (tầng 1). Tầng 2 cắt theo §6.1: A6 trước, rồi A5, rồi A3 |
 
 ### S3 — Máy chủ, indexer, API cho két mới
 
 | Mục | Nội dung |
 |---|---|
 | Worktree, nhánh | `../DFund-s3`, `feat/backend-shared-fund-api` |
-| Mục tiêu | Máy chủ nhận hai xưởng; ABI `SharedFund` trong `packages/shared`; indexer đọc event mới; API cho loại quỹ, mục tiêu góp, nhắc góp |
-| Được sửa | Các file của S3 ở §3; script mới `apps/backend/scripts/deploy-shared-local.ts`; `scripts/demo.mjs` |
-| Dựa vào | [03](03-contract.md) §1.3, §7.7 (nhận ra loại két), §8 (event), §9 (lỗi); [05](05-app.md) (hai xưởng, `/config`, dữ liệu APP, API, loại quỹ); [06](06-gap.md) GAP-14…GAP-16, GAP-21, GAP-22 |
-| Thứ tự | (1) **Thứ Hai:** viết tay `sharedFundAbi` từ [03](03-contract.md) §7–§9 và gộp sớm, để S4 dùng ngay. (2) `deploy-shared-local.ts` dùng lại tUSD cũ, ghi `deployments/local-shared.json`, `demo.mjs` gọi sau `deploy:local`, biến `SHARED_FACTORY_ADDRESS`. (3) Hai xưởng trong `chain.ts`, `/config`, `FALLBACK_MODE`. (4) Nhận ra loại két bằng `sharedFundVersion()`. (5) Indexer giải mã **mọi** event `SharedFund` (F20). (6) Relayer chỉ cho quỹ cũ (R-74). (7) Luồng yêu cầu chi nhận `SharedFund` (R-76). (8) Loại quỹ, mục tiêu (M1), thông báo nhắc (M2). (9) Ở Mốc 2: thay ABI viết tay bằng ABI thật, so khác biệt |
-| Xong khi | `pnpm --filter @dfund/backend test`, `pnpm --filter @dfund/shared test` qua; `pnpm test:local` (smoke) qua ở bàn tích hợp; tạo được một quỹ `SharedFund` qua bản nháp, indexer ghi đủ event của nó; `/config` trả đúng theo [05](05-app.md) |
-| Phụ thuộc | Viết tay ABI theo [03](03-contract.md) nên không chờ S1. Cần két thật của S1 để chạy thử đầu-cuối (sau Mốc 2) |
-| Ước lượng | ABI, script triển khai, hai xưởng, `/config`: 5 giờ (riêng script 2–3 giờ). Indexer 4 giờ. Nhận loại két 2 giờ. Relayer, yêu cầu chi 2 giờ. M1, M2: 4 giờ. **Loại quỹ: 2 giờ** (cột, kiểm giá trị, API). Tổng khoảng 19 giờ |
-| Nếu trễ | Bỏ M1, rồi M2 (Có thì tốt). KHÔNG bỏ hai xưởng, indexer, nhận loại két |
+| Tầng | Tầng 1: hai xưởng tới máy chủ cho chuông O16. Tầng 2: B6 (phần máy chủ), M1, M2, lịch sử cho người ngoài |
+| Mục tiêu | Máy chủ nhận hai xưởng; ABI `SharedFund` trong `packages/shared`; indexer đọc event mới; API cho loại quỹ và thông báo (O16); tầng 2: mục tiêu góp, nhắc góp |
+| Được sửa | Các file của S3 ở §3, gồm `apps/backend/scripts/deploy-local.ts` và `scripts/demo.mjs` |
+| Dựa vào | [03](03-contract.md) §1.3, §7.7 (nhận ra loại két), §8 (event), §9 (lỗi); [05](05-app.md) §2 (hai xưởng, `deploy-local.ts`, `/config`), §3 (dữ liệu APP, gồm bảng `notifications` §3.2), §7 (API), §8.1; [02](02-rules.md) R-80…R-82; [06](06-gap.md) GAP-14…GAP-16, GAP-21, GAP-22 |
+| Thứ tự | (1) **Sáng thứ Tư 9/12:** viết tay `sharedFundAbi` từ [03](03-contract.md) §7–§9, PR nhỏ, người điều phối gộp trước 12:00 để S4 dùng ngay. (2) Sửa `deploy-local.ts`: `sourceHash` trên cả ba bytecode, triển khai tUSD, `TreasuryFactory`, `SharedFundFactory` trong một lượt, ghi `sharedFactoryAddress` và `sharedFactoryHash` vào `deployments/local.json`; `demo.mjs` đặt `SHARED_FACTORY_ADDRESS` ([05](05-app.md) §2.2). (3) Hai xưởng trong `chain.ts`, `/config`, `FALLBACK_MODE`. (4) Nhận ra loại két bằng `sharedFundVersion()`. (5) Indexer giải mã **mọi** event `SharedFund` (F20). (6) Relayer chỉ cho quỹ cũ (R-74). (7) Luồng yêu cầu chi nhận `SharedFund` (R-76). (8) Loại quỹ. (9) Thông báo O16: sinh N-01, N-03, N-04, N-08 khi mở danh sách, không có job chạy nền ([05](05-app.md) §3.2). (10) Ở Mốc 2: thay ABI viết tay bằng ABI thật, so khác biệt. (11) T-73 sau khi có két thật. Tầng 2: B6, M1, M2, lịch sử cho người ngoài |
+| Xong khi | `pnpm --filter @dfund/backend test`, `pnpm --filter @dfund/shared test` qua; `pnpm test:local` (smoke) qua ở bàn tích hợp; T-73 qua ([03](03-contract.md) §11); tạo được một quỹ `SharedFund` qua bản nháp, indexer ghi đủ event của nó; `/config` và `GET /notifications` trả đúng theo [05](05-app.md) |
+| Phụ thuộc | Viết tay ABI theo [03](03-contract.md) nên không chờ S1. Cần két thật của S1 để chạy thử đầu-cuối và T-73 (sau Mốc 2) |
+| Ước lượng | Tầng 1: ABI viết tay, hai xưởng, `/config` 3 giờ; `deploy-local.ts` 1,5 giờ; indexer 4 giờ; nhận loại két 2 giờ; relayer, yêu cầu chi 2 giờ; loại quỹ 2 giờ; thông báo O16 4 giờ; T-73 0,5 giờ. Tổng khoảng 19 giờ. Tầng 2: phần máy chủ của B6 3–4 giờ, M1 + M2 4 giờ, lịch sử cho người ngoài 0,5–1 giờ |
+| Nếu trễ | Tầng 1 cắt theo §6.1 mục 10: bỏ N-08, rồi N-01; giữ N-03, N-04. KHÔNG bỏ hai xưởng, indexer, nhận loại két, `deploy-local.ts` |
 
 ### S4 — Màn hình
 
 | Mục | Nội dung |
 |---|---|
 | Worktree, nhánh | `../DFund-s4`, `feat/web-shared-fund-screens` |
-| Mục tiêu | Các màn hình ở [05](05-app.md) cho quỹ `SharedFund`, giữ màn hình quỹ cũ chạy được (phao). Loại quỹ và bộ màu. Thành phần UI dùng chung theo `dfund-gardens-ui.html` |
+| Tầng | Tầng 1: luồng demo chính, B5, 3 loại quỹ demo, chuông O16, đồng hồ đếm ngược. Tầng 2: B6 (phần giao diện), M1, M2, L1 phần 2, R-73, chế độ tối, lưới thẻ, lịch sử cho người ngoài, chăm chút |
+| Mục tiêu | Các màn hình ở [05](05-app.md) cho quỹ `SharedFund`, giữ màn hình quỹ cũ chạy được (phao). Loại quỹ và bộ màu. Thành phần UI dùng chung theo `dfund-gardens-ui.html`. Chuông thông báo |
 | Được sửa | Các file của S4 ở §3 |
-| Dựa vào | [05](05-app.md) toàn bộ; [03](03-contract.md) §4.1 (ánh xạ trạng thái), §5.3 (`previewExit`), §7 (hàm), §9 (thông điệp lỗi); [02](02-rules.md) R-26, R-65, R-72, R-73, R-75 |
-| Thứ tự | (1) Thành phần dùng chung và bộ màu. (2) Màn hình đọc dữ liệu từ ABI viết tay của S3, thử trên chuỗi trống của worktree sau khi S1 có bản build. (3) Tạo quỹ: câu hỏi chọn mẫu, chọn loại quỹ, chính sách gợi ý. (4) Trang quỹ: hai ngăn, phần của bạn, góp, ủng hộ, rời quỹ. (5) Đề xuất, bỏ phiếu, phủ quyết, đồng hồ đếm ngược, thực thi, giải thể, nhận phần. (6) Chặn kiểm chứng tự động cho `SharedFund` (R-75): ẩn nút ở trang quỹ; trang `/audit` gọi `sharedFundVersion()` và hiện "Chưa hỗ trợ"; danh sách chọn quỹ đánh dấu quỹ `SharedFund`. (7) M1, M2 |
+| Dựa vào | [05](05-app.md) toàn bộ, nhất là SC-08 (đồng hồ đếm ngược) và SC-14 (chuông); [03](03-contract.md) §4.1 (ánh xạ trạng thái), §5.3 (`previewExit`), §7 (hàm), §9 (thông điệp lỗi); [02](02-rules.md) R-26, R-65, R-72, R-73, R-75, R-80…R-82 |
+| Thứ tự | (1) Thành phần dùng chung và bộ màu cho 3 loại quỹ demo. (2) Màn hình đọc dữ liệu từ ABI viết tay của S3, thử trên chuỗi trống của worktree sau khi S1 có bản build. (3) Tạo quỹ: câu hỏi chọn mẫu, chọn loại quỹ, chính sách gợi ý. (4) Trang quỹ: hai ngăn, phần của bạn, góp, ủng hộ, rời quỹ. (5) Đề xuất, bỏ phiếu, phủ quyết, đồng hồ đếm ngược theo giờ thật (`Date.now()` so với `executableAt` từ két; trước khi ký đọc `state(id)` với blockTag `pending`, R-81), thực thi, giải thể, nhận phần. (6) Chặn kiểm chứng tự động cho `SharedFund` (R-75): ẩn nút ở trang quỹ; trang `/audit` hiện "Chưa hỗ trợ"; danh sách chọn quỹ đánh dấu quỹ `SharedFund`. (7) Chuông thông báo, hỏi lại mỗi 30 giây (SC-14). Tầng 2: theo thứ tự §4.2 |
 | Xong khi | `pnpm --filter @dfund/web typecheck`, `lint`, `test`, `build` qua; kịch bản [08](08-demo.md) bấm được trọn ở bàn tích hợp; quỹ CLB cũ vẫn mở, góp, bỏ phiếu được |
-| Phụ thuộc | ABI viết tay của S3 (thứ Hai); két thật của S1 (Mốc 2); `App.tsx` của S2 (rebase) |
-| Ước lượng | Tạo quỹ 4 giờ; trang quỹ và ánh xạ trạng thái 4 giờ; góp, ủng hộ, rời quỹ 4 giờ; đề xuất, giải thể, nhận phần 5 giờ; **loại quỹ và 8 bộ màu sáng/tối: 5–6 giờ**; M1, M2 3 giờ; hộp xác nhận 2 giờ; chặn `/audit` cho `SharedFund` (nút, trang, danh sách chọn) 1,5 giờ. Tổng khoảng 29 giờ |
-| Nếu trễ | Bỏ M1, M2; giảm bộ màu loại quỹ xuống 3 loại dùng trong demo. KHÔNG bỏ góp, ủng hộ, rời quỹ, đề xuất, thực thi |
+| Phụ thuộc | ABI viết tay của S3 (sáng thứ Tư 9/12); két thật của S1 (Mốc 2); `App.tsx` của S2 (rebase); API thông báo của S3 |
+| Ước lượng | Tầng 1: tạo quỹ 4 giờ; trang quỹ và ánh xạ trạng thái 4 giờ; góp, ủng hộ, rời quỹ 4 giờ; đề xuất, đếm ngược, giải thể, nhận phần 5 giờ; 3 loại quỹ demo và bộ màu sáng/tối 3 giờ; hộp xác nhận 2 giờ; chặn `/audit` cho `SharedFund` 1,5 giờ; chuông 3 giờ. Tổng khoảng 26,5 giờ. Tầng 2: §4.2 |
+| Nếu trễ | KHÔNG bỏ góp, ủng hộ, rời quỹ, đề xuất, thực thi, đồng hồ đếm ngược, B5. Tầng 2 cắt theo §6.1 |
 
 ### S5 — Dữ liệu mẫu, triển khai, tập demo
 
 | Mục | Nội dung |
 |---|---|
 | Worktree, nhánh | `../DFund-s5`, `feat/infra-demo-seed` |
-| Mục tiêu | Dữ liệu mẫu: 1–2 quỹ cho mỗi loại, tên giả. B1: triển khai `SharedFundFactory` lên Base Sepolia, tạo một quỹ mẫu, verify mã. Tập kịch bản demo, quay video dự phòng |
+| Tầng | Tầng 1: làm mới bàn tích hợp, dữ liệu mẫu 3 loại quỹ demo, tập demo, video. Tầng 2: B1, dữ liệu mẫu 5 loại còn lại |
+| Mục tiêu | Dữ liệu mẫu: 1–2 quỹ cho mỗi loại, tên giả. Tài khoản mẫu do script seed tạo, mật khẩu nằm trong `.demo/seed/` ([04](04-wallet-auth.md) §11). Tập kịch bản demo, quay video dự phòng. Tầng 2, B1: triển khai `SharedFundFactory` lên Base Sepolia, tạo một quỹ mẫu, verify mã |
 | Được sửa | `apps/backend/src/demoSeed.ts`, `apps/backend/scripts/prepare-demo-seed.ts` (sau S2), `apps/backend/scripts/deploy.ts`, `preflight.ts`, `verify-public.ts` |
-| Dựa vào | [05](05-app.md) (loại quỹ, dữ liệu mẫu); [08](08-demo.md); [06](06-gap.md) GAP-20 |
+| Dựa vào | [05](05-app.md) §4.4 (dữ liệu mẫu); [04](04-wallet-auth.md) §11 (làm mới); [08](08-demo.md); [06](06-gap.md) GAP-20 |
 | Luật riêng | Chỉ testnet và máy cục bộ. KHÔNG BAO GIỜ triển khai lên mainnet. Không ghi khóa thật vào repo. Tên quỹ mẫu không dùng tên trường hay tổ chức có thật |
-| Xong khi | Bàn tích hợp có dữ liệu mẫu đủ loại; kịch bản [08](08-demo.md) chạy trọn hai lần liên tiếp; B1 có địa chỉ xưởng và link explorer đã verify, hoặc ghi rõ "chưa làm"; video dự phòng đã quay |
-| Phụ thuộc | S1 (Mốc 2) cho B1; S3 cho loại quỹ; S2 cho chỗ ghi `password_hash` |
-| Ước lượng | Dữ liệu mẫu theo loại 3 giờ; B1 4 giờ; tập demo 4 giờ; video 1 giờ. Tổng khoảng 12 giờ |
-| Nếu trễ | Bỏ B1 (Nên có), ghi rõ trong slide giới hạn |
+| Xong khi | Bàn tích hợp có dữ liệu mẫu cho các loại quỹ của tầng đang làm; kịch bản [08](08-demo.md) chạy trọn hai lần liên tiếp; video dự phòng đã quay. Tầng 2: B1 có địa chỉ xưởng và link explorer đã verify, hoặc ghi rõ "chưa làm" |
+| Phụ thuộc | S2 cho chỗ ghi `password_hash`; S3 cho loại quỹ và `deploy-local.ts`; S1 (Mốc 2) cho quỹ `SharedFund` mẫu và B1 |
+| Ước lượng | Tầng 1: làm mới và dữ liệu mẫu 3 loại 3 giờ; tập demo 4 giờ; video 1 giờ. Tổng khoảng 8 giờ. Tầng 2: B1 4 giờ; dữ liệu mẫu 5 loại còn lại 2 giờ |
+| Nếu trễ | Bỏ B1 theo §6.1 mục 9, ghi rõ trong slide giới hạn. KHÔNG bỏ tập demo |
 
-### Tổng ước lượng và người phụ trách (CHỜ CHỐT O10)
+### Người điều phối (O10)
 
-Cộng các luồng được khoảng 100 giờ. Hai người làm 4 ngày, mỗi ngày khoảng 10 giờ, được khoảng 80 giờ. Phần thiếu trông vào AI làm nhanh hơn ước lượng, và vào luật cắt. Vì vậy thứ tự mức ưu tiên là thật, không phải hình thức.
+Người giữ thiết kế làm cả năm luồng. Người điều phối KHÔNG viết code trong session. Việc của người điều phối:
 
-Đề xuất chia người:
-- **Người giữ code demo:** S1 (đường găng, cần trọn sự chú ý) và S5 (hiểu hạ tầng demo hiện có).
-- **Người giữ thiết kế:** S2, S3, S4. Đây là ba luồng làm theo đặc tả trong bộ này. Người này cũng đọc test của S1 đối chiếu [03](03-contract.md) §11, chỉ đọc, không sửa `contracts/`.
+1. Tạo worktree (§2.2), đưa phiếu cho session, mở session theo lịch §8.
+2. Đọc mỗi PR trước khi merge: test có output thật, khớp chỗ nối ở 03/04/05, tự giải thích được (§7).
+3. Merge theo thứ tự ở §3. Báo các session bị ảnh hưởng rebase.
+4. Ở mỗi mốc, quyết cắt theo §6.1.
+5. Sửa tài liệu khi session báo chỗ nối sai (§2.1 luật 6).
 
-Phương án khác: người giữ code demo làm S1 + S3 (cùng hiểu code máy chủ), người giữ thiết kế làm S2 + S4 + S5. Hai thành viên chốt.
+Nếu người giữ code demo giúp được, chia lại sau. Đề xuất: người đó nhận S5 (hiểu hạ tầng demo hiện có), hoặc đọc PR của S1 đối chiếu [03](03-contract.md) §11.
 
 ---
 
 ## 6. Luật dừng và chế độ phao
 
 **Luật dừng.**
-- Tới một mốc mà việc nào chưa xong thì **bỏ việc đó**, hoặc quay về tag gần nhất. Không cố gượng qua mốc.
+- Tới một mốc mà việc nào chưa xong thì **cắt việc đó theo §6.1**, hoặc quay về tag gần nhất. Không cố gượng qua mốc.
 - Luồng CLB cũ là phao (D5): nó luôn chạy, vì két cũ không bị sửa.
 
-**Sao lưu trước việc rủi ro.** Trước mỗi việc dưới đây, sao lưu `.demo/` của bàn tích hợp vào một thư mục **nằm trong** `.demo/`, ghi ngày giờ vào tên, ví dụ `.demo/backups/2026-12-08-1400/`. Chép mọi thứ trong `.demo/` trừ chính thư mục `backups/`. KHÔNG ĐƯỢC đặt bản sao lưu cạnh `.demo/` (ví dụ `.demo-0812/`): git chỉ bỏ qua đúng `.demo/` (`.gitignore:12`), mà bản sao lưu chứa dữ liệu nhạy cảm (mật khẩu tài khoản mẫu ở `.demo/seed/`, `authKey` thô trước A2; [04](04-wallet-auth.md) §2.4). KHÔNG ĐƯỢC chia sẻ hay commit bản sao lưu:
-- lần đầu chạy code A2 (chuyển dạng băm mật khẩu);
-- lần đầu chạy `deploy-shared-local.ts`;
-- Mốc 4.
+**Sao lưu trước việc rủi ro.** Trước mỗi việc dưới đây, sao lưu `.demo/` của bàn tích hợp vào một thư mục **nằm trong** `.demo/`, ghi ngày giờ vào tên, ví dụ `.demo/backups/2026-12-09-1400/`. Chép mọi thứ trong `.demo/` trừ chính thư mục `backups/`. KHÔNG ĐƯỢC đặt bản sao lưu cạnh `.demo/` (ví dụ `.demo-0912/`): git chỉ bỏ qua đúng `.demo/` (`.gitignore:12`), mà bản sao lưu chứa dữ liệu nhạy cảm (mật khẩu tài khoản mẫu ở `.demo/seed/`, `authKey` thô trước A2; [04](04-wallet-auth.md) §2.4). KHÔNG ĐƯỢC chia sẻ hay commit bản sao lưu:
+- mỗi lần chạy `pnpm demo:reset` (§2.3);
+- lần đầu chạy code A2;
+- Mốc 3, Mốc 4, Mốc 5.
 
-**Quay video dự phòng.** Quay một lần trọn luồng hiện có trước khi gộp thay đổi lớn đầu tiên. Quay lại sau Mốc 3.
+**Quay video dự phòng.** Quay một lần trọn luồng hiện có trước khi gộp thay đổi lớn đầu tiên. Quay lại sau Mốc 3, và sau Mốc 5.
 
 **Quyết định chế độ phao.**
-1. **Tối thứ Tư (Mốc 3):** chạy kịch bản [08](08-demo.md) trên `SharedFund` ở bàn tích hợp. Ghi lại lỗi nếu có.
-2. **Ở Mốc 4 (thứ Năm):** chạy lại hai lần liên tiếp, từ bản sẽ demo.
+1. **Mốc 3 (thứ Sáu 11/12, 21:00):** chạy kịch bản [08](08-demo.md) trên `SharedFund` ở bàn tích hợp. Ghi lại lỗi nếu có.
+2. **Mốc 5 (thứ Hai 14/12, 21:00):** chạy lại hai lần liên tiếp, từ bản sẽ demo.
    - Cả hai lần trọn, không lỗi: **không bật** phao. Vẫn chuẩn bị sẵn một quỹ CLB cũ ([README](README.md) §4, lớp 1).
-   - Một lần hỏng: đặt `FALLBACK_MODE=1` ([05](05-app.md)), tập kịch bản bằng luồng CLB cũ, và chỉ trình bày phần `SharedFund` đã chạy được.
+   - Một lần hỏng: đặt `FALLBACK_MODE=1` ([05](05-app.md) §2.7), tập kịch bản bằng luồng CLB cũ, và chỉ trình bày phần `SharedFund` đã chạy được.
 3. **Trong lúc demo:** một bước trên `SharedFund` hỏng thì chuyển sang quỹ CLB cũ đã chuẩn bị, không khởi động lại.
+
+### 6.1 Danh sách cắt có thứ tự
+
+Tới mốc mà chưa kịp thì cắt **từ mục 1 trở xuống**. Không nhảy cóc: chưa cắt mục trên thì không cắt mục dưới.
+
+| Thứ tự | Cắt gì | Tầng | Ghi chú |
+|---|---|---|---|
+| 1 | Toàn bộ tầng 3 (email, Google) | 3 | — |
+| 2 | A6: tạo tài khoản chỉ bằng MetaMask | 2 | — |
+| 3 | Chăm chút giao diện, chế độ tối, lưới thẻ cộng đồng, lịch sử cho người ngoài | 2 | — |
+| 4 | Cảnh báo R-73 | 2 | Nói miệng khi demo |
+| 5 | L1 còn 3 loại quỹ dùng trong demo | 2 | 5 loại còn lại để trống |
+| 6 | M1, M2 | 2 | — |
+| 7 | B6: `/audit` cho `SharedFund` | 2 | Giữ "Chưa hỗ trợ" (R-75) |
+| 8 | A5, rồi A3 (MetaMask) | 2 | A4 (xuất chìa) vẫn chứng minh được "chìa là của bạn" |
+| 9 | B1 Base Sepolia | 2 | Ghi rõ "chưa làm" trong slide giới hạn |
+| 10 | Trong chuông O16: bỏ N-08, rồi N-01. Giữ N-03, N-04 | 1 | N-04 nối với đồng hồ đếm ngược trong cảnh demo |
+| 11 | K5: hạn thực thi | 1 | **Chỉ trước Mốc 2** (đổi két) |
+| 12 | O2 chuyển sang phương án (b) ([03](03-contract.md) §6) | 1 | **Chỉ trước Mốc 2** (đổi két) |
+| 13 | K6: giải thể | 1 | Trước Mốc 2: bỏ khỏi két. Sau Mốc 2: chỉ ẩn trên giao diện |
+| 14 | Bật `FALLBACK_MODE=1` | — | Cách cuối cùng, quyết ở Mốc 5 (§6) |
+
+**KHÔNG ĐƯỢC cắt:** luồng demo chính ở [08](08-demo.md); K1–K4; A2; B2–B5, gồm cả Slither và Aderyn; đồng hồ đếm ngược.
 
 ---
 
@@ -217,12 +297,23 @@ Mô tả PR ghi rõ: đã kiểm gì, chưa kiểm gì, cách kiểm lại. Nhá
 
 ## 8. Lịch theo ngày
 
-| Ngày | S1 két | S2 ví | S3 máy chủ | S4 màn hình | S5 dữ liệu, demo |
-|---|---|---|---|---|---|
-| **Thứ Hai 7/12** | Mốc 0, Mốc 1. Giờ đầu: khung két và đo T-74. Test ca lỗi T-01…T-41 | Mật mã trình duyệt; `/auth/salt`; thử mở hộp chìa cũ | ABI viết tay (gộp sớm); `deploy-shared-local.ts`; hai xưởng; `/config` | Thành phần dùng chung, bộ màu; khung trang quỹ theo ABI viết tay | Quay video dự phòng; thiết kế quỹ mẫu theo loại; kiểm script B1 (`deploy:check`) |
-| **Thứ Ba 8/12** | Két qua T-01…T-69, T-75…T-77; **đo lại T-74**; gửi ABI → **Mốc 2 tối nay** | Đăng ký, đăng nhập, mở khóa đầu-cuối; chuyển dạng băm (sao lưu trước) | Indexer event mới; nhận loại két; relayer chỉ cho quỹ cũ; ABI thật ở Mốc 2 | Tạo quỹ (mẫu, loại, chính sách); góp, ủng hộ, rời quỹ | Dữ liệu mẫu theo loại (sau S2 gộp `demoSeed.ts`) |
-| **Thứ Tư 9/12** | Bất biến T-70, T-71; gas (B2); Slither (B3); độ phủ | Xuất chìa (A4); test đầu-cuối A2; sửa lỗi | Yêu cầu chi cho `SharedFund`; loại quỹ; M1, M2 | Đề xuất, phủ quyết, đếm ngược, thực thi, giải thể, nhận phần; chặn `/audit` cho két mới; M1, M2 | B1 lên Base Sepolia; tập demo lần 1 → **Mốc 3 tối nay** |
-| **Thứ Năm 10/12** | Sửa lỗi; chỉ sửa két nếu là lỗi chặn demo, và cả hai thành viên đồng ý | Sửa lỗi | `/audit` cho két mới nếu dư sức; sửa lỗi | Thêm nếu dư sức (§4); sửa lỗi | Tập hai lần liên tiếp → **Mốc 4**; quay lại video; đặt tag |
-| **Thứ Sáu 11/12** | Demo | | | | |
+Mỗi ô là việc của một session trong ngày đó. Ô trống là session đó không chạy. Cột cuối là các **điểm dừng** của người điều phối: lúc đó các session đang chờ đọc dừng lại, người điều phối đọc, gộp, và báo rebase.
 
-Sửa két sau Mốc 2 làm đổi ABI. Nếu buộc phải sửa, S3 và S4 PHẢI biết ngay và kiểm lại.
+| Ngày | S1 két | S2 ví | S3 máy chủ | S4 màn hình | S5 dữ liệu, demo | Người điều phối: dừng để đọc, gộp |
+|---|---|---|---|---|---|---|
+| **Thứ Ba 8/12** | | | | | | Mốc 0 xong. Hoàn tất tài liệu, gửi [decisions.html](decisions.html) cho người giữ code demo. Chờ trả lời để qua Mốc 1. Quay video dự phòng của luồng hiện có |
+| **Thứ Tư 9/12** | Mốc 1. Giờ đầu: khung két và đo T-74. Test ca lỗi T-01…T-41 | Mật mã trình duyệt; `/auth/salt`; tạo và mở hộp chìa | ABI viết tay (gộp trước 12:00); `deploy-local.ts`; hai xưởng; `/config` | Từ 13:00, sau khi có ABI viết tay: thành phần dùng chung, bộ màu 3 loại demo, khung trang quỹ | | 10:00 đọc khung két và số T-74. 12:00 gộp ABI viết tay của S3. 18:00 đọc test ca lỗi của S1 đối chiếu [03](03-contract.md) §11. 21:00 tổng kết ngày |
+| **Thứ Năm 10/12** | Két qua T-01…T-69, T-75…T-77; **đo lại T-74**; gửi ABI → **Mốc 2, 21:00** | Đăng ký, đăng nhập, mở khóa đầu-cuối; A4 xuất chìa. Gộp | Indexer event mới; nhận loại két; relayer chỉ cho quỹ cũ; máy chủ thông báo O16 | Tạo quỹ (mẫu, loại, chính sách); góp, ủng hộ, rời quỹ. Rebase sau khi S2 gộp `App.tsx` | | 12:00 đọc và gộp S2 (trước S4). 18:00 đọc mã két. **21:00 Mốc 2:** gộp S1; S3 thay ABI viết tay bằng ABI thật; quyết mục cắt 11–13 nếu cần |
+| **Thứ Sáu 11/12** | Bất biến T-70, T-71; gas (B2); Slither và Aderyn (B3); độ phủ | | Yêu cầu chi cho `SharedFund`; loại quỹ; T-73 | Đề xuất, phủ quyết, đếm ngược, thực thi, giải thể, nhận phần; chặn `/audit` cho két mới; chuông O16 | Sao lưu, `demo:reset`, dữ liệu mẫu 3 loại demo; tập demo lần 1 | 12:00 gộp S3; làm mới bàn tích hợp. 18:00 gộp S4. **21:00 Mốc 3:** chạy kịch bản [08](08-demo.md); cắt theo §6.1 nếu cần; quay lại video |
+| **Thứ Bảy 12/12** | Chỉ sửa két nếu là lỗi chặn demo, và cả hai thành viên đồng ý | A3, rồi A5 | B6 phần máy chủ; M1, M2 phần máy chủ | B6 phần giao diện; M1, M2; L1 phần 2 | B1 lên Base Sepolia; dữ liệu mẫu 5 loại còn lại | 12:00 và 18:00 đọc, gộp từng PR tầng 2 xong. 21:00 tổng kết ngày |
+| **Chủ nhật 13/12** | | A6 (làm cuối) | Lịch sử cho người ngoài; sửa lỗi | R-73; chế độ tối; lưới thẻ cộng đồng; chăm chút (tối đa 4 giờ) | Tập demo lần 2 | 18:00 gộp phần còn lại. **21:00 Mốc 4:** cắt theo §6.1; quyết có làm tầng 3 không |
+| **Thứ Hai 14/12** | | | Tầng 3 nếu đủ điều kiện (§4.3); sửa lỗi | Sửa lỗi | Tập demo hai lần liên tiếp; quay lại video | Sáng: viết ADR tầng 3 nếu làm. Chiều: chỉ gộp sửa lỗi. **21:00 Mốc 5:** tag `demo-1512-rc`; quyết phao. Ngay sau đó: tạo QD1 ([08](08-demo.md) §2) |
+| **Thứ Ba 15/12** | Demo | | | | | |
+
+Sửa két sau Mốc 2 làm đổi ABI. Nếu buộc phải sửa, người điều phối PHẢI báo S3 và S4 ngay để kiểm lại.
+
+---
+
+## 9. Việc tài liệu sau khi code chạy
+
+Sau demo, trước khi gộp `demo` vào `main` (D10), người điều phối viết **một ADR đưa các quyết định O1–O16 vào `docs/` trên `main`**, kèm sửa các BR-, INV- liên quan (ví dụ BR-23, INV-39 theo O15; `45` theo O16). Sau bước này chỉ còn **một bộ luật**: `docs/` trên `main`. Chi tiết và thứ tự: [06](06-gap.md) §4 dòng 7.

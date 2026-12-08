@@ -3,7 +3,7 @@
 | Thuộc tính | Giá trị |
 |---|---|
 | Trạng thái | Bản nháp. Chỗ nối (§3, §4, §7, §8, §9) PHẢI chốt trước khi luồng S1, S3, S4 bắt đầu, và **khóa ABI tối thứ Ba 8/12** ([07](07-plan.md)). Sau mốc đó, đổi chỗ nối cần cả hai thành viên đồng ý |
-| Điểm CHỜ CHỐT dùng ở đây | O2 (§6), O3 (§1), O4 (§7.9), O6 (§2), O7 (§7.6) |
+| Điểm đã chốt dùng ở đây | O2 (§6), O3 (§1), O4 (§7.8), O6 (§2), O7 (§7.6), O15 (§5.1) |
 | Liên quan | [02 Luật nghiệp vụ](02-rules.md) (luật `R-`), [05 App](05-app.md) (máy chủ, giao diện), [06 Bảng chỗ lệch](06-gap.md) §3 (so với `main`), [07 Kế hoạch](07-plan.md) (ai làm) |
 | Nguồn trên `main` | `main:docs/onchain/30-contract-spec.md`, `31-state-machines.md`, `32-share-accounting.md`, `33-events-and-errors.md`, `34-invariants.md` |
 
@@ -18,14 +18,14 @@ Tài liệu này mô tả két mới `SharedFund` và xưởng `SharedFundFactor
 
 ## 1. Két mới hay sửa két cũ (O3)
 
-**CHỜ CHỐT O3.** Đề xuất: **két mới** `SharedFund` đặt cạnh két cũ.
+**ĐÃ CHỐT O3:** **két mới** `SharedFund` đặt cạnh két cũ.
 
 ### 1.1 Hai phương án
 
-| | Phương án 1: sửa két cũ | Phương án 2: két mới (đề xuất) |
+| | Phương án 1: sửa két cũ | Phương án 2: két mới (đã chốt) |
 |---|---|---|
 | Làm gì | Sửa `CommunityFund.sol` và các hàm ghi đè trong `CommunityTreasury.sol` (`contribute` `:28`, `shareOf` `:36`, `leave` `:40`, `_removeMember` `:54`, `_replaceMember` `:73`) | Thêm hai file mới `contracts/src/SharedFund.sol`, `contracts/src/SharedFundFactory.sol`. Ba file két cũ giữ nguyên từng dòng |
-| tUSD và dữ liệu mẫu | Đổi sang tUSD mới (xem §1.2). 100 tài khoản mẫu (`apps/backend/scripts/prepare-demo-seed.ts:30`) có số dư 0 ở tUSD mới | Dùng lại tUSD đang chạy. Số dư mẫu giữ nguyên |
+| tUSD và dữ liệu mẫu | Sau O5 (làm mới hoàn toàn) như nhau ở hai phương án: chuỗi, CSDL và dữ liệu mẫu tạo lại từ đầu | tUSD, `TreasuryFactory`, `SharedFundFactory` triển khai cùng một lượt; dữ liệu mẫu tạo lại bằng script seed ([05](05-app.md) §2.2) |
 | Test cũ | Khoảng 27 lệnh `execute` trong test giả định không có thời gian chờ sẽ vỡ (F11): `CommunityFund.t.sol` 22, `CommunityTreasury.t.sol` 3, `TreasuryWorkflow.t.sol` 2, không file nào gọi `queue` | 73 test cũ (8 bộ) giữ nguyên làm cổng hồi quy. Đã chạy ngày 7/12: 73 passed, 0 failed |
 | Phao (D5) | Mất lớp 2: không còn cách tạo quỹ CLB kiểu cũ | Giữ cả hai lớp ([README](README.md) §4) |
 | Chi phí thêm | Khoảng 0,5–1 ngày công so với phương án 2: viết lại các hàm ghi đè trong `CommunityTreasury` (0,25–0,5 ngày), chỉnh script triển khai và dữ liệu mẫu (vài giờ) | Một ABI thứ hai trong `packages/shared`; máy chủ nhận hai xưởng (§1.3). Ước lượng thô 0,5 ngày, tính trong S3 |
@@ -34,27 +34,27 @@ Phần còn lại tốn công như nhau ở hai phương án: công thức đơn
 
 **Mã đã triển khai không đổi được.** Sửa file `.sol` không làm thay đổi các quỹ đã nằm trên chuỗi. Sáu quỹ mẫu vẫn chạy mã cũ dù chọn phương án nào. Vì vậy, muốn quỹ cũ còn dùng được, app vẫn phải hiểu hai loại két, kể cả ở phương án 1.
 
-### 1.2 Bằng chứng: vì sao sửa két cũ làm đổi tUSD
+### 1.2 Script triển khai và `sourceHash`
 
-1. Script triển khai tính `sourceHash` từ bytecode của `TreasuryTestUSD` và `TreasuryFactory` (`apps/backend/scripts/deploy-local.ts:21`). Bytecode của xưởng chứa nguyên bytecode của `CommunityTreasury`, nên chứa cả `CommunityFund` (ghi chú ở `:20`).
+1. Hôm nay script triển khai tính `sourceHash` từ bytecode của `TreasuryTestUSD` và `TreasuryFactory` (`apps/backend/scripts/deploy-local.ts:21`). Bytecode của xưởng chứa nguyên bytecode của `CommunityTreasury`, nên chứa cả `CommunityFund` (ghi chú ở `:20`).
 2. Nếu `sourceHash` khớp lần trước, script dùng lại xưởng cũ và dừng (`:32–34`).
-3. Nếu khác, script triển khai **một tUSD mới** (`:38`), một xưởng mới (`:50`), rồi ghi đè `deployments/local.json` (`:59–73`).
-4. Thêm hai file mới không thay đổi bytecode của `TreasuryFactory`, vì xưởng cũ không import chúng. Vì vậy `sourceHash` không đổi. Điều này **chưa kiểm** bằng cách chạy; T-73 (§11) kiểm nó.
+3. Nếu khác, script triển khai **một tUSD mới** (`:38`) và một xưởng mới (`:50`) **cạnh dữ liệu cũ**, rồi ghi đè `deployments/local.json` (`:59–73`).
+
+Sau ĐÃ CHỐT O5, bước 3 không còn được dùng: chuỗi và CSDL luôn được làm mới cùng nhau. Script PHẢI tính `sourceHash` trên cả ba contract, và khi `sourceHash` khác thì dừng, nhắc sao lưu rồi `pnpm demo:reset` ([05](05-app.md) §2.2). T-73 (§11) kiểm việc này.
 
 ### 1.3 Việc kèm theo phương án 2 (A1 trong yêu cầu của người dùng)
 
-- Triển khai `SharedFundFactory` **một lần**, với `token` = tUSD đang chạy (`tokenAddress` trong `deployments/local.json`).
-- Lưu địa chỉ xưởng mới ở **một file riêng**, không ghi vào `deployments/local.json`, vì script cũ ghi đè file đó khi `sourceHash` đổi. Tên file, tên biến môi trường và cách `/config` trả hai địa chỉ: [05](05-app.md).
+- Triển khai `SharedFundFactory` **cùng lượt** với tUSD và `TreasuryFactory`, với `token` = tUSD vừa triển khai. Ghi địa chỉ vào cùng `deployments/local.json`, trường `sharedFactoryAddress` ([05](05-app.md) §2.2).
+- Tên biến môi trường và cách `/config` trả hai địa chỉ: [05](05-app.md).
 - Máy chủ hôm nay chỉ nhận một xưởng. `factoryAddress()` đọc `FACTORY_ADDRESS` (`apps/backend/src/chain.ts:11–14`). `verifyFundDeployment` từ chối giao dịch không gửi tới đúng xưởng đó (`:32`). `/config` trả một địa chỉ (`apps/backend/src/index.ts:67–72`). S3 PHẢI nhận cả hai xưởng: xưởng mới để tạo quỹ, xưởng cũ để đọc quỹ cũ và cho chế độ phao.
 - Chỗ nối phía két giúp việc này rẻ: `SharedFundFactory.createFund` có **cùng chữ ký** với `TreasuryFactory.createFund`, và `FundCreated` có **cùng chữ ký** (§7.1, §8). Các hàm đọc mà `verifyFundDeployment` gọi (`name`, `members`, `threshold`, `votingDuration`, `token`, `policy`; `chain.ts:49–78`) giữ nguyên tên và kiểu trả về.
 
-**Nếu chốt phương án 1:** danh sách hàm, event và lỗi ở §7–§9 vẫn dùng được cho `CommunityFund` sửa tại chỗ. Thêm việc: tài trợ lại tUSD mới cho dữ liệu mẫu; sửa khoảng 27 lệnh `execute` trong test; app vẫn cần ABI cũ để đọc quỹ đã triển khai.
 
 ---
 
 ## 2. Tham số quỹ (O6)
 
-**CHỜ CHỐT O6.** Đề xuất: bỏ lựa chọn "không chờ"; thời gian chờ 60 giây–14 ngày; hạn thực thi cố định 7 ngày; quỹ demo chờ 1–2 phút.
+**ĐÃ CHỐT O6:** bỏ lựa chọn "không chờ"; thời gian chờ 60 giây–14 ngày; hạn thực thi cố định 7 ngày; quỹ demo chờ 1–2 phút.
 
 ### 2.1 Tham số khi tạo quỹ (`createFund`)
 
@@ -105,7 +105,6 @@ Ba mức, tính theo số thành viên `N`. Thời gian chờ khớp `main:docs/
 
 Khác hôm nay: mức "Đơn giản" của code cũ là không chờ (`packages/shared/src/format.ts:187` trả `NO_POLICY`, `timelock: 0` ở `:102`). Bản nháp tạo quỹ mặc định `timelock = 0` (`apps/backend/src/drafts.ts:51`). Với `SharedFund`, cả hai PHẢI đổi, vì két từ chối `timelock < 60`. Mẫu Nhóm bạn và CLB gợi ý mức nào: [05](05-app.md).
 
-**Nếu O6 chốt khác** (ví dụ cho phép không chờ): `validPolicy` cho `timelock = 0`; trạng thái `Timelocked` bị bỏ qua; bất biến INV-33 (§10) không còn. Đây là thay đổi chỗ nối, PHẢI xong trước mốc khóa ABI.
 
 ---
 
@@ -262,14 +261,14 @@ Lấy từ `main:docs/onchain/32` §2–§4. Ký hiệu trước thao tác: `B` 
 | **Đặt lại** (đầu `contribute`, R-25) | Nếu `S > 0` và (`MC = 0` hoặc `S > MC × MAX_SHARES_PER_UNIT`): mọi `sharesOf[m] ← 0`, `S ← 0`, `MC ← 0`; phát `SharesReset(S cũ, MC cũ)`. Vòng lặp tối đa 20 thành viên | — |
 | **Góp** `x` (R-20) | `s = x × INITIAL_SHARES_PER_UNIT` nếu `S = 0`; ngược lại `s = mulDiv(x, S, MC)`. Yêu cầu `s > 0`. Rồi `sharesOf[m] += s`, `S += s`, `MC += x` | **Xuống**: người góp không nhận dư |
 | **Ủng hộ** `x` (R-21) | Không đổi `MC`, `S`, `k` của ai. `totalDonated += x` | — |
-| **Chi** `y` (R-23, **CHỜ CHỐT O15**), yêu cầu `y ≤ B`; `CP = B − MC` trước khi chi | **(a)** theo tỷ lệ hai ngăn (BR-23): `mp = (B = 0) ? 0 : mulDiv(y, MC, B, Ceil)`; `mp ← min(mp, MC)`. **(b)** ngăn chung trước (**đề xuất**): `mp = (y > CP) ? y − CP : 0`; vì `y ≤ B = MC + CP` nên luôn có `mp ≤ MC`. Cả hai: `MC −= mp` | (a) **Lên**: thành viên gánh phần làm tròn, ngăn chung không gánh thay. (b) Không làm tròn: phép trừ đúng |
+| **Chi** `y` (R-23, ĐÃ CHỐT O15: ngăn chung trước), yêu cầu `y ≤ B`; `CP = B − MC` trước khi chi | `mp = (y > CP) ? y − CP : 0`; vì `y ≤ B = MC + CP` nên luôn có `mp ≤ MC`. Rồi `MC −= mp` | Không làm tròn: phép trừ đúng |
 | **Rời / bị loại** (R-24, R-50, R-51) | `p = (k = S) ? MC : mulDiv(k, MC, S)`; `sharesOf[m] ← 0`; `S −= k`; `MC −= p` | **Xuống**. Người giữ cuối cùng (`k = S`) nhận hết `MC` |
 | **Thay ví** (R-13) | `sharesOf[mới] ← sharesOf[cũ]`, `contributedBy[mới] ← contributedBy[cũ]`, xóa ở ví cũ. `S`, `MC` không đổi | — |
 | **Nhận phần sau giải thể** (R-54, phương án (a) ở §6) | Nếu `N = 1`: `p = B`. Ngược lại: `p = (k = S) ? MC : mulDiv(k, MC, S)`. Rồi `sharesOf[m] ← 0`, `S −= k`, `MC −= min(p, MC)` | **Xuống**. Người nhận cuối cùng lấy hết số dư còn lại, kể cả tiền gửi thẳng tới sau khi đóng |
 
 Mọi phần làm tròn đều có lợi cho quỹ. Phần dư nằm lại và người cuối cùng nhận hết (`main:docs/onchain/32` §6 T7).
 
-**O15 PHẢI chốt trước Mốc 2** (khóa ABI, tối thứ Ba 8/12, [07](07-plan.md) §1). Hai phương án có cùng chữ ký hàm, cùng event, cùng lỗi; chỉ khác dòng "Chi" ở trên, INV-39 và kết quả mong đợi của T-61, T-75, T-76, T-77. Khi không có tiền ủng hộ (`CP = 0`) hai phương án cho cùng kết quả (V1, V4). Phương án (b) khác BR-23 của `main` ([06](06-gap.md) GAP-28). Ví dụ vì sao đề xuất (b): [02](02-rules.md) §10.6.
+Khi không có tiền ủng hộ (`CP = 0`), `mp = y`: mọi khoản chi trừ hết vào ngăn vốn (V1, V4). Cách này khác BR-23 của `main` ([06](06-gap.md) GAP-28). Ví dụ: [02](02-rules.md) §10.6.
 
 ### 5.2 Ví dụ đối chiếu (test vector)
 
@@ -280,21 +279,19 @@ Các ví dụ dùng tài sản 0 chữ số thập phân cho dễ tính. Test th
 | Bước | B | MC | k(A) | k(B) | k(C) | S |
 |---|---|---|---|---|---|---|
 | A, B, C mỗi người góp 100 | 300 | 300 | 100·10⁶ | 100·10⁶ | 100·10⁶ | 300·10⁶ |
-| Chi 270: `mp = ⌈270·300/300⌉ = 270` | 30 | 30 | 100·10⁶ | 100·10⁶ | 100·10⁶ | 300·10⁶ |
+| Chi 270: `mp = 270 − 0 = 270` | 30 | 30 | 100·10⁶ | 100·10⁶ | 100·10⁶ | 300·10⁶ |
 | A góp 300: `s = ⌊300·300·10⁶/30⌋ = 3000·10⁶` | 330 | 330 | 3100·10⁶ | 100·10⁶ | 100·10⁶ | 3300·10⁶ |
 | B rời: `p = ⌊100·10⁶·330/3300·10⁶⌋ = 10` | 320 | 320 | 3100·10⁶ | 0 | 100·10⁶ | 3200·10⁶ |
 
 B nhận 10. Két cũ trả `330 × 100 / 600 = 55`.
 
-**V2. Ủng hộ không bị mang đi** (`main:docs/onchain/32` §7.2): A, B mỗi người góp 50 (`B = 100`, `MC = 100`). Người ngoài ủng hộ 900 (`B = 1000`, `MC = 100`, `CP = 900`). A rời nhận `p = ⌊50·10⁶·100/100·10⁶⌋ = 50`, còn `B = 950`, `MC = 50`, `CP = 900`. Quỹ chi 475:
-- (a): `mp = ⌈475·50/950⌉ = 25`, còn `MC = 25`, `CP = 450`.
-- (b): `475 ≤ 900` nên `mp = 0`, còn `MC = 50`, `CP = 425`.
+**V2. Ủng hộ không bị mang đi** (`main:docs/onchain/32` §7.2): A, B mỗi người góp 50 (`B = 100`, `MC = 100`). Người ngoài ủng hộ 900 (`B = 1000`, `MC = 100`, `CP = 900`). A rời nhận `p = ⌊50·10⁶·100/100·10⁶⌋ = 50`, còn `B = 950`, `MC = 50`, `CP = 900`. Quỹ chi 475: `475 ≤ 900` nên `mp = 0`, còn `MC = 50`, `CP = 425`.
 
 **V3. Đặt lại** (`main:docs/onchain/32` §7.3): A góp 100. Quỹ chi hết 100 (`mp = 100`, `MC = 0`). B góp 50: vì `MC = 0` nên đặt lại, phát `SharesReset`, B nhận `50·10⁶`. A rời: `k = 0 < S`, nên `p = 0`.
 
-**V4. Trừ theo tỷ lệ, không có ủng hộ** (D12, R-23; (a) và (b) cho cùng kết quả vì `CP = 0`): A góp 400, B 400, C 200 (`MC = B = 1000`, `S = 1000·10⁶`). Chi 900: `mp = ⌈900·1000/1000⌉ = 900`, còn `MC = 100`. Phần rút: A `⌊400·10⁶·100/1000·10⁶⌋ = 40`, B 40, C 20.
+**V4. Trừ theo tỷ lệ, không có ủng hộ** (D12, R-23; `CP = 0` nên `mp = y`): A góp 400, B 400, C 200 (`MC = B = 1000`, `S = 1000·10⁶`). Chi 900: `mp = 900 − 0 = 900`, còn `MC = 100`. Phần rút: A `⌊400·10⁶·100/1000·10⁶⌋ = 40`, B 40, C 20.
 
-**V5. Quỹ CLB chỉ có ủng hộ:** 3 người duyệt, không ai góp (`S = 0`, `MC = 0`). 40 người ủng hộ, mỗi người 250 (`B = CP = 10.000`). Chi 3.000: `mp = 0` ở cả (a) (vì `MC = 0`) lẫn (b) (vì `3.000 ≤ 10.000`), nên toàn bộ trừ vào ngăn chung. Một người duyệt bị loại nhận `p = MC = 0` (R-51).
+**V5. Quỹ CLB chỉ có ủng hộ:** 3 người duyệt, không ai góp (`S = 0`, `MC = 0`). 40 người ủng hộ, mỗi người 250 (`B = CP = 10.000`). Chi 3.000: `3.000 ≤ 10.000` nên `mp = 0`, toàn bộ trừ vào ngăn chung. Một người duyệt bị loại nhận `p = MC = 0` (R-51).
 
 **V6. Giải thể, phương án (a):** `B = 100`, `MC = 40` (A có `300·10⁶`, B có `100·10⁶`), `CP = 60`. Đề xuất giải thể ghi người nhận ngăn chung là X. Khi thực thi: X nhận 60, quỹ đóng, còn `B = 40`. A nhận phần: `N = 2`, `p = ⌊300·10⁶·40/400·10⁶⌋ = 30`. B nhận phần: `N = 1`, `p = B = 10`.
 
@@ -314,21 +311,21 @@ Giao diện PHẢI lấy số "Phần của bạn nếu rời quỹ" từ `previ
 
 ## 6. Giải thể (O2)
 
-**CHỜ CHỐT O2.** Câu hỏi: khi giải thể, tiền trong ngăn chung (tiền ủng hộ) đi đâu?
+**ĐÃ CHỐT O2: phương án (a).** Khi giải thể, tiền trong ngăn chung (tiền ủng hộ) chuyển cho **một người nhận ghi sẵn trong đề xuất**. Phương án (b) chỉ còn là một mục trong danh sách cắt ([07](07-plan.md) §6.1).
 
-| | (a) Đề xuất ghi người nhận ngăn chung (**đề xuất**) | (b) Chỉ giải thể khi ngăn chung bằng 0 (dự phòng đơn giản nhất) | (c) Chia ngăn chung cho thành viên (`main:docs/onchain/32` §4.6) |
-|---|---|---|---|
-| Tạo đề xuất | `target` = người nhận ngăn chung, hợp lệ theo `validAccount` | `target = address(0)`; yêu cầu `B − MC = 0` lúc tạo, sai thì `CommonPoolNotEmpty()` | `target = address(0)` |
-| Thực thi | Chuyển `CP = B − MC` cho `target`, rồi đóng | Đóng. Ngăn chung xuất hiện sau đó (ví dụ tiền gửi thẳng) về tay người nhận phần cuối cùng | Đóng |
-| Nhận phần | Mỗi người nhận phần vốn (§5.1) | Như (a) | Mỗi người nhận phần vốn **và** phần ngăn chung theo đơn vị sở hữu; khi `S = 0` thì chia đều ngăn chung |
-| Ưu | Người ủng hộ thấy trước tiền đi đâu; mọi người bỏ phiếu trên đúng người nhận đó; thành viên không chia được tiền ủng hộ | Ít mã nhất | Khớp `main` |
-| Nhược | Thêm một tham số; người nhận có thể là chính thành viên (R-73 cảnh báo, R-L1) | Quỹ CLB phải chi hết ngăn chung bằng đề xuất chi trước khi giải thể. Tiền ủng hộ tới trong lúc đề xuất giải thể đang bỏ phiếu hoặc đang chờ thì không ai chặn được, và sau khi đóng nó về tay người nhận phần cuối cùng | Ở mẫu CLB, ban duyệt góp 0 nên `S = 0`, ngăn chung **chia đều cho ban duyệt**. Trái R-21: tiền ủng hộ không ai mang đi |
+| | (a) Đề xuất ghi người nhận ngăn chung (**đã chốt**) | (b) Chỉ giải thể khi ngăn chung bằng 0 (**chỉ khi cắt**) |
+|---|---|---|
+| Tạo đề xuất | `target` = người nhận ngăn chung, hợp lệ theo `validAccount` | `target = address(0)`; yêu cầu `B − MC = 0` lúc tạo, sai thì `CommonPoolNotEmpty()` |
+| Thực thi | Chuyển `CP = B − MC` cho `target`, rồi đóng | Đóng. Ngăn chung xuất hiện sau đó (ví dụ tiền gửi thẳng) về tay người nhận phần cuối cùng |
+| Nhận phần | Mỗi người nhận phần vốn (§5.1) | Như (a) |
+| Ưu | Người ủng hộ thấy trước tiền đi đâu; mọi người bỏ phiếu trên đúng người nhận đó; thành viên không chia được tiền ủng hộ | Ít mã nhất |
+| Nhược | Thêm một tham số; người nhận có thể là chính thành viên (R-73 cảnh báo, R-L1) | Quỹ CLB phải chi hết ngăn chung bằng đề xuất chi trước khi giải thể. Tiền ủng hộ tới trong lúc đề xuất giải thể đang bỏ phiếu hoặc đang chờ thì không ai chặn được, và sau khi đóng nó về tay người nhận phần cuối cùng |
 
-Đề xuất (a). Nếu thiếu thời gian thì dùng (b). Không nên dùng (c) cho 11/12.
+Đã bỏ phương án (c), chia ngăn chung cho thành viên (`main:docs/onchain/32` §4.6): ở mẫu CLB, ban duyệt góp 0 nên `S = 0`, và ngăn chung sẽ chia đều cho ban duyệt. Trái R-21: tiền ủng hộ không ai mang đi.
 
 Phương án (b) chỉ kiểm `CP = 0` **lúc tạo**, không kiểm lúc thực thi. Lý do: ai cũng gửi thẳng được 1 đơn vị tUSD vào két, làm `CP > 0` đúng lúc thực thi và chặn giải thể mãi mãi.
 
-**Chỗ nối dưới đây viết theo (a).** Nếu chốt (b): `target` của `Dissolve` PHẢI bằng 0, thêm lỗi `CommonPoolNotEmpty()`, `FundClosed` có `commonPoolRecipient = 0` và `commonPoolPaid = 0`. Nếu chốt (c): `target = 0`, `claim` dùng công thức `main:docs/onchain/32` §4.6.
+**Chỗ nối dưới đây viết theo (a).** Nếu phải cắt sang (b), việc đó chỉ được làm **trước Mốc 2** (khóa ABI): `target` của `Dissolve` PHẢI bằng 0, thêm lỗi `CommonPoolNotEmpty()`, `FundClosed` có `commonPoolRecipient = 0` và `commonPoolPaid = 0`.
 
 ---
 
@@ -479,7 +476,7 @@ Người đã bỏ phiếu đồng ý vẫn phủ quyết được.
 
 **`cancel(uint256 id)`**, người đề xuất (R-37): (1) `id < proposalCount` → `UnknownProposal()`; (2) `sender = proposer` → `NotProposer()`; (3) `state(id) ∈ {Active, Timelocked, Executable}` → `NotCancellable()`. Ghi `cancelled = true`. Phát `ProposalCancelled(id, sender)`.
 
-**`execute(uint256 id)`**, **bất kỳ địa chỉ nào** (R-43, **CHỜ CHỐT O7**), `nonReentrant`. Kiểm tra chung: (1) `id < proposalCount` → `UnknownProposal()`; (2) `state(id) = Executable` → `NotExecutable()`. Sau đó theo loại:
+**`execute(uint256 id)`**, **bất kỳ địa chỉ nào** (R-43, ĐÃ CHỐT O7), `nonReentrant`. Kiểm tra chung: (1) `id < proposalCount` → `UnknownProposal()`; (2) `state(id) = Executable` → `NotExecutable()`. Sau đó theo loại:
 
 | Loại | Kiểm tra lại → lỗi | Ghi trạng thái (theo thứ tự) | Event (theo thứ tự) | Gọi ra ngoài |
 |---|---|---|---|---|
@@ -494,7 +491,6 @@ Người đã bỏ phiếu đồng ý vẫn phủ quyết được.
 - Các "kiểm tra lại" không bao giờ thất bại khi bất biến INV-19 đúng (`N`, `M`, chính sách chỉ đổi khi `epoch` đổi). Chúng là lớp phòng thủ thứ hai.
 - Chuyển token thất bại thì cả giao dịch revert. Đề xuất vẫn `Executable` và thử lại được tới `executionDeadline` (R-45).
 
-**Nếu O7 chốt "chỉ thành viên":** thêm kiểm tra `isMember[sender]` → `NotMember()` vào đầu `execute`. Không đổi gì khác.
 
 ### 7.7 Hàm đọc
 
@@ -522,9 +518,9 @@ Người đã bỏ phiếu đồng ý vẫn phủ quyết được.
 
 ### 7.8 Những gì `SharedFund` không có
 
-- `voteBySig` và EIP-712 (O4, **CHỜ CHỐT**): máy chủ không gửi hộ phiếu cho quỹ `SharedFund` (R-74). Relayer chỉ còn cho quỹ CLB cũ.
+- `voteBySig` và EIP-712 (O4, **ĐÃ CHỐT**): máy chủ không gửi hộ phiếu cho quỹ `SharedFund` (R-74). Relayer chỉ còn cho quỹ CLB cũ.
 - `queue`: chờ tự bắt đầu (§4).
-- Chi cho nhiều người nhận một lúc (K7, cắt).
+- Chi cho nhiều người nhận một lúc (K7): không làm tuần này, vì đổi két ([07](07-plan.md) §4.4).
 - `contributeWithPermit`, trần số dư `maxBalance`, kiểm `TransferMismatch`, danh sách nhiều tài sản: có trên `main`, không cần cho tUSD thử nghiệm. Ghi ở [06](06-gap.md) §3.
 - `shareOf`, `contributions`, `totalContributions`: thay bằng hàm ở §7.7.
 
@@ -632,7 +628,7 @@ Viết theo `main:docs/onchain/34`, đổi tên biến cho khớp `SharedFund`. 
 | INV-42 | `totalShares = 0 ⇒ memberCapital = 0` | H |
 | INV-37 | Mỗi lần rời hoặc bị loại: `payout ≤ k × MC / S` (trước khi rút); giá trị mỗi đơn vị của người ở lại không giảm | H |
 | INV-38 | Sau `contribute` không đặt lại: giá trị phần của người khác không giảm | H |
-| INV-39 | Thực thi `Spend` `y` (CHỜ CHỐT O15; `B`, `MC`, `CP = B − MC` lấy trước khi chi): `memberCapital` giảm đúng **(a)** `min(MC, ⌈y × MC / B⌉)`, hoặc **(b)** `y − CP` nếu `y > CP`, ngược lại 0. Test chỉ kiểm phương án đã chốt | U, H |
+| INV-39 | Thực thi `Spend` `y` (ĐÃ CHỐT O15; `B`, `MC`, `CP = B − MC` lấy trước khi chi): `memberCapital` giảm đúng `y − CP` nếu `y > CP`, ngược lại 0. Khác INV-39 của `main` ([06](06-gap.md) GAP-28) | U, H |
 | INV-45 | `leave` và `RemoveMember` không làm giảm `B − memberCapital` | H |
 | INV-44 | Sau `claim` của thành viên cuối cùng: `B = 0` | U |
 | INV-33 | Mọi đề xuất đã thực thi: thời điểm thực thi `≥ approvedAt + 60`; thay ví `≥ approvedAt + 259.200` | B, H |
@@ -729,14 +725,14 @@ Viết test **trước** mã két. Ca lỗi viết trước ca đúng. Mỗi l�
 | Mã | Ca | Kỳ vọng |
 |---|---|---|
 | T-60 | V1 (sửa lỗi két cũ), 0 và 6 chữ số thập phân | B nhận đúng 10 (hoặc 10·10⁶) |
-| T-61 | V2 (ủng hộ không bị mang đi) | A nhận 50. Sau khi chi 475: (a) `MC = 25`, `CP = 450`; (b) `MC = 50`, `CP = 425` |
+| T-61 | V2 (ủng hộ không bị mang đi) | A nhận 50. Sau khi chi 475: `MC = 50`, `CP = 425` |
 | T-62 | V3 (đặt lại) | `SharesReset` phát; A rời nhận 0 |
 | T-63 | V4 (D12: 400/400/200 chi 900) | `previewExit`: 40, 40, 20 |
-| T-64 | V5 (quỹ chỉ có ủng hộ) | Cả (a) và (b): chi trừ toàn bộ vào ngăn chung; người bị loại nhận 0 |
+| T-64 | V5 (quỹ chỉ có ủng hộ) | Chi trừ toàn bộ vào ngăn chung; người bị loại nhận 0 |
 | T-65 | V6 (giải thể có hai ngăn) | X nhận 60, A nhận 30, B nhận 10 |
-| T-75 | Ví dụ [02](02-rules.md) §10.1, cũng là quỹ QD1 của [08](08-demo.md): A, B, C góp 400, 400, 200; người ngoài ủng hộ 500; chi 900; rồi C rời | (a): sau khi chi `MC = 400`, `CP = 200`, `previewExit` 160, 160, 80; C rời nhận 80; còn `MC = 320`, `CP = 200`. (b): sau khi chi `MC = 600`, `CP = 0`, `previewExit` 240, 240, 120; C rời nhận 120; còn `MC = 480`, `CP = 0` |
-| T-76 | Ví dụ CLB ở [02](02-rules.md) §10.6: 5 người góp 100; ủng hộ 9.500; chi 5.000 | (a): `MC = 250`, `CP = 4.750`, `previewExit` mỗi người 50. (b): `MC = 500`, `CP = 4.500`, `previewExit` mỗi người 100 |
-| T-77 | Ví dụ Nhóm bạn ở [02](02-rules.md) §10.6: A, B, C góp 100; D ủng hộ 300; chi 300 | (a): `MC = 150`, `CP = 150`, `previewExit` mỗi người 50. (b): `MC = 300`, `CP = 0`, `previewExit` mỗi người 100 |
+| T-75 | Ví dụ [02](02-rules.md) §10.1, cũng là quỹ QD1 của [08](08-demo.md): A, B, C góp 400, 400, 200; người ngoài ủng hộ 500; chi 900; rồi C rời | Sau khi chi: `MC = 600`, `CP = 0`, `previewExit` 240, 240, 120. C rời nhận 120; còn `MC = 480`, `CP = 0` |
+| T-76 | Ví dụ CLB ở [02](02-rules.md) §10.6: 5 người góp 100; ủng hộ 9.500; chi 5.000 | `MC = 500`, `CP = 4.500`, `previewExit` mỗi người 100 |
+| T-77 | Ví dụ Nhóm bạn ở [02](02-rules.md) §10.6: A, B, C góp 100; D ủng hộ 300; chi 300 | `MC = 300`, `CP = 0`, `previewExit` mỗi người 100 |
 
 ### 11.4 Biên thời gian
 
@@ -754,7 +750,7 @@ Viết test **trước** mã két. Ca lỗi viết trước ca đúng. Mỗi l�
 | T-70 | Test bất biến có handler cho mọi dòng **H** ở §10 | Không vi phạm sau 128 lượt × độ sâu 64 |
 | T-71 | Fuzz `contribute` / `leave` / chi với số tiền `1 … 10¹²` × 10⁶ | INV-37, INV-38, INV-41 đúng |
 | T-72 | `forge test` toàn bộ | 73 test cũ vẫn qua, cộng mọi test mới |
-| T-73 | Sau khi thêm `SharedFund.sol`, chạy `pnpm --filter @dfund/backend deploy:local` trên chuỗi demo có sẵn | In "Using existing treasury factory" (`deploy-local.ts:33`): `sourceHash` không đổi, tUSD không đổi |
+| T-73 | Sau `pnpm demo:reset`, chạy `pnpm demo` hai lần (việc của S3, [05](05-app.md) §2.2) | Lần 1: `deployments/local.json` có `tokenAddress`, `factoryAddress`, `sharedFactoryAddress`; cả ba địa chỉ có mã trên chuỗi; `token()` của `SharedFundFactory` bằng `tokenAddress`. Lần 2: in "Using existing factories", không triển khai lại |
 | T-74 | Đo kích thước mã chạy của `SharedFundFactory`: lần đầu trên khung két trong giờ đầu tiên, rồi sau mỗi nhóm hàm và trước Mốc 2 | ≤ 24.576 byte (giới hạn EIP-170), xem §12.2 |
 
 ---
@@ -802,7 +798,7 @@ Nếu vượt, xử lý theo thứ tự:
 2. Rút gọn thông báo, gộp kiểm tra lặp.
 3. Bàn lại với người giữ thiết kế.
 
-KHÔNG ĐƯỢC đổi `optimizer_runs` hay `via_ir` trong `contracts/foundry.toml`. Đổi thì bytecode của `TreasuryFactory` đổi, `sourceHash` đổi, và tUSD bị triển khai lại (§1.2).
+KHÔNG ĐƯỢC đổi `optimizer_runs` hay `via_ir` trong `contracts/foundry.toml`. Đổi thì bytecode của két cũ đổi: phao không còn là đúng mã đã qua 73 test cũ, và số gas ở §12.1 không còn đúng.
 
 Anvil có cờ tắt giới hạn kích thước. Dùng cờ đó chỉ che lỗi ở máy, và B1 (Base Sepolia) sẽ hỏng. Không dùng.
 
@@ -826,7 +822,7 @@ Kết quả ghi vào bảng B2 (giao diện hoặc slide demo, xem [08](08-demo.
 
 ---
 
-## 13. Soi lỗi bằng Slither (B3)
+## 13. Soi lỗi bằng Slither và Aderyn (B3)
 
 **Hôm nay (7/12/2026):** máy làm tài liệu **không có** `slither` và `aderyn` (`which` không tìm thấy). Có `forge` 1.8.1.
 
@@ -834,7 +830,7 @@ Kết quả ghi vào bảng B2 (giao diện hoặc slide demo, xem [08](08-demo.
 1. Cài Slither. Cài công cụ lên máy cần người dùng đồng ý trước. Slither đã nằm trong lệnh kiểm chuẩn của dự án, nên không phải công nghệ mới.
 2. Chạy Slither trong `contracts/` trên `SharedFund.sol` và `SharedFundFactory.sol`, bỏ qua `lib/`.
 3. Đo độ phủ bằng `forge coverage --report summary`. Mục tiêu: `SharedFund.sol` NÊN phủ ≥ 90% dòng và 100% hàm `external`. Lệnh này chạy được trên dự án không: **chưa kiểm**.
-4. Aderyn: có thì tốt.
+4. Chạy Aderyn như Slither. Tầng 1 yêu cầu két đạt mức chuẩn production, nên PHẢI có kết quả của **cả hai** công cụ. Cài Aderyn cũng cần người dùng đồng ý trước. "Chuẩn production" ở đây là mục tiêu về test và công cụ soi lỗi; két vẫn chưa được kiểm toán độc lập, và KHÔNG ĐƯỢC nói khác.
 
 **Cách báo kết quả (bắt buộc trung thực):**
 - Ghi phiên bản Slither, ngày chạy, tổng số cảnh báo theo mức (High, Medium, Low, Informational).

@@ -2,7 +2,7 @@
 
 | Thuộc tính | Giá trị |
 |---|---|
-| Trạng thái | Bản nháp. Chỗ nối của luồng S2 (ví và tài khoản). O5, O9, O12 **CHỜ CHỐT** ([README](README.md) §5). A3, A5 **để sau 11/12** (D2), trừ khi hai thành viên chốt khác (§1.1) |
+| Trạng thái | Chỗ nối của luồng S2 (ví và tài khoản). O5, O9, O12 **ĐÃ CHỐT** ([README](README.md) §5). A1, A2, A4 thuộc tầng 1; A3, A5, A6 thuộc tầng 2 (§1.1). Đăng nhập Google thuộc tầng 3: §14 chỉ ghi câu hỏi thiết kế |
 | Liên quan | [02 Luật](02-rules.md) R-60…R-69, R-L3, R-L6; [05 App](05-app.md); [06 Bảng chỗ lệch](06-gap.md); [07 Kế hoạch](07-plan.md) |
 | Nguồn trên `main` | `main:docs/adr/ADR-004-wallet-model.md` (#1, #7 DECIDED), `main:docs/architecture/21-trust-and-boundaries.md` §5, `main:docs/onchain/34-invariants.md` INV-31 |
 | Đã kiểm | Code trên nhánh `docs/plan-1112` (= `origin/demo` `0b37be7` + docs). Chạy thử trong scratchpad: scrypt và AES-GCM của thư viện noble cho đúng kết quả của máy chủ hôm nay (§2.5) |
@@ -20,25 +20,26 @@ Từ ngữ dùng trong file:
 
 ## 1. Phạm vi và hôm nay
 
-### 1.1 Phạm vi tới 11/12
+### 1.1 Phạm vi tới 15/12
 
-Mức ưu tiên lấy từ [README](README.md) §6. A3, A5 theo D2 (xem dưới bảng).
+Tầng lấy từ [README](README.md) §6: tầng 1 bắt buộc (xong ở Mốc 3), tầng 2 làm trong tuần (xong ở Mốc 4), tầng 3 chỉ làm nếu dư giờ.
 
-| Mã | Tính năng | Mức | Mục |
+| Mã | Tính năng | Tầng | Mục |
 |---|---|---|---|
 | A1 | Đăng ký, đăng nhập bằng tên + mật khẩu, giữ trải nghiệm hôm nay (R-60) | Đã có, giữ | §3, §4 |
-| A2 | Chìa tạo, khóa và mở **trong trình duyệt**; máy chủ chỉ cất hộp chìa (R-61; R-62 **CHỜ CHỐT O9**; R-63) | Phải có | §2–§5, §7.2, §7.4 |
-| A3 | Đăng nhập bằng chữ ký ví (R-67) | **Để sau 11/12** (D2) | §7.1, §7.3 |
-| A4 | Xuất chìa, nhập vào MetaMask ra đúng địa chỉ (R-64, D3) | Nên có | §6 |
-| A5 | Kết nối MetaMask có sẵn | **Để sau 11/12** (D2) | §8 |
+| A2 | Chìa tạo, khóa và mở **trong trình duyệt**; máy chủ chỉ cất hộp chìa (R-61; R-62 **ĐÃ CHỐT O9**; R-63) | 1 | §2–§5, §7.2, §7.4 |
+| A3 | Đăng nhập bằng chữ ký ví (R-67) | 2 | §7.1, §7.3 |
+| A4 | Xuất chìa, nhập vào MetaMask ra đúng địa chỉ (R-64, D3) | 1 | §6 |
+| A5 | Kết nối MetaMask có sẵn | 2 | §8 |
+| A6 | Tạo tài khoản chỉ bằng MetaMask, không mật khẩu (O12) | 2, làm cuối cùng; mục tầng 2 bị cắt đầu tiên | §8.3 |
+| A7 | Đăng nhập Google | 3, mục (2); cần ADR | §14 |
 
-**A3 và A5 để sau 11/12.** D2 ([README](README.md) §3) đã quyết: kết nối ví ngoài để sau 11/12. A3 (đăng nhập bằng MetaMask) và A5 (ký bằng MetaMask) đều là kết nối ví ngoài. Hai mục này chỉ làm trước 11/12 nếu hai thành viên chốt khác.
-- Thiết kế của A3 (§7.1, §7.3) và A5 (§8) giữ lại để làm sau. Mỗi chỗ có nhãn **ĐỂ SAU 11/12**.
-- Challenge `purpose: "register"` (§3 bước 3, §7.2, §7.4) **thuộc A2**, phải làm tới 11/12.
-- Nếu hai thành viên chốt giữ A3: điều kiện xong là một test máy chủ ký bằng tài khoản viem (`privateKeyToAccount`), không cần MetaMask (§13).
-- A4 giữ nguyên: xuất chìa và nhập tay vào MetaMask không cần app nối với MetaMask.
+**A3, A5, A6 thuộc tầng 2:** làm sau Mốc 3, xong trước Mốc 4 ([07](07-plan.md) §1).
+- Challenge `purpose: "register"` (§3 bước 3, §7.2, §7.4) **thuộc A2**, tầng 1.
+- A3 chỉ tính là xong khi có test máy chủ ký bằng tài khoản viem (`privateKeyToAccount`), không cần MetaMask (§13).
+- A4 thuộc tầng 1: xuất chìa và nhập tay vào MetaMask không cần app nối với MetaMask.
 
-Ngoài phạm vi tới 11/12: đổi mật khẩu, khôi phục khi quên mật khẩu, Google/Privy (D2), A3, A5, tạo tài khoản chỉ bằng MetaMask (O12, §8.3).
+Ngoài phạm vi tới 15/12: đổi mật khẩu, khôi phục khi quên mật khẩu. Đăng nhập Google: tầng 3, chỉ có câu hỏi thiết kế (§14).
 
 ### 1.2 Hôm nay code `demo` làm gì
 
@@ -88,7 +89,7 @@ Các sự thật này có mã F1–F3 ở [06](06-gap.md). Ở đây ghi chi ti�
 
 ## 2. Máy chủ lưu gì (O9)
 
-**CHỜ CHỐT O9.** Phương án dưới đây là đề xuất; nếu chốt khác thì phải sửa §2–§5 và §10.
+**ĐÃ CHỐT O9.** Phương án dưới đây là phương án đã chốt.
 
 ### 2.1 Sơ đồ dẫn khóa
 
@@ -107,7 +108,7 @@ flowchart LR
 
 1. Trình duyệt PHẢI tự chạy scrypt với đúng tham số và định dạng ở §1.2. Máy chủ KHÔNG ĐƯỢC nhận mật khẩu, `encKey` hay chìa ở bất kỳ endpoint nào (R-61).
 2. Trình duyệt chỉ gửi `authKey` (32 byte, hex 64 ký tự thường).
-3. Máy chủ PHẢI lưu `password_hash = hex(SHA-256(authKey))`, trong đó SHA-256 tính trên **32 byte** của `authKey`, không tính trên chuỗi hex. Máy chủ KHÔNG ĐƯỢC lưu `authKey` thô (R-62, **CHỜ CHỐT O9**).
+3. Máy chủ PHẢI lưu `password_hash = hex(SHA-256(authKey))`, trong đó SHA-256 tính trên **32 byte** của `authKey`, không tính trên chuỗi hex. Máy chủ KHÔNG ĐƯỢC lưu `authKey` thô (R-62, **ĐÃ CHỐT O9**).
 4. Khi đăng nhập và mở khóa, máy chủ tính `SHA-256(authKey)` rồi so với `password_hash` bằng phép so thời gian hằng (`timingSafeEqual`, như `passwords.ts:51`). Phép so này nằm trong một **hàm mới** ở `passwords.ts` (§2.4 bước 3), không nằm trong `unlockWallet`.
 5. Máy chủ KHÔNG ĐƯỢC ghi `authKey` vào log, kể cả khi lỗi.
 6. Máy chủ KHÔNG ĐƯỢC dùng hàm `hash` ở `validation.ts:15` cho việc này. Hàm đó băm **chuỗi UTF-8** đưa vào, không băm 32 byte.
@@ -144,6 +145,8 @@ flowchart LR
 - Ví dụ: gõ `Bob`, `bob` hay `" bob "` đều thành `n = "bob"`, nên cùng ra một salt giả.
 
 ### 2.4 Chuyển tài khoản cũ sang dạng băm
+
+**Sau ĐÃ CHỐT O5 (làm mới hoàn toàn, §11):** bàn demo được sao lưu rồi `pnpm demo:reset` trước khi chạy code A2. CSDL mới trống, nên câu UPDATE dưới đây chạy trên 0 dòng. Giữ nguyên các lệnh, không thêm việc. Các bước nói về tài khoản cũ chỉ còn đúng với máy nào chạy code A2 mà chưa làm mới.
 
 Bảng `password_accounts` thêm hai cột:
 
@@ -339,7 +342,7 @@ Luật: R-64. Mục tiêu (D3): nhập chìa vào MetaMask ra **đúng** địa 
    - gửi qua bất kỳ API nào;
    - lưu vào `localStorage`, `sessionStorage` hay IndexedDB;
    - ghi ra `console`.
-6. Với tài khoản tạo trước A2 (`user.keySeenByServer = true`), màn hình hiện thêm nhãn R-66 (**CHỜ CHỐT O5**, §11).
+6. Với tài khoản mẫu (`user.keySeenByServer = true`), màn hình hiện thêm nhãn R-66 (§11).
 
 **Nhập vào MetaMask (để kiểm D3):**
 1. Thêm mạng demo cục bộ: RPC `http://127.0.0.1:8545`, Chain ID `31337`, ký hiệu `ETH`. Chạy ở chế độ chia sẻ link: RPC công khai là gì thì **chưa kiểm**.
@@ -353,16 +356,16 @@ Hôm nay **không có** tính năng đổi mật khẩu (không tìm thấy rout
 
 ---
 
-## 7. Chữ ký ví: challenge đăng ký (A2) và đăng nhập bằng chữ ký (A3, để sau 11/12)
+## 7. Chữ ký ví: challenge đăng ký (A2) và đăng nhập bằng chữ ký (A3, tầng 2)
 
 Mục này có hai phần, khác mức:
 
-| Phần | Thuộc | Mức tới 11/12 |
+| Phần | Thuộc | Tầng |
 |---|---|---|
-| §7.2 thông điệp ký, bảng `challenges`; §7.4 `/auth/challenge` | A2 (đăng ký, §3 bước 3) | **Phải có** |
-| §7.1 hàng A3, §7.3 luồng đăng nhập bằng chữ ký | A3 | **ĐỂ SAU 11/12** (D2, §1.1), trừ khi hai thành viên chốt khác |
+| §7.2 thông điệp ký, bảng `challenges`; §7.4 `/auth/challenge` | A2 (đăng ký, §3 bước 3) | 1 |
+| §7.1 hàng A3, §7.3 luồng đăng nhập bằng chữ ký | A3 | 2 (§1.1) |
 
-Luật: R-63 (A2); R-67 và R-69 (A3; R-69 **CHỜ CHỐT O12**). Trên `main`, INV-31 yêu cầu chữ ký trên nonce dùng một lần, chưa hết hạn, gắn với domain và chain của DFund.
+Luật: R-63 (A2); R-67 và R-69 (A3; R-69 **ĐÃ CHỐT O12**). Trên `main`, INV-31 yêu cầu chữ ký trên nonce dùng một lần, chưa hết hạn, gắn với domain và chain của DFund.
 
 ### 7.1 Việc phải đổi ở máy chủ
 
@@ -371,13 +374,13 @@ Luật: R-63 (A2); R-67 và R-69 (A3; R-69 **CHỜ CHỐT O12**). Trên `main`, 
 | 1 | Một handler `POST /auth/challenge` **luôn** được đăng ký, nhận `purpose: "register"`. Body không có `purpose` thì giữ hành vi cũ (§7.4) | **A2** | Chỉ đăng ký khi test: `auth.ts:21–22`, `testWalletAuth.ts:20–33` |
 | 2 | `registerTestWalletAuth` thôi đăng ký `/auth/challenge`, chỉ giữ `/auth/verify`. Lý do: Fastify không cho hai handler cùng `POST /auth/challenge` và ném `FST_ERR_DUPLICATED_ROUTE` lúc khởi động (đã kiểm trên Fastify 5.12.5) | **A2** | `testWalletAuth.ts:20` |
 | 3 | `/auth/verify` của test chỉ tiêu hàng `purpose = 'test-wallet'` (thêm điều kiện vào `DELETE`), để không tiêu nhầm challenge `register` | **A2** | `testWalletAuth.ts:42–45` |
-| 4 | Thêm `purpose: "login"` cho `/auth/challenge`; đăng ký `/auth/verify` cả ngoài chế độ test | A3, **để sau** | Chỉ khi test: `testWalletAuth.ts:35–37` |
-| 5 | `currentAddress` chấp nhận phiên có `auth_provider = 'wallet'` | A3, **để sau** | Chỉ nhận `'password'` ngoài test: `helpers.ts:17` |
-| 6 | `/auth/verify` ghi rõ `auth_provider = 'wallet'` khi tạo phiên | A3, **để sau** | Không ghi, dựa vào mặc định: `testWalletAuth.ts:67–69`, `db.ts:53` |
-| 7 | Ngoài chế độ test, `/auth/verify` chỉ mở phiên cho địa chỉ **đã có** trong `users`. KHÔNG ĐƯỢC tạo tài khoản mới, KHÔNG ĐƯỢC đổi `display_name` (R-69, **CHỜ CHỐT O12**) | A3, **để sau** | Luôn tạo hoặc sửa tên: `testWalletAuth.ts:56–64`. Bộ smoke dựa vào hành vi này, nên chỉ giữ nó khi `NODE_ENV = test` |
-| 8 | Giới hạn tần suất 20 lần mỗi phút cho mỗi IP | A3, **để sau** | 100 lần mỗi phút: `testWalletAuth.ts:16` |
-| 9 | Thông điệp theo §7.2, có domain và chainId của môi trường đang chạy | A3, **để sau** | Cố định "Network: Local demo (31337)": `testWalletAuth.ts:17–18` |
-| 10 | Cookie dùng cùng cấu hình với phiên mật khẩu (`secure` khi production, `sameSite` như `auth.ts:35–43`) | A3, **để sau** | `secure: false`, `sameSite: "lax"` cố định: `testWalletAuth.ts:71–77` |
+| 4 | Thêm `purpose: "login"` cho `/auth/challenge`; đăng ký `/auth/verify` cả ngoài chế độ test | A3, **tầng 2** | Chỉ khi test: `testWalletAuth.ts:35–37` |
+| 5 | `currentAddress` chấp nhận phiên có `auth_provider = 'wallet'` | A3, **tầng 2** | Chỉ nhận `'password'` ngoài test: `helpers.ts:17` |
+| 6 | `/auth/verify` ghi rõ `auth_provider = 'wallet'` khi tạo phiên | A3, **tầng 2** | Không ghi, dựa vào mặc định: `testWalletAuth.ts:67–69`, `db.ts:53` |
+| 7 | Ngoài chế độ test, `/auth/verify` chỉ mở phiên cho địa chỉ **đã có** trong `users`. KHÔNG ĐƯỢC tạo tài khoản mới, KHÔNG ĐƯỢC đổi `display_name` (R-69, **ĐÃ CHỐT O12**) | A3, **tầng 2** | Luôn tạo hoặc sửa tên: `testWalletAuth.ts:56–64`. Bộ smoke dựa vào hành vi này, nên chỉ giữ nó khi `NODE_ENV = test` |
+| 8 | Giới hạn tần suất 20 lần mỗi phút cho mỗi IP | A3, **tầng 2** | 100 lần mỗi phút: `testWalletAuth.ts:16` |
+| 9 | Thông điệp theo §7.2, có domain và chainId của môi trường đang chạy | A3, **tầng 2** | Cố định "Network: Local demo (31337)": `testWalletAuth.ts:17–18` |
+| 10 | Cookie dùng cùng cấu hình với phiên mật khẩu (`secure` khi production, `sameSite` như `auth.ts:35–43`) | A3, **tầng 2** | `secure: false`, `sameSite: "lax"` cố định: `testWalletAuth.ts:71–77` |
 
 ### 7.2 Thông điệp ký và bảng `challenges` (A2; A3 dùng lại sau)
 
@@ -387,7 +390,7 @@ NÊN dùng định dạng SIWE (EIP-4361) qua `createSiweMessage` của `viem/si
 |---|---|
 | `domain` | host của `WEB_ORIGIN` (ví dụ `127.0.0.1:5173`) |
 | `address` | địa chỉ ví, dạng EIP-55 |
-| `statement` | đăng ký: `Create DFund account <username>`, với `<username>` đã chuẩn hóa; đăng nhập (A3, để sau): `Sign in to DFund`. Dùng ASCII để tránh lỗi định dạng |
+| `statement` | đăng ký: `Create DFund account <username>`, với `<username>` đã chuẩn hóa; đăng nhập (A3, tầng 2): `Sign in to DFund`. Dùng ASCII để tránh lỗi định dạng |
 | `uri` | `WEB_ORIGIN` |
 | `version` | `1` |
 | `chainId` | `31337` khi chạy cục bộ |
@@ -413,9 +416,9 @@ NÊN dùng định dạng SIWE (EIP-4361) qua `createSiweMessage` của `viem/si
 - Mỗi địa chỉ chỉ có một challenge đang chờ. Challenge mới ghi đè **mọi** cột của challenge cũ. Nhánh test (§7.4) cũng PHẢI ghi đè `purpose = 'test-wallet'`, `username = NULL`, `message = NULL`, không chỉ `nonce` và `expires_at` như `testWalletAuth.ts:29` hôm nay.
 - Challenge của mục đích này KHÔNG ĐƯỢC tiêu được ở endpoint của mục đích khác: mỗi câu `DELETE … RETURNING` PHẢI có điều kiện `purpose`.
 
-### 7.3 Luồng đăng nhập bằng chữ ký (A3) — ĐỂ SAU 11/12
+### 7.3 Luồng đăng nhập bằng chữ ký (A3) — TẦNG 2
 
-Giữ lại để làm sau. Không làm tới 11/12 theo D2, trừ khi hai thành viên chốt khác.
+Tầng 2: làm sau Mốc 3, xong trước Mốc 4 (§1.1).
 
 1. **T** lấy địa chỉ từ MetaMask (§8). Không có MetaMask thì A3 không có lối vào trên giao diện. Phần máy chủ của A3 vẫn làm được độc lập.
 2. **T → M** `POST /auth/challenge` với `{purpose: "login", address}`. **M** trả `{message, expiresAt}`.
@@ -430,7 +433,7 @@ Giữ lại để làm sau. Không làm tới 11/12 theo D2, trừ khi hai thàn
 
 Lỗi: hết hạn hoặc đã dùng thì **400** "Verification expired. Please try again." (giữ mã và câu của `testWalletAuth.ts:46`); chữ ký sai thì 401 "Invalid signature" (`testWalletAuth.ts:54`); địa chỉ chưa có tài khoản thì 404 "This wallet has no DFund account."
 
-**Nếu hai thành viên chốt làm A3 trước 11/12:** điều kiện xong là một test máy chủ, ký challenge bằng tài khoản viem (`privateKeyToAccount`), không cần MetaMask (§13).
+**Điều kiện xong của A3:** điều kiện xong là một test máy chủ, ký challenge bằng tài khoản viem (`privateKeyToAccount`), không cần MetaMask (§13).
 
 ### 7.4 `/auth/challenge` khi body không có `purpose` (A2)
 
@@ -447,13 +450,13 @@ Vì sao chọn cách này:
 - `auth.test.ts:144–145` gửi `{}` tới `/auth/challenge` và `/auth/verify`, mong 404. Test này chạy với `NODE_ENV = development` (`auth.test.ts:11`). Không có `purpose` thì vẫn ra 404, nên test **qua mà không sửa**. `/auth/verify` vẫn chỉ có khi test, nên cũng vẫn 404.
 - `apps/backend/scripts/smoke-v2.ts:72–81` và `apps/backend/scripts/smoke-local.ts:74–88` gửi `{address}`, không có `purpose`, rồi gọi `/auth/verify`. `pnpm test:local` chạy máy chủ với `NODE_ENV = test` (`scripts/demo.mjs:202`, `:226–227`). Hai script **chạy mà không sửa**.
 
-Cách kia: bắt buộc `purpose`. Khi đó phải sửa `auth.test.ts:144–145` và hai script smoke trên. Tốn công hơn mà không được thêm gì cho 11/12.
+Cách kia: bắt buộc `purpose`. Khi đó phải sửa `auth.test.ts:144–145` và hai script smoke trên. Tốn công hơn mà không được thêm gì cho 15/12.
 
 ---
 
-## 8. Kết nối MetaMask (A5) — ĐỂ SAU 11/12
+## 8. Kết nối MetaMask (A5) — TẦNG 2
 
-Mức: **để sau 11/12** (D2, §1.1), trừ khi hai thành viên chốt khác. Thiết kế dưới đây giữ lại để làm sau. Khi làm, chỉ làm sau A2 và A4.
+Tầng 2 (§1.1). Thiết kế dưới đây giữ lại để làm sau. Khi làm, chỉ làm sau A2 và A4.
 
 ### 8.1 Phạm vi tối thiểu
 
@@ -472,19 +475,16 @@ Mức: **để sau 11/12** (D2, §1.1), trừ khi hai thành viên chốt khác.
 | File | Việc |
 |---|---|
 | file mới, ví dụ `apps/web/src/injectedWallet.ts` | Bộ chuyển đổi EIP-1193 sang `EvmWallet` |
-| `apps/web/src/App.tsx` | Nút đăng nhập bằng MetaMask (A3, để sau), chọn nguồn ký |
+| `apps/web/src/App.tsx` | Nút đăng nhập bằng MetaMask (A3, tầng 2), chọn nguồn ký |
 | màn tài khoản (do [05](05-app.md) đặt mã) | Nút kết nối MetaMask, hiện nguồn ký đang dùng |
 
 Máy chủ không cần lưu gì mới cho A5.
 
-### 8.3 Không làm tới 11/12
+### 8.3 Tài khoản chỉ dùng MetaMask (A6, tầng 2, làm cuối)
 
-**CHỜ CHỐT O12** ([README](README.md) §5): có cho tạo tài khoản DFund chỉ bằng MetaMask, không có mật khẩu, không?
-- Đề xuất: **không**, tới 11/12.
-- Lý do: tài khoản như vậy không có hộp chìa. Mọi luồng ở §3–§6 phải có thêm nhánh "không có hộp". `/auth/verify` cũng phải nhận tên hiển thị mới, đúng hành vi R-69 (**CHỜ CHỐT O12**) đang cấm.
-- Câu hỏi này chỉ có nghĩa khi làm A3 và A5. Cả hai đã để sau 11/12 (§1.1).
-- Sau 11/12, việc này thuộc F-A08 trên `main` (ví ngoài, ADR-004 §3 phương án 1).
-
+**ĐÃ CHỐT O12:** không làm trong tầng 1. Vì không cần dịch vụ hay khóa mới, việc này vào tầng 2, làm **sau** A3 và A5, và là mục tầng 2 bị cắt đầu tiên khi trễ ([07](07-plan.md) §6.1).
+- Lý do khó: tài khoản như vậy không có hộp chìa. Mọi luồng ở §3–§6 phải có thêm nhánh "không có hộp". Cần một đường đăng ký riêng bằng chữ ký; `/auth/verify` của A3 vẫn chỉ mở phiên cho địa chỉ đã có tài khoản (R-69).
+- Trên `main`, việc này thuộc F-A08 (ví ngoài, ADR-004 §3 phương án 1).
 ---
 
 ## 9. Ai thấy gì
@@ -532,7 +532,7 @@ Với tài khoản tạo **trước** A2, máy chủ đã từng thấy chìa. S
 | `POST /auth/salt` | **Thêm** | `{username}` | `{salt}` (thật hoặc giả, §2.3) | 400 tên sai dạng; 429 |
 | `POST /auth/login` | **Đổi** | `{username, authKey}`. **Bỏ** `password` | `{user, wallet: {cipher, iv, tag}}` + cookie phiên. **Bỏ** `privateKey` | 400 sai định dạng hoặc tab cũ; 401 "Incorrect username or password."; 429 |
 | `POST /auth/unlock` | **Đổi** | `{authKey}` + cookie phiên. **Bỏ** `password` | `{wallet: {cipher, iv, tag}}`. **Bỏ** `privateKey` | 401 không có phiên ("Sign in to continue"), không có hàng mật khẩu, hoặc `authKey` sai ("Incorrect username or password."); 400 `authKey` thiếu hoặc sai định dạng, hoặc tab cũ; 429 |
-| `POST /auth/verify` | **Giữ** như hôm nay: chỉ có khi test (`testWalletAuth.ts:35–79`), thêm điều kiện `purpose` (§7.1 #3). Bật ngoài test là A3, **để sau 11/12** | như hôm nay | như hôm nay | như hôm nay |
+| `POST /auth/verify` | **Giữ** như hôm nay: chỉ có khi test (`testWalletAuth.ts:35–79`), thêm điều kiện `purpose` (§7.1 #3). Bật ngoài test là A3, **tầng 2** | như hôm nay | như hôm nay | như hôm nay |
 | `POST /auth/logout` | Giữ (`auth.ts:109–116`) | — | `{ok: true}` | — |
 | `GET /me` | **Đổi nhỏ**: `user` thêm `keySeenByServer` | — | `{user: {address, username, displayName, keySeenByServer}}` hoặc `{user: null}`. Phiên test không có hàng `password_accounts`: `keySeenByServer = false` | — |
 | `POST /wallet/local-gas` | Giữ, chỉ khi chạy cục bộ (`auth.ts:133–145`) | — | `{ok: true}` | 401 |
@@ -567,24 +567,19 @@ Sau A2, **không** endpoint nào nhận trường `password` hay `privateKey`, v
 
 ## 11. Tài khoản cũ (O5)
 
-**CHỜ CHỐT O5.** Đề xuất: không xóa chuỗi, không xóa tài khoản cũ.
+**ĐÃ CHỐT O5: làm mới hoàn toàn.** Sao lưu `.demo/`, chạy `pnpm demo:reset`, rồi `pnpm demo` ([07](07-plan.md) §2.3). `demo:reset` xóa ảnh chụp chuỗi, CSDL và `deployments/local.json` (`scripts/demo-reset.mjs:12–15`), nên sau đó không còn tài khoản nào đăng ký trước A2. Không chuyển dữ liệu tài khoản cũ.
 
-**Tài khoản cũ là những tài khoản nào:**
-1. Mọi tài khoản đăng ký qua `/auth/register` trước A2. Máy chủ đã tạo chìa (`auth.ts:50`) và đã thấy chìa ở mỗi lần đăng nhập và mở khóa (`auth.ts:87`, `:91`, `:107`).
-2. 100 tài khoản mẫu `demo26_001…demo26_100`. Script tạo chìa và mật khẩu ngay trên máy chạy script (`apps/backend/scripts/prepare-demo-seed.ts:30–39`), rồi ghi cả mật khẩu vào `.demo/seed/manifest.json` (`prepare-demo-seed.ts:14–16`, `:52`, quyền `0o600`). Đây là tài khoản giả, chỉ dùng cho dữ liệu mẫu.
-
-**Sau A2:**
-- Tài khoản cũ **vẫn đăng nhập được**. Hộp chìa giữ nguyên định dạng, và scrypt trong trình duyệt cho đúng kết quả cũ (§2.5). `password_hash` được chuyển sang dạng băm bằng lệnh ở §2.4.
-- Đánh dấu bằng cột `key_seen_by_server`. Mặc định `true` cho mọi hàng có sẵn và mọi hàng nhập từ dữ liệu mẫu. Chỉ đăng ký A2 ghi `false`.
-- Giao diện hiện nhãn R-66 (**CHỜ CHỐT O5**), "Máy chủ đã từng thấy chìa của tài khoản này", ở màn tài khoản và màn xuất chìa, khi `user.keySeenByServer = true` (§10). Nhãn kèm gợi ý: dùng thật thì tạo tài khoản mới.
-- Phiên của tài khoản cũ đang mở lúc cập nhật vẫn dùng được, và mở khóa theo luồng mới (§2.4 bước 6, §5).
-- Không có cách "đổi chìa" cho tài khoản cũ. Muốn đổi thì phải tạo ví mới rồi dùng đề xuất thay ví (R-13) ở từng quỹ. Việc này ngoài phạm vi tới 11/12.
+**Tài khoản mẫu sau khi làm mới:**
+- 100 tài khoản mẫu `demo26_001…demo26_100` do script seed tạo. Script tạo chìa và mật khẩu trên máy chạy script (`apps/backend/scripts/prepare-demo-seed.ts:30–39`) và ghi mật khẩu vào `.demo/seed/` (`:14–16`, `:52`, quyền `0o600`). Máy chủ mở chìa của chúng khi nhập dữ liệu mẫu (`apps/backend/src/demoSeed.ts:161`).
+- `demo:reset` không xóa `.demo/seed/`. Muốn có lại dữ liệu mẫu sau reset thì chạy lại `prepare-demo-seed.ts`: script dùng lại manifest có sẵn (`:17–20`) và ghi `request.json` (`:79`); máy chủ nhập ở lần khởi động sau (`demoSeed.ts:48–49`).
+- Hàng nhập từ dữ liệu mẫu ghi `key_seen_by_server = true`, `hash_version = 2` (§2.4 bước 3). Đăng ký A2 ghi `false`.
+- Giao diện hiện nhãn R-66, "Máy chủ đã từng thấy chìa của tài khoản này", ở màn tài khoản và màn xuất chìa, khi `user.keySeenByServer = true` (§10). Nhãn kèm gợi ý: dùng thật thì tạo tài khoản mới.
+- Phải nói thật: mật khẩu của tài khoản mẫu nằm trong `.demo/seed/` trên máy demo.
 
 **Cho buổi demo:**
-- Kịch bản chính NÊN dùng tài khoản tạo **sau** A2, để nói đúng câu "máy chủ không thấy chìa của bạn".
-- Tài khoản mẫu cũ vẫn dùng cho các quỹ CLB cũ (lớp 1 của chế độ phao, [README](README.md) §4).
-- Khi trình bày, KHÔNG ĐƯỢC nói "máy chủ không giữ khóa nào". Câu đó sai: khóa in tiền thử vẫn ở máy chủ, và tài khoản cũ đã từng bị máy chủ thấy chìa.
-
+- Kịch bản chính dùng tài khoản tạo **sau** A2 (`demo_a`, `demo_b`, `demo_c`; [08](08-demo.md) §1), để nói đúng câu "máy chủ không thấy chìa của bạn".
+- Tài khoản mẫu dùng cho quỹ CLB cũ (lớp 1 của chế độ phao, [README](README.md) §4) và cho người ủng hộ trong dữ liệu chuẩn bị sẵn.
+- Khi trình bày, KHÔNG ĐƯỢC nói "máy chủ không giữ khóa nào". Câu đó sai: khóa in tiền thử vẫn ở máy chủ, và máy chủ đã mở chìa của tài khoản mẫu.
 ---
 
 ## 12. Giới hạn phải nói thật (O9)
@@ -640,14 +635,14 @@ A2 chỉ tính là xong khi mọi dòng dưới đây có kết quả thật: ou
 - [ ] Đăng ký tài khoản mới: địa chỉ hiện ra; trong CSDL hàng mới có `hash_version = 2`, `key_seen_by_server = false`, và `password_hash ≠ authKey` đã gửi.
 - [ ] Đăng xuất rồi đăng nhập lại: ra **đúng** địa chỉ cũ. Test `auth.test.ts:57` ("sign-in recovers the same wallet…") được viết lại theo luồng mới.
 - [ ] Tải lại trang, ký một giao dịch: hộp mở khóa hỏi mật khẩu, ký được, đúng địa chỉ.
-- [ ] Một tài khoản mẫu cũ (ví dụ `demo26_001`, mật khẩu lấy từ manifest) đăng nhập được, ra đúng địa chỉ cũ, và hiện nhãn R-66 (**CHỜ CHỐT O5**).
+- [ ] Sau khi làm mới và nhập dữ liệu mẫu: một tài khoản mẫu (ví dụ `demo26_001`, mật khẩu lấy từ `.demo/seed/`) đăng nhập được, ra đúng địa chỉ trong manifest, và hiện nhãn R-66.
 - [ ] Khởi động máy chủ hai lần liên tiếp: `password_hash` của tài khoản cũ chỉ đổi ở lần đầu; sau lần đầu, cột `hash_version` không còn mặc định.
 - [ ] Vector cố định (§2.2): test máy chủ với `authKey` = 32 byte 0 ghi ra `password_hash` = `66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925`.
 - [ ] Nhập dữ liệu mẫu **sau** khi đã chuyển dạng băm: tài khoản mẫu vẫn đăng nhập được ngay, không cần khởi động lại. `.demo/seed/status.json` không ở trạng thái `failed`.
 - [ ] Phiên tạo **trước** khi cập nhật: sau cập nhật, tải lại trang thì `/me` trả đúng người dùng; mở khóa theo luồng mới và ký được.
 - [ ] `auth.test.ts:144–145` qua mà không sửa. `pnpm test:local` (smoke) qua mà không sửa `smoke-v2.ts` (§7.4).
 - [ ] (A4) Chìa xuất ra, nhập vào MetaMask, cho đúng địa chỉ DFund. Có ảnh chụp.
-- [ ] (A3, **chỉ khi** hai thành viên chốt làm A3 trước 11/12) Test máy chủ: tài khoản viem (`privateKeyToAccount`) ký challenge `login`, `/auth/verify` mở phiên, `/me` trả đúng người dùng. Không cần MetaMask.
+- [ ] (A3, tầng 2) Test máy chủ: tài khoản viem (`privateKeyToAccount`) ký challenge `login`, `/auth/verify` mở phiên, `/me` trả đúng người dùng. Không cần MetaMask.
 
 **Kiểm âm:**
 - [ ] Sai mật khẩu: 401, đúng câu "Incorrect username or password.". Tên không tồn tại: `/auth/salt` vẫn trả salt, gọi hai lần ra cùng giá trị, và đăng nhập trả 401 cùng câu.
@@ -664,7 +659,21 @@ A2 chỉ tính là xong khi mọi dòng dưới đây có kết quả thật: ou
 - [ ] Challenge `register` quá 5 phút: `/auth/register` trả 400 "Verification expired. Please try again.". Dùng lại cùng challenge lần hai: 400. Đăng ký với `username` khác tên trong challenge: 400.
 - [ ] Đăng ký với `signature` ký bằng chìa **khác** `address`: 401, không có hàng nào được ghi.
 - [ ] `/auth/challenge` không có `purpose`, khi không chạy test: 404. Có `purpose = "login"` khi chưa làm A3: 400.
-- [ ] (A3, **chỉ khi** làm trước 11/12) Challenge `login` quá 5 phút: 400. Dùng lại cùng chữ ký lần hai: 400. Chữ ký `register` gửi vào `/auth/verify`: 400, vì không có challenge `login`. Địa chỉ chưa có tài khoản: 404.
+- [ ] (A3, tầng 2) Challenge `login` quá 5 phút: 400. Dùng lại cùng chữ ký lần hai: 400. Chữ ký `register` gửi vào `/auth/verify`: 400, vì không có challenge `login`. Địa chỉ chưa có tài khoản: 404.
 
 **Đo:**
 - [ ] Thời gian mở khóa (scrypt + mở hộp) **trong trình duyệt** trên máy dùng để demo, ghi lại bằng mili giây. Đây là lần đo đầu tiên trong trình duyệt (§2.5). Mục tiêu dưới 2 giây.
+
+---
+
+## 14. Đăng nhập Google (A7, tầng 3): câu hỏi thiết kế, chưa chọn
+
+Chỉ làm giữa Mốc 4 và Mốc 5, khi tầng 1 và tầng 2 đã xong, và sau email ([07](07-plan.md) §4.3). Trước khi code PHẢI có hai thứ: một ADR ở trạng thái PROPOSED, và tài khoản dịch vụ (Google Cloud hoặc Privy) do người dùng tự tạo. Mục này **không chọn phương án**. Nó chỉ ghi các câu ADR phải trả lời.
+
+Câu hỏi chính: **đăng nhập bằng Google thì chìa ví đến từ đâu, và ai mở được nó?** Ở A2, hộp chìa được khóa bằng khóa sinh từ mật khẩu (§2.1). Người đăng nhập bằng Google không có mật khẩu DFund, nên không có khóa đó.
+
+1. Chìa do ai tạo và giữ: trình duyệt như A2, hay một nhà cung cấp ví (Privy, `main:docs/adr/` ADR-010, PROPOSED)?
+2. Nếu vẫn dùng hộp chìa của A2: hộp khóa bằng gì khi không có mật khẩu? ADR-004#1 (DECIDED) cấm máy chủ giữ, tạo, lưu hay dựng lại chìa, nên máy chủ không được giữ thứ mở được hộp.
+3. Người đã có tài khoản mật khẩu nối thêm Google thế nào; địa chỉ ví có đổi không?
+4. Khóa và bí mật mới (client secret của Google, hoặc app id và secret của Privy) ghi ở đâu trong bảng khóa `main:docs/architecture/21` §5.
+5. Mất quyền vào tài khoản Google thì người dùng lấy lại ví thế nào.

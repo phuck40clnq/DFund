@@ -2,8 +2,8 @@
 
 | Thuộc tính | Giá trị |
 |---|---|
-| Trạng thái | Bản nháp. Chỗ nối ở §2, §3, §7 PHẢI chốt trước khi luồng S3 và S4 bắt đầu. Danh sách loại quỹ (§4) **CHỜ CHỐT O13** |
-| Điểm CHỜ CHỐT dùng ở đây | O1 (§6 SC-03, mức của M2), O2 (§6 SC-07, SC-09), O4 (§2.4), O11 (§5.5), O13 (§4), O14 (§6 SC-02, mới) |
+| Trạng thái | Chỗ nối của luồng S3, S4. O1–O16 **ĐÃ CHỐT** ([README](README.md) §5) |
+| Điểm đã chốt dùng ở đây | O1 (§6 SC-03, M2), O2 (§6 SC-07, SC-09), O4 (§2.4), O5 (§2.2), O11 (§5.5), O13 (§4), O14 (§6 SC-02), O16 (§3.2, SC-08, SC-14) |
 | Liên quan | [README](README.md) (D, O, phạm vi), [02](02-rules.md) (luật `R-`), [03](03-contract.md) (chỗ nối két), [04](04-wallet-auth.md) (ví, tài khoản), [06](06-gap.md) (GAP-14…GAP-22), [07](07-plan.md) (ai làm, ước lượng), [08](08-demo.md) (kịch bản demo) |
 | Nguồn trên `main` | `main:docs/offchain/42-data-model.md`, `43-indexer.md`, `44-api.md`, `45-notifications.md`, `47-frontend.md`, `main:docs/ux/80-user-experience.md` |
 | Mẫu giao diện | `dfund-gardens-ui.html` (gốc repo, trên `demo`) |
@@ -48,46 +48,46 @@ Lý do có hai xưởng: [README](README.md) §4, R-06, GAP-14.
 | Tên | Loại | Nghĩa | Ai đặt |
 |---|---|---|---|
 | `FACTORY_ADDRESS` | Biến môi trường máy chủ | **Giữ nghĩa cũ**: địa chỉ `TreasuryFactory` (xưởng cũ). Hôm nay đọc ở `apps/backend/src/chain.ts:11–14`, đặt ở `scripts/demo.mjs:204` | `demo.mjs`, từ `deployments/local.json` |
-| `SHARED_FACTORY_ADDRESS` | Biến môi trường máy chủ | Địa chỉ `SharedFundFactory` (xưởng mới) | `demo.mjs`, từ `deployments/local-shared.json` |
+| `SHARED_FACTORY_ADDRESS` | Biến môi trường máy chủ | Địa chỉ `SharedFundFactory` (xưởng mới) | `demo.mjs`, từ `deployments/local.json` (trường mới `sharedFactoryAddress`) |
 | `FALLBACK_MODE` | Biến môi trường máy chủ | `"1"` = bật phao. Mọi giá trị khác, kể cả không đặt, = tắt. Mặc định tắt | Người chạy demo |
-| `deployments/local-shared.json` | File | `{chainId, tokenAddress, sharedFactoryAddress, sourceHash}` | Script ở §2.2 |
-| `apps/backend/scripts/deploy-shared-local.ts` | Script mới | Triển khai `SharedFundFactory` lên Anvil | S3 |
-| `deploy:shared-local` | Lệnh trong `apps/backend/package.json` | Chạy bằng `pnpm --filter @dfund/backend deploy:shared-local` | S3 |
+| `apps/backend/scripts/deploy-local.ts` | Script có sẵn, sửa | Triển khai tUSD, `TreasuryFactory`, `SharedFundFactory` trong **một lượt** (§2.2). Không có script mới | S3 |
 | `packages/shared/src/sharedFund.ts` | File mới | `sharedFundAbi`, `sharedFactoryAbi`. Lỗi mới của két ([03](03-contract.md) §9) gộp vào ABI lỗi chung `contractErrorAbi` (`packages/shared/src/abi.ts:68`) | S3 |
 
 Máy chủ PHẢI dừng khi khởi động nếu `FALLBACK_MODE ≠ "1"` mà thiếu `SHARED_FACTORY_ADDRESS`, với thông báo: "SHARED_FACTORY_ADDRESS is required unless FALLBACK_MODE=1". Khi phao bật, thiếu biến này thì máy chủ vẫn chạy.
 
-### 2.2 Script `deploy-shared-local.ts`
+### 2.2 Ghi địa chỉ: sửa `deploy-local.ts` (ĐÃ CHỐT O5)
 
-Ước lượng: 2–3 giờ (S3). Làm theo cách của `apps/backend/scripts/deploy-local.ts`. Các bước, theo thứ tự:
+Ước lượng: 1,5 giờ (S3). Đây là cách ghi địa chỉ đơn giản nhất: không script mới, không file mới, không lệnh pnpm mới. Sửa `apps/backend/scripts/deploy-local.ts` như sau:
 
-1. Đọc `deployments/local.json`. Thiếu file, hoặc thiếu `tokenAddress`: thoát với mã khác 0.
-2. Kiểm `tokenAddress` có mã trên chuỗi. Không có: thoát với thông báo "Run pnpm demo:reset, then pnpm demo" (giống `deploy-local.ts:28–31`).
-3. Đọc artifact `contracts/out/SharedFundFactory.sol/SharedFundFactory.json`. Tính `sourceHash = keccak256(bytecode tạo của SharedFundFactory)`. Mã tạo của xưởng chứa mã tạo của `SharedFund`, nên đổi một trong hai file thì `sourceHash` đổi.
-4. Nếu `local-shared.json` đã có:
-   - `sharedFactoryAddress` không có mã trên chuỗi: thoát với thông báo như bước 2;
-   - `tokenAddress` trong file **khác** `tokenAddress` ở bước 1: triển khai lại (bước 5);
-   - `sourceHash` trùng: in "Using existing shared factory: …" rồi thoát với mã 0;
-   - còn lại: triển khai lại. Quỹ `SharedFund` đã tạo bằng xưởng cũ hơn vẫn nằm trên chuỗi và vẫn dùng được.
-5. Triển khai `SharedFundFactory(tokenAddress)` bằng tài khoản Anvil số 0 (như `deploy-local.ts:11`). **Dùng lại** tUSD cũ, không triển khai tUSD mới (O5).
-6. Ghi `deployments/local-shared.json`:
+1. Đọc thêm artifact `contracts/out/SharedFundFactory.sol/SharedFundFactory.json`, như cách đọc hai artifact cũ (`:14–19`).
+2. `sourceHash` = keccak256 của bytecode tạo của tUSD, `TreasuryFactory` và `SharedFundFactory` nối liền (thay dòng `:21`). Mã tạo của xưởng mới chứa mã tạo của `SharedFund`, nên sửa bất kỳ file két nào thì `sourceHash` đổi.
+3. Nếu `deployments/local.json` đã có:
+   - xưởng cũ không có mã trên chuỗi: dừng như hôm nay (`:28–31`);
+   - `sourceHash` trùng: in "Using existing factories: …" rồi thoát với mã 0;
+   - `sourceHash` khác: **dừng** với "Contracts changed. Back up .demo/, run pnpm demo:reset, then pnpm demo." KHÔNG triển khai cạnh dữ liệu cũ như dòng `:34` hôm nay, vì chuỗi và CSDL luôn làm mới cùng nhau (O5).
+4. Triển khai theo thứ tự, bằng tài khoản Anvil số 0 (`:11`): tUSD (`:38`), `TreasuryFactory(tUSD)` (`:50`), rồi `SharedFundFactory(tUSD)`. Phao còn nguyên, vì xưởng cũ được triển khai cùng lượt.
+5. Ghi `deployments/local.json` như hôm nay (`:59–73`), thêm hai trường `sharedFactoryAddress` và `sharedFactoryHash`:
 
 ```json
 {
   "chainId": 31337,
-  "tokenAddress": "0x5fbdb2315678afecb367f032d93f642f64180aa3",
-  "sharedFactoryAddress": "0x…(chữ thường)",
-  "sourceHash": "0x…(64 ký tự hex)"
+  "tokenAddress": "0x…",
+  "factoryAddress": "0x…",
+  "sharedFactoryAddress": "0x…",
+  "sourceHash": "0x…",
+  "tokenHash": "0x…",
+  "factoryHash": "0x…",
+  "sharedFactoryHash": "0x…"
 }
 ```
 
-**Gọi trong `scripts/demo.mjs`:** ngay sau bước `deploy:local` (`scripts/demo.mjs:191–192`), ở **cả hai** nhánh:
-- nhánh thường gọi `pnpm --filter @dfund/backend deploy:shared-local`;
-- nhánh chia sẻ link gọi thẳng `tsx apps/backend/scripts/deploy-shared-local.ts`, như dòng `:191`.
+**Khi `SharedFundFactory` lỗi:**
+- `FALLBACK_MODE ≠ "1"`: script dừng với "SharedFundFactory deployment failed. Fix it, or rerun with FALLBACK_MODE=1". `demo.mjs` dừng theo, vì lệnh triển khai chạy bằng `run` (`scripts/demo.mjs:191–192`).
+- `FALLBACK_MODE = "1"`: script in cảnh báo, ghi `sharedFactoryAddress: null`, và chạy tiếp với hai contract cũ.
 
-Sau đó `demo.mjs` đọc `local-shared.json` và đặt `SHARED_FACTORY_ADDRESS` cạnh `FACTORY_ADDRESS` (`:204`). `FALLBACK_MODE` đi qua nhờ `...process.env` (`:200`). Nếu script lỗi:
-- `FALLBACK_MODE ≠ "1"`: `demo.mjs` PHẢI dừng, in "SharedFundFactory deployment failed. Fix it, or rerun with FALLBACK_MODE=1";
-- `FALLBACK_MODE = "1"`: in cảnh báo, chạy tiếp, không đặt `SHARED_FACTORY_ADDRESS`.
+**Trong `scripts/demo.mjs`:** đặt `SHARED_FACTORY_ADDRESS` từ `deployment.sharedFactoryAddress` cạnh `FACTORY_ADDRESS` (`:204`); giá trị `null` thì không đặt. `FALLBACK_MODE` đi qua nhờ `...process.env` (`:200`).
+
+**Làm mới bàn demo (O5):** sao lưu `.demo/` ([07](07-plan.md) §2.3); `pnpm demo:reset` xóa ảnh chụp chuỗi, CSDL và `deployments/local.json` (`scripts/demo-reset.mjs:12–15`); chạy lại `prepare-demo-seed.ts` nếu cần dữ liệu mẫu ([04](04-wallet-auth.md) §11); rồi `pnpm demo`.
 
 ### 2.3 `/config`
 
@@ -199,7 +199,7 @@ Bảng `drafts` (`db.ts:68–73`, cột chính sách `:105–108`, `organization
 | Cột | Kiểu | Mặc định | Ràng buộc | Ghi khi | Nghĩa |
 |---|---|---|---|---|---|
 | `template` | `text NOT NULL` | `'club'` | `IN ('friends','club')` | `POST /drafts` | Mẫu quỹ (R-02, R-03). Mặc định `club` vì mọi quỹ có sẵn là quỹ CLB ([06](06-gap.md) F26). Không đổi sau khi tạo |
-| `theme` | `text NOT NULL` | `'community'` | `IN` 8 mã ở §4.2 | `POST /drafts` | Loại quỹ (R-77). Không đổi sau khi tạo, tới 11/12 |
+| `theme` | `text NOT NULL` | `'community'` | `IN` 8 mã ở §4.2 | `POST /drafts` | Loại quỹ (R-77). Không đổi sau khi tạo, tới 15/12 |
 | `factory_address` | `text` | `NULL` | chữ thường | `/drafts/:id/deployed` | Xưởng đã tạo quỹ. `NULL` ở quỹ đã triển khai = quỹ tạo trước thay đổi này, tức xưởng cũ |
 | `fund_kind` | `text` | `NULL` | `IN ('shared','legacy')` | `/drafts/:id/deployed` | Loại két, máy chủ ghi **một lần** sau khi kiểm trên chuỗi (§2.4). Không dùng làm căn cứ ký (§2.6) |
 | `goal_amount` | `numeric(78,0)` | `NULL` | `> 0` | `PUT /funds/:address/goal` | M1: số tiền mục tiêu, đơn vị gốc (R-70) |
@@ -211,25 +211,47 @@ Ràng buộc thêm: `(goal_amount IS NULL) = (goal_deadline IS NULL)`. Có số 
 
 Câu lệnh một lần khi khởi động, đặt sau các `ALTER`: `UPDATE drafts SET fund_kind = 'legacy' WHERE fund_address IS NOT NULL AND fund_kind IS NULL`. Lý do: mọi quỹ tạo trước thay đổi này đều đi qua xưởng cũ.
 
-Vì sao `fund_kind` được phép nằm trong bảng APP: bảng `drafts` hôm nay đã giữ `fund_address` và `transaction_hash` sau khi kiểm trên chuỗi. Đây là cách của code demo, đã ghi lệch ở GAP-17. Cột này chỉ dùng để chọn ABI và vẽ danh sách. Lưu thêm loại két giúp không lẫn khi `SharedFundFactory` bị triển khai lại (§2.2 bước 4).
+Vì sao `fund_kind` được phép nằm trong bảng APP: bảng `drafts` hôm nay đã giữ `fund_address` và `transaction_hash` sau khi kiểm trên chuỗi. Đây là cách của code demo, đã ghi lệch ở GAP-17. Cột này chỉ dùng để chọn ABI và vẽ danh sách. Lưu thêm loại két giúp vẽ danh sách quỹ mà không phải hỏi chuỗi từng quỹ.
 
-### 3.2 Bảng mới `notifications` (M2)
+### 3.2 Bảng mới `notifications` (M2, O16)
 
 | Cột | Kiểu | Ràng buộc | Nghĩa |
 |---|---|---|---|
 | `id` | `uuid` | khóa chính | |
 | `recipient` | `text NOT NULL` | tham chiếu `users(address)`; chữ thường | Người nhận thông báo |
-| `sender` | `text NOT NULL` | tham chiếu `users(address)`; chữ thường | Người bấm "Nhắc" |
-| `fund_address` | `text NOT NULL` | chữ thường | Quỹ được nhắc |
-| `kind` | `text NOT NULL` | `IN ('reminder')` | Tới 11/12 chỉ có một loại |
-| `created_at` | `timestamptz NOT NULL` | mặc định `now()` | |
+| `sender` | `text` | tham chiếu `users(address)`; chữ thường; `NULL` trừ `reminder` | Người bấm "Nhắc" |
+| `fund_address` | `text NOT NULL` | chữ thường | Quỹ liên quan |
+| `kind` | `text NOT NULL` | `IN ('reminder', 'N-01', 'N-03', 'N-04', 'N-08')` | `reminder` là M2; bốn loại kia là O16 (R-80) |
+| `proposal_id` | `numeric(78,0)` | `NULL` ở `reminder` và `N-08` | Đề xuất liên quan |
+| `subject` | `text` | chữ thường; chỉ có ở `N-08` | Địa chỉ người rời quỹ hoặc bị loại |
+| `dedupe_key` | `text` | `UNIQUE`; `NULL` ở `reminder` | `{kind}:{quỹ}:{id đề xuất, hoặc txHash:logIndex ở N-08}:{recipient}` |
+| `created_at` | `timestamptz NOT NULL` | mặc định `now()` | Ở N-01, N-03, N-08: giờ của khối chứa sự kiện. Ở N-04: `executableAt` |
 | `read_at` | `timestamptz` | | `NULL` = chưa đọc |
 
-Chỉ mục: `(recipient, created_at DESC)`; `(fund_address, sender, recipient, created_at DESC)`.
+Chỉ mục: `(recipient, created_at DESC)`; `(fund_address, sender, recipient, created_at DESC)`; `UNIQUE (dedupe_key)`.
 
+**Lời nhắc góp (M2):**
 - Không có cột nội dung tự do. Câu hiển thị dựng từ `kind`, tên quỹ và tên người nhắc: "{người nhắc} nhắc bạn góp vào quỹ {tên quỹ}." Không chứa số tiền.
 - **Giới hạn R-71:** mỗi `(fund_address, sender, recipient)` tối đa 1 hàng trong 24 giờ. Máy chủ kiểm hàng gần nhất rồi chèn, **trong cùng một transaction**. Không dùng unique index cho việc này, vì giới hạn tính theo khoảng thời gian.
 - Không gửi email, không tự trừ tiền (R-71).
+
+**Thông báo theo sự kiện (O16, R-80, R-81).** Không có job chạy nền và không sửa indexer. Mỗi lần người dùng U gọi `GET /notifications`, máy chủ làm theo thứ tự, trong **một** transaction:
+1. Lấy tập quỹ: các quỹ `SharedFund` (`drafts.fund_kind = 'shared'`, §3.1) mà `isMember(U)` trên két trả `true` ([03](03-contract.md) §3). Một lần đọc chuỗi cho mỗi quỹ; tới 15/12 số quỹ dưới 50, nên chấp nhận được.
+2. Đọc `fund_events` của các quỹ đó (`apps/backend/src/db.ts:93`; indexer ghi ở `apps/backend/src/indexer.ts:67`), chỉ các sự kiện có `block_time ≥ now() − 7 ngày`:
+   - `ProposalCreated` có `proposer ≠ U` → **N-01**;
+   - `ProposalApproved` → **N-03**;
+   - `MemberExited` có `member ≠ U` và `reason` là 0 (rời) hoặc 1 (bị loại) → **N-08**. `reason = 2` (nhận phần sau giải thể) không tạo thông báo.
+3. **N-04**, tính theo giờ thật: với mỗi `ProposalApproved` mà `executableAt ≤ now() < executionDeadline`, và sau nó **không có** `ProposalExecuted`, `ProposalVetoed`, `ProposalCancelled` của cùng đề xuất, và không có `EpochAdvanced` nào (đề xuất đã bị thay thế, R-12).
+4. Chèn các hàng còn thiếu bằng `INSERT … ON CONFLICT (dedupe_key) DO NOTHING`. Gọi nhiều lần vẫn chỉ có một hàng cho mỗi việc.
+5. Đọc 50 hàng mới nhất của U và số chưa đọc.
+
+Giới hạn phải nói thật: cửa sổ 7 ngày nghĩa là người mới vào quỹ có thể thấy thông báo của tối đa 7 ngày trước khi họ vào. Người nhận N-04 là mọi thành viên, rộng hơn `main` ([06](06-gap.md) GAP-22).
+
+Câu hiển thị (không chứa số tiền):
+- N-01: "{tên quỹ}: có đề xuất mới #{id} cần phiếu của bạn."
+- N-03: "{tên quỹ}: đề xuất #{id} đã đủ phiếu, bắt đầu thời gian chờ."
+- N-04: "{tên quỹ}: đề xuất #{id} đã hết thời gian chờ. Ai cũng bấm Thực thi được."
+- N-08: "{tên quỹ}: {tên hiển thị, hoặc địa chỉ rút gọn} đã rời quỹ." (bị loại: "… đã bị loại khỏi quỹ.")
 
 ### 3.3 Cột của bên khác mà màn hình dùng
 
@@ -240,7 +262,7 @@ Chỉ mục: `(recipient, created_at DESC)`; `(fund_address, sender, recipient, 
 
 ## 4. Loại quỹ theo chủ đề
 
-**CHỜ CHỐT O13** ([README](README.md) §5). Luật: R-77, R-78. Mô tả cho người dùng: [01](01-product.md) §4.
+**ĐÃ CHỐT O13** ([README](README.md) §5). Luật: R-77, R-78. Mô tả cho người dùng: [01](01-product.md) §4.
 
 ### 4.1 Nguyên tắc
 
@@ -336,7 +358,7 @@ Biến `App.css` gốc: `App.css:1–13`; khối ghi đè của workspace: `App.
 
 `border` chỉ là đường kẻ trang trí. Thẻ nhận ra được nhờ nền và nội dung, nên không cần 3:1. Ô nhập và vòng focus dùng `accent` (≥ 6,37:1).
 
-**Chế độ tối.** Hôm nay `App.css` không có chế độ tối. Chế độ tối cho mọi màn hình là việc "thêm nếu dư sức" ([07](07-plan.md) §4). Khi chưa làm, phần tử gốc đặt `color-scheme: light`, nên `light-dark()` chọn màu sáng. Cột tối vẫn PHẢI có trong CSS, để bật chế độ tối không phải chọn màu lại. `light-dark()` cần Chrome 123, Firefox 120, Safari 17.5 trở lên; máy demo: **chưa kiểm** phiên bản.
+**Chế độ tối.** Hôm nay `App.css` không có chế độ tối. Chế độ tối cho mọi màn hình là việc tầng 2 ([07](07-plan.md) §4.2). Khi chưa làm, phần tử gốc đặt `color-scheme: light`, nên `light-dark()` chọn màu sáng. Cột tối vẫn PHẢI có trong CSS, để bật chế độ tối không phải chọn màu lại. `light-dark()` cần Chrome 123, Firefox 120, Safari 17.5 trở lên; máy demo: **chưa kiểm** phiên bản.
 
 ### 4.4 Dữ liệu mẫu
 
@@ -345,7 +367,7 @@ Chủ: S5 (`apps/backend/src/demoSeed.ts`). Phụ thuộc: S3 có cột `theme`;
 - 1–2 quỹ mỗi loại. Tên giả. KHÔNG dùng tên trường, công ty hay tổ chức có thật. `dfund-gardens-ui.html` dùng tên một trường đại học thật (`:383`, `:392`, `:440`): KHÔNG chép sang dữ liệu mẫu.
 - Tài khoản mẫu đặt tên theo vai (ví dụ "thành viên A"), không dùng tên người thật.
 - Số tiền là số nguyên đơn vị gốc.
-- Sáu quỹ mẫu cũ: giữ nguyên trên chuỗi, chỉ gán `theme` bằng UPDATE trên bảng APP; `template` để `club`.
+- Sáu quỹ mẫu cũ (quỹ CLB, script seed tạo lại sau `pnpm demo:reset`, [04](04-wallet-auth.md) §11): chỉ gán `theme` bằng UPDATE trên bảng APP; `template` để `club`.
 
 | Loại | Quỹ mẫu | Mẫu | Thành viên | Dùng trong demo ([08](08-demo.md)) |
 |---|---|---|---|---|
@@ -530,7 +552,7 @@ Ba cách dùng bắt buộc:
   1. Chọn **loại quỹ** (8 thẻ chọn, mỗi thẻ có hình, tên, mô tả một câu; §4.2).
   2. **Câu hỏi chọn mẫu** (R-03): "Tiền bỏ vào còn là của người bỏ, hay cho hẳn?". Đáp án đánh dấu sẵn theo mẫu gợi ý của loại; người tạo đổi được. Phao bật: ẩn bước này (§2.7).
   3. Tên (1–80 byte UTF-8; máy chủ kiểm ở `drafts.ts:124–171`), mô tả (2–500 ký tự), thành viên (2–20, R-04).
-  4. **Chính sách gợi ý** ([03](03-contract.md) §2.3). **CHỜ CHỐT O14** (mới), đề xuất: cả hai mẫu chọn sẵn "Cân bằng"; người tạo đổi được sang "Đơn giản" hoặc "Chặt". Trên chuỗi cục bộ (chain 31337) có thêm lựa chọn "Demo: chờ 2 phút" = mức của mẫu với `timelock = 120`.
+  4. **Chính sách gợi ý** ([03](03-contract.md) §2.3). **ĐÃ CHỐT O14:** cả hai mẫu chọn sẵn "Cân bằng"; người tạo đổi được sang "Đơn giản" hoặc "Chặt". Muốn đổi luật **sau khi** tạo quỹ thì tạo đề xuất đổi chính sách (`SetPolicy`) để mọi người bỏ phiếu; màn hình tạo quỹ ghi câu này dưới ô chọn mức. Trên chuỗi cục bộ (chain 31337) có thêm lựa chọn "Demo: chờ 2 phút" = mức của mẫu với `timelock = 120`.
   5. Ngưỡng duyệt `M` trong `⌊N/2⌋ + 1 … N` (R-05).
 - **Kiểm ở giao diện trước khi gửi:** `60 ≤ timelock ≤ 1.209.600` với quỹ `SharedFund`, vì két từ chối `timelock < 60` ([03](03-contract.md) §2.3). Hôm nay bản nháp mặc định `timelock = 0` (`apps/backend/src/drafts.ts:51`); với `SharedFund`, máy chủ cũng PHẢI từ chối `timelock < 60` khi phao tắt.
 - **Nguồn:** API `POST /drafts` (thêm `template`, `theme`), `GET /config` (`factoryAddress`).
@@ -557,7 +579,7 @@ Ba cách dùng bắt buộc:
   - `ProposalApproved`: "Đề xuất #3 đủ phiếu, chờ tới 15:02";
   - `FundClosed`: "Quỹ đã giải thể; 300 tUSD ngăn chung chuyển cho {người nhận}".
 - **Kiểm chứng:** xem SC-13.
-- **Người ngoài quỹ** (đã đăng nhập, không là thành viên): mở được trang bằng link, vì route có sẵn (`Workspace.tsx:48`) và số dư, đề xuất đọc từ chuỗi. Thấy nút "Ủng hộ" (SC-05) và nút "Thực thi" (SC-08). **Không** thấy tab lịch sử, yêu cầu chi và tên thành viên: hôm nay các API này trả 403 nếu người gọi không là thành viên quỹ, thành viên cộng đồng của quỹ, hay thành viên trên chuỗi (`apps/backend/src/helpers.ts:30–58`; dùng ở `indexer.ts:178`, `drafts.ts:434`, `requests.ts:74`). Tới 11/12 giữ nguyên; giao diện ẩn các tab này với người ngoài thay vì hiện lỗi. Mở lịch sử cho người ngoài: thêm nếu dư sức ([07](07-plan.md) §4).
+- **Người ngoài quỹ** (đã đăng nhập, không là thành viên): mở được trang bằng link, vì route có sẵn (`Workspace.tsx:48`) và số dư, đề xuất đọc từ chuỗi. Thấy nút "Ủng hộ" (SC-05) và nút "Thực thi" (SC-08). **Không** thấy tab lịch sử, yêu cầu chi và tên thành viên: hôm nay các API này trả 403 nếu người gọi không là thành viên quỹ, thành viên cộng đồng của quỹ, hay thành viên trên chuỗi (`apps/backend/src/helpers.ts:30–58`; dùng ở `indexer.ts:178`, `drafts.ts:434`, `requests.ts:74`). Tới 15/12 giữ nguyên; giao diện ẩn các tab này với người ngoài thay vì hiện lỗi. Mở lịch sử cho người ngoài: tầng 2 ([07](07-plan.md) §4.2).
 - **Luật:** R-20–R-27, R-43, R-50, R-65, R-70, R-71, R-72, R-75.
 - **Quỹ cũ:** không có hai ngăn, `previewExit`, M1, nút "Nhắc", "Ủng hộ". Giữ các khối hiện có, kể cả phần ước tính hoàn tiền bằng `readShare` (`apps/web/src/chain.ts:330`, `Fund.tsx:217–220`).
 
@@ -565,7 +587,7 @@ Ba cách dùng bắt buộc:
 
 - **Mục đích:** thành viên bỏ tiền vào ngăn vốn và nhận đơn vị sở hữu.
 - **Hộp xác nhận** (§5.5): "Số tiền"; "Đơn vị sở hữu nhận được" = `previewContribute(x)` (chuỗi); "Quyền dùng token" = đúng số tiền, cho đúng địa chỉ két.
-- **Giải thích trước lần góp đầu** (R-27), theo phương án O15 đã chốt. (b): "Khoản chi trừ vào tiền ủng hộ trước. Khi tiền ủng hộ hết, phần còn lại trừ vào tiền góp theo tỷ lệ phần góp." (a): "Mỗi khoản chi trừ vào cả tiền ủng hộ lẫn tiền góp, theo tỷ lệ của chúng trong số dư; phần trừ vào tiền góp chia theo tỷ lệ phần góp."
+- **Giải thích trước lần góp đầu** (R-27): "Khoản chi trừ vào tiền ủng hộ trước. Khi tiền ủng hộ hết, phần còn lại trừ vào tiền góp theo tỷ lệ phần góp."
 - **Hành động:** `approve(két, x)` nếu hạn mức chưa đủ, rồi `contribute(x)` ([03](03-contract.md) §7.3). Như `Fund.tsx:534–565`, đổi ABI theo loại két.
 - **Luật:** R-20, R-25, R-26, R-27, R-65.
 - **Quỹ cũ:** như hôm nay.
@@ -592,7 +614,7 @@ Ba cách dùng bắt buộc:
 
 - **Mục đích:** thành viên đề xuất một trong 7 loại (R-30).
 - **Các ô theo loại** ([03](03-contract.md) §7.5): Chi tiền (người nhận, số tiền); Thêm, Loại, Thay ví (địa chỉ); Đổi ngưỡng; Đổi chính sách (3 mức gợi ý); **Giải thể**.
-- **Giải thể** (O2, theo phương án (a)): ô "Người nhận ngăn chung" bắt buộc. Hộp xác nhận hiện "Ngăn chung hiện có" = `commonPool()` (chuỗi) và câu "Khi giải thể, toàn bộ ngăn chung chuyển cho địa chỉ này. Mỗi thành viên tự nhận phần vốn." Nếu O2 chốt (b): bỏ ô người nhận; chặn nút khi `commonPool() > 0`, kèm câu "Hãy chi hết ngăn chung trước".
+- **Giải thể** (O2, theo phương án (a)): ô "Người nhận ngăn chung" bắt buộc. Hộp xác nhận hiện "Ngăn chung hiện có" = `commonPool()` (chuỗi) và câu "Khi giải thể, toàn bộ ngăn chung chuyển cho địa chỉ này. Mỗi thành viên tự nhận phần vốn." Nếu phải cắt sang phương án (b) ([07](07-plan.md) §6.1): bỏ ô người nhận; chặn nút khi `commonPool() > 0`, kèm câu "Hãy chi hết ngăn chung trước".
 - **Nhãn R-73:** khi người nhận (của khoản chi hoặc của ngăn chung) có trong `members()`, hiện "Người nhận là thành viên duyệt", cả ở form lẫn ở SC-08. Có thì tốt.
 - **Hộp xác nhận:** loại; người nhận; số tiền; "Số phiếu cần" tính theo [03](03-contract.md) §7.5 từ `policy()`, `threshold()`, `memberCount()` và số dư đọc từ két; mô tả (1–280 byte, R-31).
 - **Hành động:** `createProposal(kind, target, value, description)`. Sau khi tạo: đề nghị "Đồng ý luôn" bằng giao dịch thứ hai (R-35).
@@ -602,10 +624,15 @@ Ba cách dùng bắt buộc:
 ### SC-08 Chi tiết đề xuất: bỏ phiếu, phủ quyết, hủy, thực thi
 
 - **Nguồn:** `getProposal(id)`, `state(id)`, `votes(id, ví)`, `vetoed(id, ví)`, `requiredApprovals(id)` (chuỗi, [03](03-contract.md) §7.7). Nhãn theo §5.4.
-- **Đồng hồ đếm ngược** (theo giờ khối mới nhất, như `Proposal.tsx:516–518`):
+- **Đồng hồ đếm ngược** theo **giờ thật** của máy (`Date.now()`), so với các mốc đọc từ két (R-81). KHÔNG theo giờ của khối mới nhất như `Proposal.tsx:516–518` hôm nay, vì Anvil chỉ sinh khối khi có giao dịch:
   - `Active`: "Còn … để bỏ phiếu" tới `deadline`;
   - `Timelocked`: "Thực thi được sau …" tới `executableAt`;
   - `Executable`: "Phải thực thi trước …" tới `executionDeadline` (R-44).
+- **Trạng thái hiện trên màn hình khi chưa có khối mới.** `state(id)` đọc ở khối mới nhất có thể còn trạng thái cũ. Giao diện hiện theo giờ thật:
+  - `Timelocked` và `now ≥ executableAt`: "Sẵn sàng thực thi", hiện nút Thực thi;
+  - `Active` và `now ≥ deadline`: "Hết hạn bỏ phiếu", ẩn nút bỏ phiếu;
+  - `Executable` và `now ≥ executionDeadline`: "Quá hạn thực thi", ẩn nút.
+- **Trước khi ký** thực thi: đọc lại `state(id)` với `blockTag: "pending"`. Đã đo trên Anvil 1.8.1 ngày 8/12/2026, khi không có khối mới: `eth_call` ở `latest` dùng giờ của khối cuối; `eth_call` ở `pending` và `eth_estimateGas` dùng giờ thật. Vì vậy giao dịch thực thi gửi được ngay khi giờ thật qua `executableAt`, và khối mới chứa nó mang giờ thật. KHÔNG mô phỏng giao dịch bằng `eth_call` ở `latest` trước khi gửi: két sẽ báo `NotExecutable`.
 - **Nút theo trạng thái** (`SharedFund`):
 
 | Trạng thái | Nút | Ai thấy | Hàm |
@@ -643,7 +670,7 @@ Ba cách dùng bắt buộc:
 ### SC-11 Cộng đồng
 
 - **Mục đích:** một cộng đồng có nhiều quỹ (cấu trúc của mẫu `dfund-gardens-ui.html:386–436`).
-- **Tới 11/12:** giữ `pages/Organizations.tsx`. **Thêm nếu dư sức** ([07](07-plan.md) §4; [06](06-gap.md) GAP-27): thêm lưới `FundCard` (§5.2) của các quỹ thuộc cộng đồng ngay trên trang cộng đồng, dùng lại bộ lọc `organization_id` của `Home.tsx:49–122`. Thêm `AttentionBar` (§5.7). Thanh tab của mẫu (Ngân quỹ, Đề xuất, Thành viên, Minh bạch; `:397–399`): để sau 11/12.
+- **Tới 15/12:** giữ `pages/Organizations.tsx`. **Tầng 2** ([07](07-plan.md) §4.2; [06](06-gap.md) GAP-27): thêm lưới `FundCard` (§5.2) của các quỹ thuộc cộng đồng ngay trên trang cộng đồng, dùng lại bộ lọc `organization_id` của `Home.tsx:49–122`. Thêm `AttentionBar` (§5.7). Thanh tab của mẫu (Ngân quỹ, Đề xuất, Thành viên, Minh bạch; `:397–399`): để sau 15/12.
 - **Nguồn:** API `/organizations/:id` (`apps/backend/src/organizations.ts:47`), `GET /funds`; số dư từ chuỗi.
 - **Luật:** câu "Joining does not grant payment approval rights." giữ nguyên (`Organizations.tsx:202`). Vào cộng đồng không cho quyền duyệt chi.
 
@@ -660,15 +687,15 @@ Ba cách dùng bắt buộc:
 - **Quỹ `SharedFund`, lối (1):** ẩn liên kết; thay bằng dòng "Chưa hỗ trợ kiểm chứng tự động cho loại quỹ này" (R-75).
 - **Quỹ `SharedFund`, lối (2):** trước khi chạy phép kiểm, trang PHẢI gọi `sharedFundVersion()` trên địa chỉ đó. Gọi được thì đó là `SharedFund`: hiện đúng câu trên và KHÔNG ĐƯỢC chạy 17 phép kiểm cũ. Danh sách chọn quỹ PHẢI ghi "(chưa hỗ trợ)" cạnh quỹ `SharedFund`, hoặc bỏ chúng khỏi danh sách ([06](06-gap.md) GAP-21).
 - **Quỹ cũ:** như hôm nay.
-- Viết phép kiểm cho `SharedFund`: "thêm nếu dư sức" ([07](07-plan.md) §4).
+- Viết phép kiểm cho `SharedFund`: tầng 2 ([07](07-plan.md) §4.2), 6–8 giờ, theo INV của `main:docs/onchain/34`.
 
-### SC-14 Thông báo
+### SC-14 Thông báo (M2, O16)
 
-- **Mục đích:** đọc các lời nhắc góp (M2).
-- **Lối vào:** mục "Thông báo · N" trên thanh trên cùng (như mẫu `dfund-gardens-ui.html:374`). `N` = `unread` của `GET /notifications`; `N = 0` thì chỉ hiện "Thông báo".
-- **Nội dung:** danh sách mới nhất trước. Mỗi dòng: hình loại quỹ, câu "{người nhắc} nhắc bạn góp vào quỹ {tên quỹ}", thời gian, liên kết tới SC-03. Dòng chưa đọc in đậm.
-- **Hành động:** mở trang thì gọi `POST /notifications/read` với `{"all": true}`.
-- **Không có:** email, đẩy thông báo, tự trừ tiền (R-71).
+- **Mục đích:** đọc lời nhắc góp (M2) và bốn loại thông báo của O16 (R-80).
+- **Lối vào:** chuông "Thông báo · N" trên thanh trên cùng (như mẫu `dfund-gardens-ui.html:374`). `N` = `unread` của `GET /notifications`; `N = 0` thì chỉ hiện "Thông báo". Web gọi `GET /notifications` khi tải trang và mỗi 30 giây khi tab đang mở. Vì vậy N-04 hiện chậm nhất 30 giây sau `executableAt`.
+- **Nội dung:** danh sách mới nhất trước. Mỗi dòng: hình loại quỹ, câu ở §3.2, thời gian. N-01, N-03, N-04 dẫn tới SC-08; `reminder` và N-08 dẫn tới SC-03. Dòng chưa đọc in đậm.
+- **Hành động:** mở danh sách thì gọi `POST /notifications/read` với `{"all": true}`.
+- **Không có:** email, đẩy thông báo ra ngoài, tự trừ tiền (R-71, R-82).
 
 ### SC-15 Việc cần làm
 
@@ -699,7 +726,7 @@ Ba cách dùng bắt buộc:
 | `DELETE /funds/:address/goal` | **Mới** | Thành viên trên chuỗi (R-79) | — | `{goal: null}` | 403; 404; 409 quỹ cũ |
 | `POST /funds/:address/reminders` | **Mới** | Thành viên trên chuỗi | `{member}` | 201 `{id, createdAt, nextAllowedAt}` | thứ tự kiểm ở dưới |
 | `GET /funds/:address/reminders/mine` | **Mới** | Đăng nhập | — | `{reminders: [{member, nextAllowedAt}]}`: lời nhắc người gọi đã gửi trong 24 giờ qua | 404 |
-| `GET /notifications` | **Mới** | Đăng nhập | — | `{notifications: [...], unread}`; tối đa 50 dòng mới nhất | — |
+| `GET /notifications` | **Mới** | Đăng nhập | — | `{notifications: [...], unread}`; tối đa 50 dòng mới nhất. Trước khi đọc, tạo các thông báo O16 còn thiếu (§3.2) | — |
 | `POST /notifications/read` | **Mới** | Đăng nhập; chỉ thông báo của mình | `{ids: [uuid]}` (1–50) hoặc `{all: true}` | `{unread}` | 400 |
 | `POST /relay/vote` | Đổi (`relayer.ts:44`) | Như hôm nay | Như hôm nay | Như hôm nay | **409** khi quỹ là `SharedFund` (§2.4) |
 | `POST /funds/:address/requests` | Đổi (`requests.ts:81`) | Như hôm nay | Như hôm nay | Như hôm nay | Nhận thêm `SharedFund` (§2.4) |
@@ -746,6 +773,20 @@ Ví dụ một dòng của `GET /notifications`:
 }
 ```
 
+Ví dụ một dòng N-04 (không có `sender`):
+
+```json
+{
+  "id": "9a2e…",
+  "kind": "N-04",
+  "fund": { "address": "0xAbC…", "name": "Quỹ cà phê thứ Bảy", "theme": "friends" },
+  "proposalId": "3",
+  "sender": null,
+  "createdAt": "2026-12-09T08:17:00Z",
+  "readAt": null
+}
+```
+
 `fund.name` lấy từ `drafts.name` (dữ liệu APP, chỉ để hiển thị).
 
 ---
@@ -754,7 +795,8 @@ Ví dụ một dòng của `GET /notifications`:
 
 ### 8.1 S3 (máy chủ)
 
-- [ ] `deploy:shared-local` chạy hai lần liên tiếp: lần 2 in "Using existing shared factory" và không đổi `local-shared.json`. `tokenAddress` trong hai file `deployments/*.json` trùng nhau.
+- [ ] T-73 ([03](03-contract.md) §11): sau `pnpm demo:reset`, `pnpm demo` ghi đủ `tokenAddress`, `factoryAddress`, `sharedFactoryAddress`; lần chạy thứ hai in "Using existing factories". Sửa một file két rồi chạy lại: script dừng và nhắc làm mới.
+- [ ] Thông báo O16, mỗi ca một test: tạo sự kiện trong `fund_events`, gọi `GET /notifications` hai lần, có đúng một hàng. Người đề xuất không nhận N-01 của chính mình. N-04: trước `executableAt` không có; sau đó có; đề xuất đã thực thi, bị phủ quyết, bị hủy hoặc đã có `EpochAdvanced` sau khi duyệt thì không có. `MemberExited` với `reason = 2` không tạo N-08.
 - [ ] `pnpm demo` đặt `SHARED_FACTORY_ADDRESS`. `/config` trả đúng §2.3 khi phao tắt và khi `FALLBACK_MODE=1`.
 - [ ] Test cho `verifyFundDeployment`, mỗi ca một test:
   - giao dịch tới xưởng cũ khi phao tắt: bị từ chối;
@@ -769,6 +811,9 @@ Ví dụ một dòng của `GET /notifications`:
 - [ ] `pnpm --filter @dfund/backend test` và `pnpm --filter @dfund/shared test` qua. Dán kết quả thật vào PR.
 
 ### 8.2 S4 (giao diện)
+
+- [ ] Trên Anvil, đồng hồ về 0 mà không có giao dịch mới: trang tự hiện "Sẵn sàng thực thi", và bấm Thực thi thì giao dịch thành công (R-81).
+- [ ] Chuông: số chưa đọc đúng; mở danh sách thì về 0; N-04 hiện trong vòng 30 giây sau `executableAt`.
 
 - [ ] Mở một quỹ `SharedFund` và một quỹ cũ cạnh nhau. Nhãn trạng thái đúng bảng của từng loại (§5.4), kể cả "Hết hạn bỏ phiếu" khác "Quá hạn thực thi".
 - [ ] Hộp "Rời quỹ" hiện đúng `previewExit` đọc từ két. Kiểm bằng cách so với lệnh `cast call <két> "previewExit(address)" <ví>`.

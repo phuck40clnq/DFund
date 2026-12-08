@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Chỗ nối: két SharedFund và ví A2 — DFund tới 11/12</title>
+    <title>Chỗ nối: két SharedFund và ví A2 — DFund tới 15/12</title>
     <style>
       :root {
         --bg: #f6f6f2;
@@ -196,6 +196,16 @@
         border-radius: 0 12px 12px 0;
         padding: 10px 14px;
         margin: 14px 0;
+      }
+      .decided {
+        display: inline-block;
+        font-size: 0.78em;
+        font-weight: 700;
+        border-radius: 6px;
+        padding: 0 6px;
+        color: var(--teal);
+        background: var(--teal-bg);
+        white-space: nowrap;
       }
       .wait {
         display: inline-block;
@@ -500,11 +510,11 @@
         <dl class="meta">
           <div>
             <dt>Trạng thái</dt>
-            <dd>Bản nháp, chờ hai thành viên đọc</dd>
+            <dd>O1–O16 ĐÃ CHỐT ngày 8/12/2026</dd>
           </div>
           <div>
-            <dt>CHỜ CHỐT liên quan</dt>
-            <dd>O2, O6, O7, O8 (két); O9 (ví)</dd>
+            <dt>Điểm đã chốt liên quan</dt>
+            <dd>O2, O6, O7, O8, O15 (két); O9 (ví)</dd>
           </div>
           <div>
             <dt>Đơn vị trong ví dụ</dt>
@@ -559,7 +569,7 @@
           <div></div>
           <div class="why">hết thời gian chờ<br /><code>t ≥ executableAt</code></div>
           <div></div>
-          <div class="why">bất kỳ ai gọi <code>execute</code> <span class="wait">O7</span></div>
+          <div class="why">bất kỳ ai gọi <code>execute</code> <span class="decided">O7</span></div>
           <div></div>
           <div></div>
         </div>
@@ -592,7 +602,7 @@
           Ô xám là trạng thái kết thúc. "Hết hạn bỏ phiếu" và "Quá hạn thực thi" là cùng một mã
           <code>Expired</code> (2); giao diện phân biệt bằng <code>approvedAt</code>.
           <code>epoch</code> tăng khi thực thi thêm, loại, thay ví, đổi ngưỡng, đổi chính sách, giải
-          thể, và khi một thành viên rời quỹ <span class="wait">CHỜ CHỐT O8</span>.
+          thể, và khi một thành viên rời quỹ <span class="decided">ĐÃ CHỐT O8</span>.
         </p>
 
         <h3>Mốc thời gian, quỹ demo chờ 120 giây</h3>
@@ -633,7 +643,7 @@
         </svg>
         <p class="note">
           Hình không theo tỷ lệ. Thời gian chờ là 60 giây tới 14 ngày, không có lựa chọn "không chờ"
-          <span class="wait">CHỜ CHỐT O6</span>. Mức gợi ý: Đơn giản 3.600 giây, Cân bằng 86.400
+          <span class="decided">ĐÃ CHỐT O6</span>. Mức gợi ý: Đơn giản 3.600 giây, Cân bằng 86.400
           giây, Chặt 259.200 giây; quỹ demo 120 giây (<a href="03-contract.md">03</a> §2.3). Số
           phiếu cần được chốt lúc tạo đề xuất, không đổi khi số dư đổi (R-33).
         </p>
@@ -678,10 +688,11 @@
           </div>
         </div>
         <p>
-          <strong>Chi 900: hai phương án của O15</strong> (CHỜ CHỐT,
-          <a href="02-rules.md">02</a> R-23). Phần dưới đây khác nhau tùy phương án được chốt.
+          <strong>Chi 900: ngăn chung trước</strong> (<span class="decided">ĐÃ CHỐT O15</span>,
+          <a href="02-rules.md">02</a> R-23). Khoản chi trừ tiền ủng hộ trước. Ngăn vốn chỉ gánh
+          phần còn lại: <code>mp = y − CP</code> khi <code>y &gt; CP</code>, ngược lại
+          <code>mp = 0</code>.
         </p>
-        <p><strong>(b) Ngăn chung trước</strong> (đề xuất)</p>
         <div class="bars">
           <div class="barrow">
             <div class="lbl">
@@ -701,34 +712,12 @@
             </div>
           </div>
         </div>
-        <p><strong>(a) Theo tỷ lệ hai ngăn</strong> (BR-23 trên <code>main</code>)</p>
-        <div class="bars">
-          <div class="barrow">
-            <div class="lbl">
-              Chi 900<small
-                >Ngăn vốn gánh ⌈900 × 1.000 / 1.500⌉ = 600; ngăn chung gánh 300. Phần rút: 160 / 160
-                / 80</small
-              >
-            </div>
-            <div class="bar" aria-label="Ngăn vốn 400, ngăn chung 200">
-              <span class="mc" style="width: 26.67%">MC 400</span
-              ><span class="cp" style="width: 13.33%">CP 200</span>
-            </div>
-          </div>
-          <div class="barrow">
-            <div class="lbl">C rời quỹ, nhận 80<small>Phần rút A / B: 160 / 160</small></div>
-            <div class="bar" aria-label="Ngăn vốn 320, ngăn chung 200">
-              <span class="mc" style="width: 21.33%">MC 320</span
-              ><span class="cp" style="width: 13.33%">CP 200</span>
-            </div>
-          </div>
-        </div>
         <p class="note">
-          Ở cả hai phương án, trong ngăn vốn mỗi người mất cùng một tỷ lệ phần của mình: 40% với
-          (b), 60% với (a). Với (b), tiền ủng hộ được tiêu trước; với (a), ngăn chung cũng mất 60%.
-          Nếu chia đều khoản chi (không có ủng hộ): chi 900 thì mỗi người gánh 300, mà C chỉ góp
-          200, nên C âm 100; két không đòi nợ được. Chiều dài thanh tính theo số dư lớn nhất là
-          1.500. Ví dụ khác cho thấy vì sao đề xuất (b): <a href="02-rules.md">02</a> §10.6.
+          Trong ngăn vốn mỗi người mất cùng một tỷ lệ phần của mình: 40%. Tiền ủng hộ được tiêu
+          trước. Nếu chia đều khoản chi (không có ủng hộ): chi 900 thì mỗi người gánh 300, mà C chỉ
+          góp 200, nên C âm 100; két không đòi nợ được. Chiều dài thanh tính theo số dư lớn nhất là
+          1.500. Đây là chỗ khác <code>main</code>: BR-23 trên <code>main</code> trừ theo tỷ lệ hai
+          ngăn (<a href="06-gap.md">06</a> GAP-28). Ví dụ khác: <a href="02-rules.md">02</a> §10.6.
         </p>
       </section>
 
@@ -768,7 +757,7 @@
                 <td class="num">300·10⁶</td>
               </tr>
               <tr>
-                <td>Chi 270: <code>mp = ⌈270·300/300⌉ = 270</code></td>
+                <td>Chi 270: <code>mp = 270 − CP = 270 − 0 = 270</code></td>
                 <td class="num">30</td>
                 <td class="num">30</td>
                 <td class="num">100·10⁶</td>
@@ -820,7 +809,7 @@
         <h2>4. Ví trước và sau A2: ai thấy gì</h2>
         <p class="src">
           Nguồn: <a href="04-wallet-auth.md">04</a> §2.1 (sơ đồ dẫn khóa), §9 (ai thấy gì), §12
-          (giới hạn). Phương án ví: <span class="wait">CHỜ CHỐT O9</span>.
+          (giới hạn). Phương án ví: <span class="decided">ĐÃ CHỐT O9</span>.
         </p>
         <div class="two">
           <div class="card">

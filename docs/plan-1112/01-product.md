@@ -1,8 +1,8 @@
-# 01 — Sản phẩm DFund tới 11/12
+# 01 — Sản phẩm DFund tới 15/12
 
 | Thuộc tính | Giá trị |
 |---|---|
-| Trạng thái | Bản nháp. Loại quỹ theo chủ đề (§4) **CHỜ CHỐT O13** |
+| Trạng thái | O1–O16 **ĐÃ CHỐT** ngày 8/12/2026 ([README](README.md) §5) |
 | Đọc | 5–8 phút |
 | Liên quan | [README](README.md) (quyết định, phạm vi), [02 Luật](02-rules.md) (mã `R-`), [03 Két](03-contract.md), [04 Ví](04-wallet-auth.md), [05 App](05-app.md) (màn hình, bộ màu, dữ liệu mẫu) |
 | Nguồn trên `main` | `main:docs/product/11-features.md` (mã `F-`), `main:docs/product/12-business-rules.md` (mã `BR-`) |
@@ -50,11 +50,11 @@ Hai mẫu khác nhau ở **một câu hỏi** (D11, R-03): tiền bỏ vào **c�
 
 Hai mẫu chỉ là **cài đặt sẵn** trên cùng một két `SharedFund` (R-02). Két có hai ngăn: ngăn vốn thành viên (tiền góp) và ngăn chung (tiền ủng hộ). Một quỹ có thể có cả hai loại tiền. Ví dụ, Quỹ Đà Nẵng nhận thêm 500 nghìn ủng hộ từ một người bạn không đi: 500 nghìn đó vào ngăn chung, không ai mang đi khi rời quỹ.
 
-Tới 11/12 không chuyển đổi mẫu sau khi tạo, và không bầu ban. Ban duyệt tự thêm hoặc bớt người bằng đề xuất (R-11).
+Tới 15/12 không chuyển đổi mẫu sau khi tạo, và không bầu ban. Ban duyệt tự thêm hoặc bớt người bằng đề xuất (R-11). Muốn đổi luật sau khi tạo quỹ (mức chính sách, thời gian chờ, phủ quyết) thì tạo đề xuất **đổi chính sách** (`SetPolicy`) để mọi người bỏ phiếu (O14). Không ai đổi luật một mình được.
 
 ## 4. Loại quỹ theo chủ đề
 
-**CHỜ CHỐT O13.** Hai thành viên chốt danh sách và cách chọn.
+**ĐÃ CHỐT O13:** 8 loại như dưới đây.
 
 **Loại quỹ là chủ đề**: mục đích của quỹ cộng với giao diện (tên, mô tả một câu, hình minh họa, bộ màu). Loại quỹ:
 - **KHÔNG** đổi luật tiền. Luật vẫn chỉ do mẫu (Nhóm bạn hoặc CLB) quyết.
@@ -125,7 +125,7 @@ Ví dụ: Quỹ Đà Nẵng có 10 triệu, đề xuất chi 3 triệu tiền kh
 2. Số phiếu cần được **chốt ngay lúc tạo**: 3 trên 5 (R-33). Người đề xuất không tự có phiếu; app gợi ý "Đồng ý luôn" (R-35).
 3. Phiếu đồng ý thứ 3 tới: đề xuất **được duyệt ngay** và thời gian chờ 2 phút **tự bắt đầu** (R-36, R-40). Không ai phải bấm "xếp hàng".
 4. Trong 2 phút chờ, ai không đồng ý có thể rời quỹ (§5.6) hoặc phủ quyết (§5.5).
-5. Hết 2 phút: **bất kỳ ai** bấm "Thực thi" được, kể cả người nhận tiền (R-43, **CHỜ CHỐT O7**). Két chuyển 3 triệu cho khách sạn.
+5. Hết 2 phút: **bất kỳ ai** bấm "Thực thi" được, kể cả người nhận tiền (R-43, ĐÃ CHỐT O7). Không có bot tự thực thi: ai mở trang cũng thấy nút, và chuông báo "sẵn sàng thực thi" (N-04, R-80). Két chuyển 3 triệu cho khách sạn.
 6. Không ai bấm thực thi trong **7 ngày** thì đề xuất hết hiệu lực (R-44).
 
 Vì sao phải chờ: để không khoản chi nào ra khỏi két ngay lúc phiếu cuối tới. Người không đồng ý luôn có thời gian phản ứng.
@@ -146,9 +146,9 @@ Ví dụ trừ theo tỷ lệ (D12, R-23): A góp 400 nghìn, B 400 nghìn, C 20
 3. C ký. Két trả 20 nghìn cho C **ngay trong cùng giao dịch**. Không cần ai đồng ý (R-50).
 4. Tiền ủng hộ trong ngăn chung ở lại quỹ (R-24).
 
-Ví dụ trên không có tiền ủng hộ. Khi quỹ có tiền ủng hộ, khoản chi trừ vào ngăn nào trước là **CHỜ CHỐT O15** (R-23). Đề xuất: trừ tiền ủng hộ trước. Ví dụ A, B, C mỗi người góp 100 nghìn, D bao bữa ăn bằng cách ủng hộ 300 nghìn, bữa ăn 300 nghìn: với đề xuất, không ai mất tiền góp; với cách trừ theo tỷ lệ hai ngăn, mỗi người vẫn mất 50 nghìn ([02](02-rules.md) §10.6).
+Ví dụ trên không có tiền ủng hộ. Khi quỹ có tiền ủng hộ, khoản chi trừ tiền ủng hộ trước (**ĐÃ CHỐT O15**, R-23). Ví dụ A, B, C mỗi người góp 100 nghìn, D bao bữa ăn bằng cách ủng hộ 300 nghìn, bữa ăn 300 nghìn: không ai mất tiền góp ([02](02-rules.md) §10.6).
 
-**Lưu ý quan trọng:** rời quỹ làm **mọi đề xuất chưa kết thúc** chuyển sang "Bị thay thế" (R-12, **CHỜ CHỐT O8**). Ví dụ: khoản chi 3 triệu đang trong 2 phút chờ. Một người rời quỹ ở giây thứ 30, nên khoản chi bị thay thế. 4 người còn lại phải tạo lại đề xuất và bỏ phiếu lại (giờ cần 3 trên 4).
+**Lưu ý quan trọng:** rời quỹ làm **mọi đề xuất chưa kết thúc** chuyển sang "Bị thay thế" (R-12, **ĐÃ CHỐT O8**). Ví dụ: khoản chi 3 triệu đang trong 2 phút chờ. Một người rời quỹ ở giây thứ 30, nên khoản chi bị thay thế. 4 người còn lại phải tạo lại đề xuất và bỏ phiếu lại (giờ cần 3 trên 4).
 
 Đó cũng là câu trả lời cho câu hỏi "một người rời quỹ là chặn được khoản chi à?". Đúng, nhưng người đó phải **rời hẳn** quỹ, và nhóm còn lại vẫn tạo lại được (R-L4).
 
@@ -156,7 +156,7 @@ Không có "rút một phần mà vẫn ở lại" (D13, R-52). Muốn lấy ti�
 
 ### 5.7 Giải thể và nhận phần (K6)
 
-**CHỜ CHỐT O2.** Đề xuất theo phương án (a) ở [03](03-contract.md) §6:
+**ĐÃ CHỐT O2**, phương án (a) ở [03](03-contract.md) §6:
 
 1. Một thành viên tạo đề xuất "Giải thể", **ghi rõ một người nhận** tiền ngăn chung. Ví dụ: CLB Guitar giải thể, ghi người nhận là một quỹ từ thiện.
 2. Đề xuất cần số phiếu như đổi luật, và cũng qua thời gian chờ (R-53).
@@ -169,7 +169,7 @@ Không có "rút một phần mà vẫn ở lại" (D13, R-52). Muốn lấy ti�
 2. Ban duyệt xem yêu cầu, rồi biến nó thành một đề xuất chi. Két giữ dấu vân tay (mã băm) của yêu cầu, nên nội dung yêu cầu không sửa lén được sau khi bỏ phiếu.
 3. Sau khi chi, ban đăng báo cáo kèm hóa đơn.
 
-Luồng này đã chạy với quỹ CLB hôm nay. Tới 11/12, nó phải chạy được cả với két `SharedFund`.
+Luồng này đã chạy với quỹ CLB hôm nay. Tới 15/12, nó phải chạy được cả với két `SharedFund`.
 
 ### 5.9 Mục tiêu góp và nhắc góp (M1, M2)
 
@@ -192,7 +192,7 @@ Luồng này đã chạy với quỹ CLB hôm nay. Tới 11/12, nó phải chạ
 Nói thẳng khi demo. Danh sách đầy đủ ở [02](02-rules.md) §9.
 
 1. **Đa số đủ phiếu luôn chi được tiền**, kể cả cho chính họ (R-L1). Thiểu số chỉ có thời gian chờ, quyền rời quỹ mang theo phần vốn góp, và phủ quyết nếu quỹ bật. Người ủng hộ thì không có lối ra.
-2. **Nick ảo (O11).** DFund không biết các tài khoản có phải cùng một người hay không. Một người có thể lập quỹ CLB "Từ thiện" mà cả ban duyệt là nick của mình (R-L2). DFund chứng minh được **tiền đi đâu**, không chứng minh được **người đứng sau là người tốt**. Tới 11/12 có hộp xác nhận trước khi ủng hộ (R-72) và cảnh báo khi người nhận là người duyệt (R-73), chỉ là dấu hiệu.
+2. **Nick ảo (O11).** DFund không biết các tài khoản có phải cùng một người hay không. Một người có thể lập quỹ CLB "Từ thiện" mà cả ban duyệt là nick của mình (R-L2). DFund chứng minh được **tiền đi đâu**, không chứng minh được **người đứng sau là người tốt**. Tới 15/12 có hộp xác nhận trước khi ủng hộ (R-72) và cảnh báo khi người nhận là người duyệt (R-73), chỉ là dấu hiệu.
 3. **Lễ tân gửi trang web.** Lễ tân bị chiếm thì có thể sửa trang để lấy chìa khi người dùng gõ mật khẩu (R-L3). Mọi ví chạy trên web đều có giới hạn này.
 4. **Mọi thứ trên chuỗi là công khai**: địa chỉ, số tiền, phiếu, mô tả (R-L5).
 5. **Mật khẩu yếu thì dò được** nếu cơ sở dữ liệu bị lộ (R-L6).
@@ -201,7 +201,7 @@ DFund chưa được audit. Không dùng với tiền thật tới khi qua cổn
 
 ---
 
-## 7. Ngoài phạm vi tới 11/12
+## 7. Ngoài phạm vi tới 15/12
 
 Theo [README](README.md) §6. Mỗi mục một câu vì sao.
 
@@ -213,16 +213,26 @@ Theo [README](README.md) §6. Mỗi mục một câu vì sao.
 | Token riêng của DFund | Quỹ chung không cần một đồng tiền mới; thêm token là thêm rủi ro và câu hỏi pháp lý |
 | Đa chuỗi, oracle, account abstraction | Thuộc giai đoạn production, không cần để chứng minh ý tưởng |
 
-**Để sau 11/12:**
+**Tầng 2** (làm trong tuần, sau khi tầng 1 xong): đăng nhập bằng MetaMask (A3), dùng tài khoản DFund trong MetaMask (A5), tạo tài khoản chỉ bằng MetaMask (A6), két trên Base Sepolia (B1), mục tiêu góp (M1), danh sách ai đã góp và nút "Nhắc" (M2). Danh sách đủ và số giờ: [07](07-plan.md) §4.
+
+**Tầng 3** (chỉ làm nếu dư giờ, giữa Mốc 4 và Mốc 5, theo thứ tự):
+
+| Mục | Điều kiện trước khi code |
+|---|---|
+| (1) Email thật cho thông báo (M4) | Một ADR PROPOSED; người dùng tự tạo tài khoản dịch vụ gửi email; có cách quản lý đồng ý nhận thư |
+| (2) Đăng nhập Google (A7) | Một ADR PROPOSED; người dùng tự tạo tài khoản dịch vụ; ADR trả lời các câu hỏi về ví ở [04](04-wallet-auth.md) §14 |
+
+**Để sau 15/12:**
 
 | Mục | Vì sao chưa làm |
 |---|---|
-| Đăng nhập Google qua Privy, trả gas hộ | Tên + mật khẩu đủ cho demo (D2). Privy là đích dài hạn trên `main` |
-| Chạy cả app trên Base Sepolia | Tới 11/12 chỉ đưa két lên Base Sepolia và tạo một quỹ mẫu (B1, Nên có) |
-| Người ủng hộ bầu ban hoặc phủ quyết khoản chi | Cần một kiểu phiếu thứ hai cho người không phải thành viên; làm đổi két |
-| Quỹ có mục tiêu kèm hoàn tiền trên chuỗi | Cần luật hoàn tiền trong két; tới 11/12 mục tiêu chỉ lưu ở lễ tân (M1) |
+| Người ủng hộ bầu ban hoặc phủ quyết khoản chi | Cần một kiểu phiếu thứ hai cho người không phải thành viên; đổi két |
+| Quỹ có mục tiêu kèm hoàn tiền trên chuỗi | Cần luật hoàn tiền trong két; tới 15/12 mục tiêu chỉ lưu ở lễ tân (M1) |
+| Rút một phần mà vẫn ở lại | Đổi cách tính phần sở hữu trong két; D13 đã chọn không làm |
+| Chi cho nhiều người nhận một lúc (K7) | Đổi cách lưu đề xuất trong két |
+| Rời quỹ chỉ hủy đề xuất mà người rời đã bỏ phiếu (O8) | Tiền đổi khi có người rời: 4 người góp 100, khoản chi 200 thì mỗi người gánh 50. D rời mang 100 đi; khoản 200 vẫn chạy thì 3 người còn lại mỗi người gánh khoảng 67. Phải đổi két, trên luồng gấp nhất |
 | Xác minh tổ chức (KYC) | Cần quy trình và đối tác bên ngoài |
-| Rút một phần mà vẫn ở lại | Làm phức tạp cách tính phần sở hữu; D13 đã chọn không làm |
-| Email nhắc góp | Cần dịch vụ gửi email và quản lý đồng ý nhận thư; tới 11/12 chỉ nhắc trong app (M2) |
-| Chi cho nhiều người nhận một lúc (K7) | Làm đổi cách lưu đề xuất trong két; lịch 4 ngày đã kín |
-| Tạo tài khoản chỉ bằng MetaMask | Mọi luồng ví phải thêm nhánh "không có hộp chìa" (O12) |
+| Chạy cả app trên Base Sepolia, trả gas hộ | Cần khóa phát tiền thử, máy chủ công khai và dịch vụ trả gas. Tới 15/12 chỉ đưa két lên Base Sepolia và tạo một quỹ mẫu (B1, tầng 2) |
+| Tiền thật, mainnet | Chỉ sau khi qua cổng `main:docs/operations/72-mainnet-gate.md` |
+
+Mục đổi két chỉ làm được trước Mốc 2 (khóa ABI). Tuần này không kéo mục nào trong số đó vào ([07](07-plan.md) §4.4).

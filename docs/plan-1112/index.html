@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>DFund tới 11/12 — trang đầu</title>
+    <title>DFund tới 15/12 — trang đầu</title>
     <style>
       :root {
         --bg: #f6f6f2;
@@ -196,6 +196,16 @@
         border-radius: 0 12px 12px 0;
         padding: 10px 14px;
         margin: 14px 0;
+      }
+      .decided {
+        display: inline-block;
+        font-size: 0.78em;
+        font-weight: 700;
+        border-radius: 6px;
+        padding: 0 6px;
+        color: var(--teal);
+        background: var(--teal-bg);
+        white-space: nowrap;
       }
       .wait {
         display: inline-block;
@@ -686,23 +696,23 @@
   <body>
     <header class="top">
       <div class="wrap">
-        <h1>DFund tới 11/12</h1>
+        <h1>DFund tới 15/12</h1>
         <p class="lead">
           <strong
             >Quỹ chung mà không ai, kể cả người lập quỹ hay DFund, rút được tiền một mình.</strong
           >
           Trang này minh họa bộ tài liệu trong <code>docs/plan-1112/</code>: kế hoạch và chỗ nối để
-          hai thành viên cùng các AI hỗ trợ code song song từ thứ Hai 7/12 tới thứ Năm 10/12.
-          Markdown là nguồn sự thật; các bảng ở đây được chép tự động từ Markdown.
+          một người điều phối nhiều session AI code song song, từ Mốc 1 tới khóa code thứ Hai 14/12,
+          21:00. Markdown là nguồn sự thật; các bảng ở đây được chép tự động từ Markdown.
         </p>
         <dl class="meta">
           <div>
             <dt>Trạng thái</dt>
-            <dd>Bản nháp. O1–O15 đang CHỜ CHỐT</dd>
+            <dd>O1–O16 ĐÃ CHỐT ngày 8/12/2026. Gần production, ba tầng</dd>
           </div>
           <div>
             <dt>Demo</dt>
-            <dd>Thứ Sáu 11/12, chạy trên máy, tiền thử tUSD</dd>
+            <dd>Thứ Ba 15/12, chạy trên máy, tiền thử tUSD. Tag <code>demo-1512-rc</code></dd>
           </div>
           <div>
             <dt>Nhánh</dt>
@@ -717,7 +727,7 @@
         <a href="#doc">Đọc gì</a>
         <a href="#mau">Hai mẫu quỹ</a>
         <a href="#loai">Loại quỹ</a>
-        <a href="#chot">CHỜ CHỐT</a>
+        <a href="#chot">Đã chốt</a>
         <a href="#ke-hoach">Kế hoạch</a>
         <a href="#phao">Chế độ phao</a>
         <a href="#lech">Chỗ lệch</a>
@@ -733,7 +743,7 @@
           <a href="README.md"
             ><b>1. README</b
             ><span
-              >Tóm tắt, quyết định D1–D13, CHỜ CHỐT O1–O15, chế độ phao, phạm vi. 10 phút</span
+              >Tóm tắt, quyết định D1–D13, O1–O16 đã chốt, chế độ phao, ba tầng. 10 phút</span
             ></a
           >
           <a href="03-contract.md"
@@ -747,7 +757,8 @@
             ><span>Chỗ nối của ví: luồng, API, ai thấy gì. 5–10 phút</span></a
           >
           <a href="07-plan.md"
-            ><b>4. 07 Kế hoạch</b><span>Ai làm gì, ngày nào, phiếu giao việc S1–S5. 5 phút</span></a
+            ><b>4. 07 Kế hoạch</b
+            ><span>Mốc, lịch theo ngày, danh sách cắt, phiếu giao việc S1–S5. 5 phút</span></a
           >
           <a href="02-rules.md"
             ><b>5. 02 Luật nghiệp vụ</b><span>Luật có mã R-, ví dụ số. 5–10 phút</span></a
@@ -763,6 +774,10 @@
           <a class="html" href="seams.html"
             ><b>Trang minh họa: két và ví</b
             ><span>Vòng đời đề xuất, hai ngăn, đơn vị sở hữu, ví trước và sau A2</span></a
+          >
+          <a class="html" href="decisions.html"
+            ><b>Trang chốt: cho người giữ code demo</b
+            ><span>O1–O16 bằng lời thường, ba chỗ đụng code demo, lịch, cách trả lời</span></a
           >
         </div>
         <p class="note">
@@ -824,13 +839,14 @@
           </div>
         </div>
         <p class="note">
-          Một quỹ có thể có cả hai loại tiền. Khoản chi trừ vào hai ngăn theo tỷ lệ của chúng
-          (R-23). Ví dụ có số: <a href="seams.html#hai-ngan">trang két và ví, phần 2</a>.
+          Một quỹ có thể có cả hai loại tiền. Khoản chi trừ ngăn chung (tiền ủng hộ) trước; ngăn vốn
+          chỉ gánh phần còn lại (R-23, ĐÃ CHỐT O15). Ví dụ có số:
+          <a href="seams.html#hai-ngan">trang két và ví, phần 2</a>.
         </p>
       </section>
 
       <section id="loai">
-        <h2>Loại quỹ theo chủ đề <span class="wait">CHỜ CHỐT O13</span></h2>
+        <h2>Loại quỹ theo chủ đề <span class="decided">ĐÃ CHỐT O13</span></h2>
         <p class="src">
           Nguồn: <a href="05-app.md">05</a> §4.2 (danh sách), §4.3 (bộ màu);
           <a href="01-product.md">01</a> §4; <a href="02-rules.md">02</a> R-77, R-78.
@@ -1085,10 +1101,12 @@
       </section>
 
       <section id="chot">
-        <h2>CHỜ CHỐT: hai thành viên cần chốt trước khi code</h2>
+        <h2>Đã chốt: O1–O16</h2>
         <p class="src">
-          Nguồn: <a href="README.md">README</a> §5. Hạn: trước khi bắt đầu luồng S1. O1, O2, O3, O4,
-          O6, O7, O8 chặn chỗ nối của két; O9 chặn chỗ nối của ví; O15 muộn nhất trước Mốc 2.
+          Nguồn: <a href="README.md">README</a> §5. Hai thành viên chốt ngày 8/12/2026. Nhãn:
+          <span class="wait">khác đề xuất ban đầu</span> <span class="decided">mới</span>
+          <span class="block">khác main</span>. Bản bằng lời thường:
+          <a href="decisions.html">decisions.html</a>.
         </p>
         <div class="scroll">
           <table>
@@ -1096,7 +1114,7 @@
               <tr>
                 <th>Mã</th>
                 <th>Câu hỏi</th>
-                <th>Đề xuất</th>
+                <th>Đã chốt</th>
                 <th>Chi tiết</th>
               </tr>
             </thead>
@@ -1113,18 +1131,19 @@
                 <td><a href="02-rules.md">02</a> R-10</td>
               </tr>
               <tr>
-                <td><strong>O2</strong> <span class="block">chặn két</span></td>
+                <td><strong>O2</strong></td>
                 <td>Giải thể quỹ thì tiền trong ngăn chung (tiền ủng hộ) đi đâu?</td>
                 <td>
-                  Đề xuất giải thể <strong>ghi rõ một người nhận ngăn chung</strong>. Mọi người bỏ
-                  phiếu trên đúng người nhận đó, và người ủng hộ thấy trước khi tiền đi. Thành viên
-                  chỉ nhận lại phần vốn góp. Dự phòng đơn giản nhất: không cho giải thể khi ngăn
-                  chung còn tiền
+                  <strong>Phương án (a):</strong> đề xuất giải thể
+                  <strong>ghi rõ một người nhận ngăn chung</strong>. Mọi người bỏ phiếu trên đúng
+                  người nhận đó, và người ủng hộ thấy trước khi tiền đi. Thành viên chỉ nhận lại
+                  phần vốn góp. Phương án (b), "chỉ giải thể khi ngăn chung bằng 0", chỉ còn là một
+                  mục trong danh sách cắt (<a href="07-plan.md">07</a> §6.1). Bỏ phương án (c)
                 </td>
                 <td><a href="03-contract.md">03</a> §6</td>
               </tr>
               <tr>
-                <td><strong>O3</strong> <span class="block">chặn két</span></td>
+                <td><strong>O3</strong></td>
                 <td>Làm két mới hay sửa két cũ?</td>
                 <td>
                   <strong>Két mới <code>SharedFund</code></strong> đặt cạnh két cũ. Sửa két cũ tốn
@@ -1145,18 +1164,24 @@
                 <td><a href="02-rules.md">02</a> R-74, R-L7; <a href="06-gap.md">06</a> GAP-19</td>
               </tr>
               <tr>
-                <td><strong>O5</strong></td>
+                <td><strong>O5</strong> <span class="wait">khác đề xuất ban đầu</span></td>
                 <td>Tài khoản và dữ liệu mẫu cũ khi làm A2</td>
                 <td>
-                  <strong>Không xóa chuỗi.</strong> Triển khai thêm
-                  <code>SharedFundFactory</code> lên chuỗi hiện có, dùng lại tUSD cũ. Tài khoản cũ
-                  vẫn đăng nhập được nhưng được ghi rõ "máy chủ đã từng thấy chìa". Demo dùng tài
-                  khoản tạo sau A2
+                  <strong>Làm mới hoàn toàn, không giữ chuỗi và CSDL cũ.</strong> Sao lưu
+                  <code>.demo/</code>, chạy <code>pnpm demo:reset</code>, rồi
+                  <code>pnpm demo</code>. Chuỗi và CSDL luôn reset cùng nhau; không tạo CSDL mới
+                  chạy cạnh chuỗi cũ. <code>SharedFundFactory</code> triển khai cùng lượt với tUSD
+                  và <code>TreasuryFactory</code>, nên phao vẫn còn. Không chuyển dữ liệu tài khoản
+                  cũ. Sau reset, tài khoản mẫu do script seed tạo; mật khẩu của chúng nằm trong
+                  <code>.demo/seed/</code>
                 </td>
-                <td><a href="04-wallet-auth.md">04</a> §11, <a href="05-app.md">05</a></td>
+                <td>
+                  <a href="05-app.md">05</a> §2.2; <a href="07-plan.md">07</a> §2.3;
+                  <a href="04-wallet-auth.md">04</a> §11
+                </td>
               </tr>
               <tr>
-                <td><strong>O6</strong> <span class="block">chặn két</span></td>
+                <td><strong>O6</strong></td>
                 <td>Giá trị thời gian chờ, hạn thực thi, mẫu chính sách</td>
                 <td>
                   Bỏ lựa chọn "không chờ". Thời gian chờ từ 60 giây tới 14 ngày. Quỹ demo dùng 1–2
@@ -1165,11 +1190,13 @@
                 <td><a href="02-rules.md">02</a> R-40, R-44; <a href="03-contract.md">03</a> §2</td>
               </tr>
               <tr>
-                <td><strong>O7</strong> <span class="block">chặn két</span></td>
+                <td><strong>O7</strong></td>
                 <td>"Ai cũng thực thi được" là bất kỳ địa chỉ nào, hay chỉ thành viên?</td>
                 <td>
                   <strong>Bất kỳ địa chỉ nào</strong>, kể cả người nhận tiền (giống BR-54 trên
-                  <code>main</code>)
+                  <code>main</code>). Không có bot hay job tự thực thi, vì máy chủ không gửi giao
+                  dịch tiền (R-74). Khi đề xuất sẵn sàng, ai mở trang cũng thấy nút "Thực thi", kèm
+                  thông báo N-04 (O16)
                 </td>
                 <td><a href="02-rules.md">02</a> R-43</td>
               </tr>
@@ -1179,12 +1206,13 @@
                 <td>
                   Giữ cách của code hôm nay (khớp BR-16 trên <code>main</code>): mọi thay đổi thành
                   viên hoặc luật, <strong>kể cả một người tự rời quỹ</strong> và giải thể, làm mọi
-                  đề xuất chưa kết thúc thành "Bị thay thế"
+                  đề xuất chưa kết thúc thành "Bị thay thế". Cách "chỉ hủy đề xuất mà người rời đã
+                  bỏ phiếu" để sau 15/12 (§6)
                 </td>
                 <td><a href="02-rules.md">02</a> R-12</td>
               </tr>
               <tr>
-                <td><strong>O9</strong> <span class="block">chặn ví</span></td>
+                <td><strong>O9</strong></td>
                 <td>Sau A2, máy chủ lưu gì và thấy gì?</td>
                 <td>
                   Trình duyệt tự trộn mật khẩu bằng scrypt rồi gửi nửa đầu. Máy chủ PHẢI lưu và so
@@ -1194,23 +1222,22 @@
                 <td><a href="04-wallet-auth.md">04</a> §2, §12</td>
               </tr>
               <tr>
-                <td><strong>O10</strong></td>
+                <td><strong>O10</strong> <span class="wait">khác đề xuất ban đầu</span></td>
                 <td>Ai làm phần nào?</td>
                 <td>
-                  Mỗi luồng S1–S5 một session, một worktree.
-                  <strong>Chỉ một session sửa <code>contracts/</code></strong
-                  >, gồm cả test lẫn mã két (S1). Đề xuất: người giữ code demo làm S1 và S5; người
-                  giữ thiết kế làm S2, S3, S4 và đọc đối chiếu test của S1 với đặc tả
+                  <strong>Một người, người giữ thiết kế</strong>, làm cả S1–S5 bằng nhiều session AI
+                  song song, mỗi luồng một worktree. Chỉ một session sửa
+                  <code>contracts/</code> (S1). Nếu người giữ code demo giúp được thì chia lại sau
                 </td>
-                <td><a href="07-plan.md">07</a> §5</td>
+                <td><a href="07-plan.md">07</a> §5, §8</td>
               </tr>
               <tr>
                 <td><strong>O11</strong></td>
                 <td>Lừa đảo bằng nick ảo: cả ban duyệt CLB là nick của một người</td>
                 <td>
-                  DFund <strong>không chặn được</strong>. Tới 11/12: hộp xác nhận trước khi ủng hộ
-                  (nên có); cảnh báo khi người nhận khoản chi là người duyệt (có thì tốt); câu trả
-                  lời trung thực trong kịch bản demo
+                  DFund <strong>không chặn được</strong>. Tới 15/12: hộp xác nhận trước khi ủng hộ
+                  (tầng 1); cảnh báo khi người nhận khoản chi là người duyệt (tầng 2); câu trả lời
+                  trung thực trong kịch bản demo
                 </td>
                 <td><a href="02-rules.md">02</a> R-72, R-73; <a href="08-demo.md">08</a></td>
               </tr>
@@ -1218,10 +1245,10 @@
                 <td><strong>O12</strong></td>
                 <td>Có cho tạo tài khoản DFund chỉ bằng MetaMask, không có mật khẩu?</td>
                 <td>
-                  <strong>Không</strong>, tới 11/12. Tài khoản như vậy không có hộp chìa, nên mọi
-                  luồng đăng ký, đăng nhập, mở khóa, xuất chìa phải thêm một nhánh. Đăng nhập bằng
-                  MetaMask (A3) và kết nối MetaMask (A5) cũng để sau 11/12 theo D2, trừ khi hai
-                  thành viên chốt khác
+                  <strong>Không làm trong tầng 1.</strong> Đăng nhập bằng chữ ký (A3) và kết nối
+                  MetaMask (A5) ở tầng 2. Tài khoản chỉ dùng MetaMask (A6) cũng ở tầng 2, vì không
+                  cần dịch vụ hay khóa mới; làm cuối và bị cắt đầu tiên. Xuất chìa sang MetaMask
+                  (A4) ở tầng 1
                 </td>
                 <td><a href="04-wallet-auth.md">04</a> §8.3; <a href="02-rules.md">02</a> R-69</td>
               </tr>
@@ -1248,23 +1275,40 @@
                   Cả hai mẫu chọn sẵn <strong>"Cân bằng"</strong>; người tạo đổi được sang "Đơn
                   giản" hoặc "Chặt". Chỉ trên chuỗi cục bộ (chain 31337) có thêm "Demo: chờ 2 phút"
                   = mức của mẫu với thời gian chờ 120 giây. Không đổi két: ba mức chỉ là cài đặt sẵn
-                  ở giao diện
+                  ở giao diện. Muốn đổi luật sau khi tạo quỹ thì tạo đề xuất đổi chính sách
+                  (<code>SetPolicy</code>) để mọi người bỏ phiếu
                 </td>
                 <td><a href="05-app.md">05</a> SC-02; <a href="03-contract.md">03</a> §2.3</td>
               </tr>
               <tr>
-                <td><strong>O15</strong></td>
+                <td><strong>O15</strong> <span class="block">khác main, GAP-28</span></td>
                 <td>Quỹ có tiền ủng hộ thì khoản chi trừ vào ngăn nào?</td>
                 <td>
-                  <strong>(b) Ngăn chung trước</strong>: ngăn vốn chỉ mất phần vượt quá ngăn chung,
-                  chia theo đơn vị sở hữu. (a) là trừ theo tỷ lệ hai ngăn như BR-23 trên
-                  <code>main</code>. Ví dụ Nhóm bạn: A, B, C góp 100; D ủng hộ 300; chi bữa ăn 300.
-                  Với (a) mỗi người mất 50; với (b) không ai mất. (b) khác BR-23 nên phải ghi ở
-                  <a href="06-gap.md">06</a> GAP-28. PHẢI chốt trước Mốc 2
+                  <strong>Ngăn chung trước</strong>: ngăn vốn chỉ mất phần vượt quá ngăn chung, chia
+                  theo đơn vị sở hữu. Ví dụ Nhóm bạn: A, B, C góp 100; D ủng hộ 300; chi bữa ăn 300:
+                  không ai mất tiền góp. Cách này khác BR-23 trên <code>main</code> (trừ theo tỷ lệ
+                  hai ngăn), ghi ở <a href="06-gap.md">06</a> GAP-28
                 </td>
                 <td>
                   <a href="02-rules.md">02</a> R-23, §10.1, §10.6;
                   <a href="03-contract.md">03</a> §5.1
+                </td>
+              </tr>
+              <tr>
+                <td><strong>O16</strong> <span class="decided">mới</span></td>
+                <td>Thông báo trong app</td>
+                <td>
+                  <strong>Chuông thông báo trong app</strong> cho 4 việc, theo
+                  <code>main:docs/offchain/45-notifications.md</code> §3: N-01 đề xuất mới, N-03 đủ
+                  phiếu và bắt đầu chờ, N-04 sẵn sàng thực thi, N-08 có người rời quỹ. Chỉ trong
+                  app: không email, không dịch vụ hay khóa mới. Dùng lại bảng
+                  <code>notifications</code> của M2. N-04 tính lúc người dùng mở danh sách, không có
+                  job hẹn giờ. Đồng hồ đếm ngược và N-04 tính theo giờ thật so với
+                  <code>executableAt</code> đọc từ két
+                </td>
+                <td>
+                  <a href="02-rules.md">02</a> R-80…R-82; <a href="05-app.md">05</a> §3.2, SC-14;
+                  <a href="06-gap.md">06</a> GAP-22
                 </td>
               </tr>
             </tbody>
@@ -1290,11 +1334,11 @@
                 <tr>
                   <td>D2</td>
                   <td>
-                    Đích 11/12 là <strong>đủ tính năng, chưa phải production</strong>. Đăng nhập
-                    bằng tên và mật khẩu là đủ. Google, Privy, kết nối ví ngoài, trả gas hộ, chạy cả
-                    app trên Base Sepolia: sau 11/12
+                    Đích 15/12 là <strong>gần production</strong>, chia ba tầng (§6). Đăng nhập bằng
+                    tên và mật khẩu (A2) là bắt buộc; MetaMask ở tầng 2; Google ở tầng 3. Trả gas
+                    hộ, chạy cả app trên Base Sepolia, tiền thật, mainnet: sau 15/12
                   </td>
-                  <td>Đã quyết</td>
+                  <td>Đã quyết (sửa 8/12)</td>
                 </tr>
                 <tr>
                   <td>D3</td>
@@ -1321,29 +1365,33 @@
                 </tr>
                 <tr>
                   <td>D6</td>
-                  <td>Hai thành viên viết code, có AI hỗ trợ. Bộ tài liệu này không chứa code</td>
+                  <td>
+                    Bộ tài liệu này không chứa code. Người viết code: theo O10 (một người điều phối
+                    nhiều session AI song song)
+                  </td>
                   <td>Đã quyết</td>
                 </tr>
                 <tr>
                   <td>D7</td>
                   <td>
-                    Tài liệu trước, code sau. Từ thứ Hai tới thứ Năm code song song, chia thành
-                    nhiều phần nhỏ
+                    Tài liệu trước, code sau. Code từ Mốc 1 tới Mốc 5 (thứ Hai 14/12, 21:00), chia
+                    thành 5 luồng nhỏ chạy song song (<a href="07-plan.md">07</a>)
                   </td>
                   <td>Đã quyết</td>
                 </tr>
                 <tr>
                   <td>D8</td>
                   <td>
-                    Khóa code muộn nhất tối thứ Năm 10/12. Đề xuất khóa từ trưa thứ Năm để còn tập
-                    trên đúng bản sẽ demo
+                    Khóa code muộn nhất <strong>thứ Hai 14/12, 21:00</strong>, đặt tag
+                    <code>demo-1512-rc</code> (<a href="07-plan.md">07</a> Mốc 5). Két khóa sớm hơn,
+                    ở Mốc 2 (thứ Năm 10/12, 21:00)
                   </td>
-                  <td>Đã quyết (giờ khóa: CHỜ CHỐT, xem <a href="07-plan.md">07</a>)</td>
+                  <td>Đã quyết</td>
                 </tr>
                 <tr>
                   <td>D9</td>
                   <td>
-                    Sau 11/12 có thể chỉ còn người giữ thiết kế làm tiếp. Tài liệu phải đủ rõ để làm
+                    Sau 15/12 có thể chỉ còn người giữ thiết kế làm tiếp. Tài liệu phải đủ rõ để làm
                     tiếp mà không phải thiết kế lại
                   </td>
                   <td>Đã quyết</td>
@@ -1352,7 +1400,7 @@
                   <td>D10</td>
                   <td>
                     Merge <code>demo</code> vào <code>main</code>
-                    <strong>một lần, sau 11/12</strong>, bằng merge commit (không squash), kèm
+                    <strong>một lần, sau 15/12</strong>, bằng merge commit (không squash), kèm
                     <a href="06-gap.md">06 Bảng chỗ lệch</a>. Đặt git tag lên
                     <code>demo</code> trước khi code
                   </td>
@@ -1362,13 +1410,9 @@
                   <td>D11</td>
                   <td>
                     Chọn mẫu quỹ theo câu hỏi "tiền bỏ vào còn là của người bỏ, hay cho hẳn?". Hai
-                    mẫu là cài đặt sẵn trên cùng một két hai ngăn. Tới 11/12: không chuyển đổi mẫu,
-                    không bầu ban; ban tự thêm hoặc bớt người bằng bỏ phiếu. Câu "ủng hộ là cho hẳn,
-                    tiền góp vẫn là của người góp" chỉ đúng trọn vẹn nếu O15 chốt (b): với (a), mỗi
-                    khoản chi vẫn trừ một phần tiền góp dù ngăn chung còn đủ (<a href="02-rules.md"
-                      >02</a
-                    >
-                    §10.6)
+                    mẫu là cài đặt sẵn trên cùng một két hai ngăn. Tới 15/12: không chuyển đổi mẫu,
+                    không bầu ban; ban tự thêm hoặc bớt người bằng bỏ phiếu. Ủng hộ là cho hẳn; tiền
+                    góp vẫn là của người góp, và khoản chi tiêu tiền ủng hộ trước (O15)
                   </td>
                   <td>Đã quyết</td>
                 </tr>
@@ -1378,7 +1422,8 @@
                     Khoản chi trừ vào phần của từng người <strong>theo tỷ lệ sở hữu</strong>, không
                     chia đều. Ví dụ: A góp 400, B 400, C 200; quỹ chi 900 thì còn A 40, B 40, C 20.
                     Chia đều thì C âm 100, mà két không đòi nợ được. Mẫu Nhóm bạn gợi ý góp bằng
-                    nhau. Khi quỹ có tiền ủng hộ, khoản chi trừ vào ngăn nào trước: CHỜ CHỐT O15
+                    nhau. Khi quỹ có tiền ủng hộ, khoản chi trừ ngăn chung trước; ngăn vốn chỉ gánh
+                    phần vượt (O15)
                   </td>
                   <td>Đã quyết</td>
                 </tr>
@@ -1387,7 +1432,7 @@
                   <td>
                     "Rút tiền" gồm hai việc: (a) chi chung từ quỹ, là một đề xuất chi, phải đủ phiếu
                     và qua thời gian chờ; (b) rời quỹ và lấy lại phần của mình (K1).
-                    <strong>Không</strong> làm "rút một phần mà vẫn ở lại" tới 11/12
+                    <strong>Không</strong> làm "rút một phần mà vẫn ở lại" tới 15/12
                   </td>
                   <td>Đã quyết</td>
                 </tr>
@@ -1398,7 +1443,7 @@
       </section>
 
       <section id="ke-hoach">
-        <h2>Kế hoạch thứ Hai tới thứ Năm</h2>
+        <h2>Kế hoạch tới 15/12</h2>
         <p class="src">
           Nguồn: <a href="07-plan.md">07</a> §1 (mốc), §5 (phụ thuộc trong phiếu giao việc), §8
           (lịch).
@@ -1406,59 +1451,67 @@
         <h3>Các mốc</h3>
         <div class="mss">
           <div class="ms">
-            <b>Mốc 0. Chốt điểm mở</b><span class="when">Thứ Hai 7/12, trước khi S1 bắt đầu</span
-            ><span
-              >O1–O15 có câu trả lời. Ít nhất: O1, O2, O3, O4, O6, O7, O8, O15 cho chỗ nối két; O9
-              cho chỗ nối ví. O15 muộn nhất trước Mốc 2, vì nó đổi kết quả mong đợi của T-61,
-              T-75…T-77 (<a href="03-contract.md">03</a> §5.1). Người viết đổi nhãn thành ĐÃ CHỐT và
-              cập nhật các file</span
+            <b>Mốc 0. Chốt điểm mở</b><span class="when">Thứ Ba 8/12 (đã qua)</span
+            ><span>O1–O16 có câu trả lời, ghi ở <a href="README.md">README</a> §5</span
             ><span class="who">Ai quyết: Hai thành viên</span>
           </div>
           <div class="ms">
-            <b>Mốc 1. Bắt đầu</b><span class="when">Ngay sau Mốc 0</span
+            <b>Mốc 1. Bắt đầu</b
+            ><span class="when"
+              >Ngay khi người giữ code demo trả lời
+              <a href="decisions.html">decisions.html</a></span
             ><span
-              >PR #3 (bộ tài liệu này) được hai thành viên đọc và
-              <strong>merge vào <code>demo</code></strong
-              >, để mọi worktree có tài liệu. Rồi đặt tag <code>pre-1112</code> lên
-              <code>demo</code></span
+              >Người giữ code demo trả lời "OK hết" hoặc "đổi Ox + lý do". Người điều phối sửa tài
+              liệu theo câu trả lời. Người giữ code demo merge PR #3 vào <code>demo</code>, rồi đặt
+              tag <code>pre-1112</code> lên <code>demo</code>.
+              <strong>Đề xuất, chưa chốt:</strong> nếu tới 12:00 thứ Tư 9/12 vẫn chưa qua Mốc 1, S1
+              tách nhánh từ <code>origin/demo</code> (cùng mã với <code>pre-1112</code>, vì PR #3
+              chỉ có tài liệu) và đọc tài liệu từ nhánh <code>docs/plan-1112</code></span
             ><span class="who">Ai quyết: Người giữ code demo</span>
           </div>
           <div class="ms">
-            <b>Mốc 2. Khóa ABI</b><span class="when"><strong>Tối thứ Ba 8/12, 21:00</strong></span
+            <b>Mốc 2. Khóa ABI</b><span class="when"><strong>Thứ Năm 10/12, 21:00</strong></span
             ><span
               ><code>SharedFund</code> qua mọi test ở <a href="03-contract.md">03</a> §11.1–§11.4;
-              ABI thật khớp ABI viết tay của S3. Sau mốc này <strong>không đổi két</strong> nữa.
-              Quyết K7 và O15 phải xong <strong>trước</strong> mốc này</span
-            ><span class="who">Ai quyết: Người giữ két, người giữ S3</span>
+              T-74 ≤ 24.576 byte; ABI thật khớp ABI viết tay của S3, hoặc S3 và S4 đã sửa theo khác
+              biệt. Sau mốc này <strong>không đổi két</strong>. Mục đổi két (§6.1 mục 11–13) PHẢI
+              quyết <strong>trước</strong> mốc</span
+            ><span class="who">Ai quyết: Người điều phối</span>
           </div>
           <div class="ms">
-            <b>Mốc 3. Đủ tính năng</b
-            ><span class="when"><strong>Tối thứ Tư 9/12, 21:00</strong></span
+            <b>Mốc 3. Tầng 1 xong</b><span class="when"><strong>Thứ Sáu 11/12, 21:00</strong></span
             ><span
-              >Kịch bản demo (<a href="08-demo.md">08</a>) chạy trọn trên <code>SharedFund</code> ở
-              bản checkout tích hợp. Mọi mục <strong>Phải có</strong> ở
-              <a href="README.md">README</a> §6 xong hoặc đã bị cắt theo luật dừng</span
-            ><span class="who">Ai quyết: Hai thành viên</span>
+              >Kịch bản <a href="08-demo.md">08</a> chạy trọn trên <code>SharedFund</code> ở bàn
+              tích hợp. Mọi mục tầng 1 ở <a href="README.md">README</a> §6 xong, hoặc đã cắt theo
+              §6.1. Slither và Aderyn có kết quả ghi đúng như <a href="03-contract.md">03</a> §13.
+              Chuông hiện N-01, N-03, N-04, N-08 (O16)</span
+            ><span class="who">Ai quyết: Người điều phối</span>
           </div>
           <div class="ms">
-            <b>Mốc 4. Khóa code</b
-            ><span class="when"
-              >Thứ Năm 10/12. Đề xuất <strong>12:00</strong>; muộn nhất 21:00 (<strong
-                >CHỜ CHỐT</strong
-              >, D8)</span
-            ><span>Quyết bật hay không bật chế độ phao (§6). Đặt tag <code>demo-1112-rc</code></span
-            ><span class="who">Ai quyết: Hai thành viên</span>
+            <b>Mốc 4. Tầng 2 xong</b><span class="when"><strong>Chủ nhật 13/12, 21:00</strong></span
+            ><span
+              >Mọi mục tầng 2 ở §4.2 xong, hoặc đã cắt theo §6.1. Kịch bản
+              <a href="08-demo.md">08</a> vẫn chạy trọn</span
+            ><span class="who">Ai quyết: Người điều phối</span>
           </div>
           <div class="ms">
-            <b>Mốc 5. Demo</b><span class="when">Thứ Sáu 11/12</span
-            ><span>Chạy từ tag <code>demo-1112-rc</code></span
+            <b>Mốc 5. Khóa code</b><span class="when"><strong>Thứ Hai 14/12, 21:00</strong></span
+            ><span
+              >Kịch bản <a href="08-demo.md">08</a> chạy trọn hai lần liên tiếp từ bản sẽ demo.
+              Quyết bật hay không bật chế độ phao (§6). Đặt tag <code>demo-1512-rc</code>. Ngay sau
+              mốc: tạo quỹ QD1 (<a href="08-demo.md">08</a> §2)</span
+            ><span class="who">Ai quyết: Người điều phối, báo người giữ code demo</span>
+          </div>
+          <div class="ms">
+            <b>Demo</b><span class="when">Thứ Ba 15/12</span
+            ><span>Chạy từ tag <code>demo-1512-rc</code></span
             ><span class="who">Ai quyết: —</span>
           </div>
         </div>
         <h3>Ai chờ ai</h3>
         <p>
           Mũi tên đi từ luồng đưa ra sang luồng cần. Chỉ một session sửa
-          <code>contracts/</code> (S1).
+          <code>contracts/</code> (S1). Một người điều phối cả năm luồng (O10).
         </p>
 
         <svg
@@ -1564,66 +1617,121 @@
             <thead>
               <tr>
                 <th>Luồng</th>
-                <th><strong>Thứ Hai 7/12</strong></th>
                 <th><strong>Thứ Ba 8/12</strong></th>
                 <th><strong>Thứ Tư 9/12</strong></th>
                 <th><strong>Thứ Năm 10/12</strong></th>
+                <th><strong>Thứ Sáu 11/12</strong></th>
+                <th><strong>Thứ Bảy 12/12</strong></th>
+                <th><strong>Chủ nhật 13/12</strong></th>
+                <th><strong>Thứ Hai 14/12</strong></th>
               </tr>
             </thead>
             <tbody>
               <tr>
                 <th class="lane-name s1">S1 két</th>
-                <td>Mốc 0, Mốc 1. Giờ đầu: khung két và đo T-74. Test ca lỗi T-01…T-41</td>
+                <td></td>
+                <td>Mốc 1. Giờ đầu: khung két và đo T-74. Test ca lỗi T-01…T-41</td>
                 <td>
                   Két qua T-01…T-69, T-75…T-77; <strong>đo lại T-74</strong>; gửi ABI →
-                  <strong>Mốc 2 tối nay</strong>
+                  <strong>Mốc 2, 21:00</strong>
                 </td>
-                <td>Bất biến T-70, T-71; gas (B2); Slither (B3); độ phủ</td>
-                <td>Sửa lỗi; chỉ sửa két nếu là lỗi chặn demo, và cả hai thành viên đồng ý</td>
+                <td>Bất biến T-70, T-71; gas (B2); Slither và Aderyn (B3); độ phủ</td>
+                <td>Chỉ sửa két nếu là lỗi chặn demo, và cả hai thành viên đồng ý</td>
+                <td></td>
+                <td></td>
               </tr>
               <tr>
                 <th class="lane-name s2">S2 ví</th>
-                <td>Mật mã trình duyệt; <code>/auth/salt</code>; thử mở hộp chìa cũ</td>
-                <td>Đăng ký, đăng nhập, mở khóa đầu-cuối; chuyển dạng băm (sao lưu trước)</td>
-                <td>Xuất chìa (A4); test đầu-cuối A2; sửa lỗi</td>
-                <td>Sửa lỗi</td>
+                <td></td>
+                <td>Mật mã trình duyệt; <code>/auth/salt</code>; tạo và mở hộp chìa</td>
+                <td>Đăng ký, đăng nhập, mở khóa đầu-cuối; A4 xuất chìa. Gộp</td>
+                <td></td>
+                <td>A3, rồi A5</td>
+                <td>A6 (làm cuối)</td>
+                <td></td>
               </tr>
               <tr>
                 <th class="lane-name s3">S3 máy chủ</th>
+                <td></td>
                 <td>
-                  ABI viết tay (gộp sớm); <code>deploy-shared-local.ts</code>; hai xưởng;
+                  ABI viết tay (gộp trước 12:00); <code>deploy-local.ts</code>; hai xưởng;
                   <code>/config</code>
                 </td>
-                <td>Indexer event mới; nhận loại két; relayer chỉ cho quỹ cũ; ABI thật ở Mốc 2</td>
-                <td>Yêu cầu chi cho <code>SharedFund</code>; loại quỹ; M1, M2</td>
-                <td><code>/audit</code> cho két mới nếu dư sức; sửa lỗi</td>
+                <td>
+                  Indexer event mới; nhận loại két; relayer chỉ cho quỹ cũ; máy chủ thông báo O16
+                </td>
+                <td>Yêu cầu chi cho <code>SharedFund</code>; loại quỹ; T-73</td>
+                <td>B6 phần máy chủ; M1, M2 phần máy chủ</td>
+                <td>Lịch sử cho người ngoài; sửa lỗi</td>
+                <td>Tầng 3 nếu đủ điều kiện (§4.3); sửa lỗi</td>
               </tr>
               <tr>
                 <th class="lane-name s4">S4 màn hình</th>
-                <td>Thành phần dùng chung, bộ màu; khung trang quỹ theo ABI viết tay</td>
-                <td>Tạo quỹ (mẫu, loại, chính sách); góp, ủng hộ, rời quỹ</td>
+                <td></td>
+                <td>
+                  Từ 13:00, sau khi có ABI viết tay: thành phần dùng chung, bộ màu 3 loại demo,
+                  khung trang quỹ
+                </td>
+                <td>
+                  Tạo quỹ (mẫu, loại, chính sách); góp, ủng hộ, rời quỹ. Rebase sau khi S2 gộp
+                  <code>App.tsx</code>
+                </td>
                 <td>
                   Đề xuất, phủ quyết, đếm ngược, thực thi, giải thể, nhận phần; chặn
-                  <code>/audit</code> cho két mới; M1, M2
+                  <code>/audit</code> cho két mới; chuông O16
                 </td>
-                <td>Thêm nếu dư sức (§4); sửa lỗi</td>
+                <td>B6 phần giao diện; M1, M2; L1 phần 2</td>
+                <td>R-73; chế độ tối; lưới thẻ cộng đồng; chăm chút (tối đa 4 giờ)</td>
+                <td>Sửa lỗi</td>
               </tr>
               <tr>
                 <th class="lane-name s5">S5 dữ liệu, demo</th>
+                <td></td>
+                <td></td>
+                <td></td>
+                <td>Sao lưu, <code>demo:reset</code>, dữ liệu mẫu 3 loại demo; tập demo lần 1</td>
+                <td>B1 lên Base Sepolia; dữ liệu mẫu 5 loại còn lại</td>
+                <td>Tập demo lần 2</td>
+                <td>Tập demo hai lần liên tiếp; quay lại video</td>
+              </tr>
+              <tr>
+                <th class="lane-name s6">Người điều phối</th>
                 <td>
-                  Quay video dự phòng; thiết kế quỹ mẫu theo loại; kiểm script B1
-                  (<code>deploy:check</code>)
+                  Mốc 0 xong. Hoàn tất tài liệu, gửi <a href="decisions.html">decisions.html</a> cho
+                  người giữ code demo. Chờ trả lời để qua Mốc 1. Quay video dự phòng của luồng hiện
+                  có
                 </td>
-                <td>Dữ liệu mẫu theo loại (sau S2 gộp <code>demoSeed.ts</code>)</td>
-                <td>B1 lên Base Sepolia; tập demo lần 1 → <strong>Mốc 3 tối nay</strong></td>
-                <td>Tập hai lần liên tiếp → <strong>Mốc 4</strong>; quay lại video; đặt tag</td>
+                <td>
+                  10:00 đọc khung két và số T-74. 12:00 gộp ABI viết tay của S3. 18:00 đọc test ca
+                  lỗi của S1 đối chiếu <a href="03-contract.md">03</a> §11. 21:00 tổng kết ngày
+                </td>
+                <td>
+                  12:00 đọc và gộp S2 (trước S4). 18:00 đọc mã két.
+                  <strong>21:00 Mốc 2:</strong> gộp S1; S3 thay ABI viết tay bằng ABI thật; quyết
+                  mục cắt 11–13 nếu cần
+                </td>
+                <td>
+                  12:00 gộp S3; làm mới bàn tích hợp. 18:00 gộp S4.
+                  <strong>21:00 Mốc 3:</strong> chạy kịch bản <a href="08-demo.md">08</a>; cắt theo
+                  §6.1 nếu cần; quay lại video
+                </td>
+                <td>12:00 và 18:00 đọc, gộp từng PR tầng 2 xong. 21:00 tổng kết ngày</td>
+                <td>
+                  18:00 gộp phần còn lại. <strong>21:00 Mốc 4:</strong> cắt theo §6.1; quyết có làm
+                  tầng 3 không
+                </td>
+                <td>
+                  Sáng: viết ADR tầng 3 nếu làm. Chiều: chỉ gộp sửa lỗi.
+                  <strong>21:00 Mốc 5:</strong> tag <code>demo-1512-rc</code>; quyết phao. Ngay sau
+                  đó: tạo QD1 (<a href="08-demo.md">08</a> §2)
+                </td>
               </tr>
             </tbody>
           </table>
         </div>
         <p class="note">
-          Thứ Sáu 11/12: demo. Sửa két sau Mốc 2 làm đổi ABI; nếu buộc phải sửa, S3 và S4 PHẢI biết
-          ngay và kiểm lại.
+          Thứ Ba 15/12: demo. Danh sách cắt có thứ tự: <a href="07-plan.md">07</a> §6.1. Sửa két sau
+          Mốc 2 làm đổi ABI; nếu buộc phải sửa, S3 và S4 PHẢI biết ngay và kiểm lại.
         </p>
       </section>
 
@@ -1646,7 +1754,7 @@
             <h4>Lớp 2: chỉ khi bật</h4>
             <p>
               Bật <code>FALLBACK_MODE=1</code> thì màn hình tạo quỹ dùng lại xưởng cũ và luồng CLB
-              cũ. Quyết ở Mốc 4: nếu kịch bản demo trên <code>SharedFund</code> không chạy trọn hai
+              cũ. Quyết ở Mốc 5: nếu kịch bản demo trên <code>SharedFund</code> không chạy trọn hai
               lần liên tiếp không lỗi thì bật.
             </p>
           </div>
@@ -1654,10 +1762,10 @@
       </section>
 
       <section id="lech">
-        <h2>Chỗ lệch: code <code>demo</code>, đích 11/12, thiết kế trên <code>main</code></h2>
+        <h2>Chỗ lệch: code <code>demo</code>, đích 15/12, thiết kế trên <code>main</code></h2>
         <p class="src">
           Nguồn: <a href="06-gap.md">06</a> §2. Bảng đầy đủ (cột code hôm nay, thiết kế trên
-          <code>main</code>, việc sau 11/12) ở file Markdown.
+          <code>main</code>, việc sau 15/12) ở file Markdown.
         </p>
         <div class="scroll">
           <table>
@@ -1665,7 +1773,7 @@
               <tr>
                 <th>Mã</th>
                 <th>Hạng mục</th>
-                <th>Đích 11/12</th>
+                <th>Đích 15/12</th>
               </tr>
             </thead>
             <tbody>
@@ -1691,13 +1799,16 @@
                 <td><strong>Relayer gửi phiếu bằng khóa nóng.</strong></td>
                 <td>
                   Két mới <strong>không có</strong> <code>voteBySig</code>; máy chủ không gửi hộ cho
-                  quỹ <code>SharedFund</code> (R-74). Quỹ CLB cũ giữ relayer làm phao (O4, CHỜ CHỐT)
+                  quỹ <code>SharedFund</code> (R-74). Quỹ CLB cũ giữ relayer làm phao (O4, ĐÃ CHỐT)
                 </td>
               </tr>
               <tr>
                 <td><strong>GAP-04</strong></td>
                 <td><strong>Khóa phát hành tUSD thử</strong></td>
-                <td>Giữ nguyên: dùng lại tUSD cũ, khóa phát tiền thử giữ nguyên (README O4, O5)</td>
+                <td>
+                  Giữ nguyên khóa phát tiền thử (README O4). tUSD được triển khai lại cùng lượt với
+                  hai xưởng mỗi lần làm mới bàn demo (O5)
+                </td>
               </tr>
               <tr>
                 <td><strong>GAP-05</strong></td>
@@ -1708,10 +1819,11 @@
                 <td><strong>GAP-06</strong></td>
                 <td><strong>Đăng nhập bằng chữ ký ví</strong></td>
                 <td>
-                  <strong>Để sau 11/12</strong> (A3, D2), trừ khi hai thành viên chốt khác. Nếu giữ:
-                  bật thật, nonce 5 phút dùng một lần (R-67); chỉ mở phiên cho địa chỉ đã có tài
-                  khoản (R-69); xong khi có test máy chủ ký thử thách bằng một tài khoản viem. Tạo
-                  tài khoản chỉ bằng MetaMask: O12, CHỜ CHỐT (<a href="04-wallet-auth.md">04</a>)
+                  <strong>Tầng 2</strong> (A3, <a href="07-plan.md">07</a> §4.2): bật thật, nonce 5
+                  phút dùng một lần (R-67); chỉ mở phiên cho địa chỉ đã có tài khoản (R-69); xong
+                  khi có test máy chủ ký thử thách bằng một tài khoản viem. Tạo tài khoản chỉ bằng
+                  MetaMask: A6, tầng 2, làm cuối (O12 ĐÃ CHỐT,
+                  <a href="04-wallet-auth.md">04</a> §8.3)
                 </td>
               </tr>
               <tr>
@@ -1724,13 +1836,13 @@
                 <td><strong>Thời gian chờ</strong></td>
                 <td>
                   Bắt buộc 60 s–14 ngày, tự bắt đầu ở phiếu quyết định (K3, R-40); hạn thực thi 7
-                  ngày (K5, R-44); O6 CHỜ CHỐT. Preset mới: <a href="03-contract.md">03</a> §2
+                  ngày (K5, R-44); O6 ĐÃ CHỐT. Preset mới: <a href="03-contract.md">03</a> §2
                 </td>
               </tr>
               <tr>
                 <td><strong>GAP-09</strong></td>
                 <td><strong>Ai thực thi</strong></td>
-                <td>Bất kỳ địa chỉ nào (K4, R-43; O7 CHỜ CHỐT)</td>
+                <td>Bất kỳ địa chỉ nào (K4, R-43; O7 ĐÃ CHỐT)</td>
               </tr>
               <tr>
                 <td><strong>GAP-10</strong></td>
@@ -1750,9 +1862,10 @@
                 <td><strong>Giải thể</strong></td>
                 <td>
                   Đề xuất giải thể ghi người nhận ngăn chung; thành viên tự nhận phần vốn (K6, R-53,
-                  R-54; O2 CHỜ CHỐT). Dự phòng (b): chỉ cho giải thể khi ngăn chung bằng 0. Nhược
-                  của (b): tiền ủng hộ tới trong lúc đang bỏ phiếu hoặc đang chờ giải thể về tay
-                  người nhận phần cuối cùng (<a href="03-contract.md">03</a> §6)
+                  R-54; O2 ĐÃ CHỐT: (a)). Phương án (b), chỉ cho giải thể khi ngăn chung bằng 0, chỉ
+                  còn trong danh sách cắt (<a href="07-plan.md">07</a> §6.1). Nhược của (b): tiền
+                  ủng hộ tới trong lúc đang bỏ phiếu hoặc đang chờ giải thể về tay người nhận phần
+                  cuối cùng (<a href="03-contract.md">03</a> §6)
                 </td>
               </tr>
               <tr>
@@ -1827,7 +1940,7 @@
                 <td><strong>GAP-20</strong></td>
                 <td><strong>Base Sepolia</strong></td>
                 <td>
-                  B1 (Nên có): triển khai <code>SharedFundFactory</code>, tạo một quỹ mẫu, verify mã
+                  B1 (tầng 2): triển khai <code>SharedFundFactory</code>, tạo một quỹ mẫu, verify mã
                   trên explorer. App vẫn chạy local (D2)
                 </td>
               </tr>
@@ -1840,13 +1953,23 @@
                   R-75: ẩn nút ở trang quỹ; trang <code>/audit</code> PHẢI gọi
                   <code>sharedFundVersion()</code> và hiện "Chưa hỗ trợ" cho quỹ
                   <code>SharedFund</code>; danh sách chọn quỹ trên trang PHẢI đánh dấu hoặc bỏ quỹ
-                  <code>SharedFund</code>. Viết phép kiểm cho két mới: có thì tốt
+                  <code>SharedFund</code>. Viết phép kiểm cho két mới: tầng 2, 6–8 giờ (<a
+                    href="07-plan.md"
+                    >07</a
+                  >
+                  §4.2)
                 </td>
               </tr>
               <tr>
                 <td><strong>GAP-22</strong></td>
                 <td><strong>Thông báo</strong></td>
-                <td>M2: một bảng nhỏ cho thông báo "Nhắc" trong app (R-71). Không email</td>
+                <td>
+                  <strong>ĐÃ CHỐT O16:</strong> một bảng <code>notifications</code> trong app cho
+                  lời nhắc góp (M2, R-71) và 4 thông báo N-01, N-03, N-04, N-08 (R-80). Máy chủ tạo
+                  các thông báo này <strong>lúc người dùng mở danh sách</strong>, từ
+                  <code>fund_events</code>; không job hẹn giờ, không sửa indexer (R-81;
+                  <a href="05-app.md">05</a> §3.2). Không email, không dịch vụ hay khóa mới (R-82)
+                </td>
               </tr>
               <tr>
                 <td><strong>GAP-23</strong></td>
@@ -1894,20 +2017,19 @@
                 <td><strong>GAP-27</strong></td>
                 <td><strong>Trang cộng đồng: một cộng đồng, nhiều quỹ</strong></td>
                 <td>
-                  Thêm nếu dư sức (<a href="07-plan.md">07</a> §4): lưới thẻ quỹ và thanh "cần bạn"
-                  ngay trên trang cộng đồng, khoảng 1,5–2 giờ của S4 (<a href="05-app.md">05</a>
-                  SC-11). Nhãn loại quỹ trên thẻ quỹ là việc của L1 (R-77). Thanh tab để sau 11/12
+                  Tầng 2 (<a href="07-plan.md">07</a> §4.2): lưới thẻ quỹ và thanh "cần bạn" ngay
+                  trên trang cộng đồng, khoảng 1,5–2 giờ của S4 (<a href="05-app.md">05</a> SC-11).
+                  Nhãn loại quỹ trên thẻ quỹ là việc của L1 (R-77). Thanh tab để sau 15/12
                 </td>
               </tr>
               <tr>
                 <td><strong>GAP-28</strong></td>
                 <td><strong>Khoản chi trừ vào ngăn nào khi quỹ có tiền ủng hộ</strong></td>
                 <td>
-                  <strong>CHỜ CHỐT O15</strong>, đề xuất (b): trừ ngăn chung trước, ngăn vốn chỉ mất
-                  phần vượt quá (R-23; <a href="03-contract.md">03</a> §5.1). Lý do: với (a), quỹ
-                  CLB có 9.500 tiền ủng hộ chi 5.000 mà mỗi người trong ban vẫn mất một nửa tiền
-                  góp; Nhóm bạn được một người bao bữa ăn mà mỗi người vẫn trả 50 (<a
-                    href="02-rules.md"
+                  <strong>ĐÃ CHỐT O15: (b)</strong>, trừ ngăn chung trước, ngăn vốn chỉ mất phần
+                  vượt quá (R-23; <a href="03-contract.md">03</a> §5.1). Lý do: với (a), quỹ CLB có
+                  9.500 tiền ủng hộ chi 5.000 mà mỗi người trong ban vẫn mất một nửa tiền góp; Nhóm
+                  bạn được một người bao bữa ăn mà mỗi người vẫn trả 50 (<a href="02-rules.md"
                     >02</a
                   >
                   §10.6)
