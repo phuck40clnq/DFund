@@ -1,0 +1,828 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>DFund tới 15/12 — trang chốt cho người giữ code demo</title>
+    <style>
+      :root {
+        --bg: #f6f6f2;
+        --card: #ffffff;
+        --ink: #1d2430;
+        --muted: #5b6470;
+        --line: #e1e1d9;
+        --soft: #f0f0ea;
+        --teal: #0f766e;
+        --teal-bg: #e6f4f1;
+        --teal-line: #a8dcd1;
+        --amber: #9a4f06;
+        --amber-bg: #fff2df;
+        --amber-line: #f3cf9c;
+        --violet: #6a2fcc;
+        --violet-bg: #f2edff;
+        --warn: #a3261b;
+        --warn-bg: #fdf0ee;
+        --link: #1f4fd1;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #14171c;
+          --card: #1c2027;
+          --ink: #e8eaee;
+          --muted: #a7afba;
+          --line: #323843;
+          --soft: #232832;
+          --teal: #5fd0c0;
+          --teal-bg: #133a36;
+          --teal-line: #2a6b62;
+          --amber: #f2b766;
+          --amber-bg: #3a2a12;
+          --amber-line: #6d4b1d;
+          --violet: #c3a6ff;
+          --violet-bg: #2d2342;
+          --warn: #ff9a8e;
+          --warn-bg: #3d1d1a;
+          --link: #8fb0ff;
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html {
+        -webkit-text-size-adjust: 100%;
+        scroll-behavior: smooth;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font:
+          17px/1.65 -apple-system,
+          BlinkMacSystemFont,
+          "Segoe UI",
+          Roboto,
+          "Helvetica Neue",
+          Arial,
+          "Noto Sans",
+          sans-serif;
+      }
+      a {
+        color: var(--link);
+      }
+      .wrap {
+        max-width: 1040px;
+        margin: 0 auto;
+        padding: 0 18px;
+      }
+      code {
+        font:
+          0.86em/1.4 ui-monospace,
+          SFMono-Regular,
+          Menlo,
+          Consolas,
+          monospace;
+        background: var(--soft);
+        border: 1px solid var(--line);
+        border-radius: 5px;
+        padding: 0 4px;
+      }
+      header.top {
+        background: var(--card);
+        border-bottom: 1px solid var(--line);
+        padding: 28px 0 18px;
+      }
+      h1 {
+        font-size: 1.7rem;
+        line-height: 1.25;
+        margin: 0 0 8px;
+      }
+      h2 {
+        font-size: 1.3rem;
+        margin: 0 0 8px;
+      }
+      h3 {
+        font-size: 1.05rem;
+        margin: 18px 0 6px;
+      }
+      .lead {
+        margin: 0 0 12px;
+        color: var(--muted);
+      }
+      dl.meta {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+        gap: 8px 18px;
+        margin: 0;
+      }
+      dl.meta dt {
+        font-size: 0.8rem;
+        color: var(--muted);
+      }
+      dl.meta dd {
+        margin: 0;
+        font-weight: 600;
+      }
+      nav.tabs {
+        position: sticky;
+        top: 0;
+        z-index: 2;
+        background: var(--bg);
+        border-bottom: 1px solid var(--line);
+      }
+      nav.tabs .wrap {
+        display: flex;
+        gap: 4px;
+        overflow-x: auto;
+        padding: 8px 18px;
+      }
+      nav.tabs a {
+        white-space: nowrap;
+        text-decoration: none;
+        color: var(--ink);
+        padding: 4px 10px;
+        border-radius: 8px;
+        font-size: 0.9rem;
+      }
+      nav.tabs a:hover,
+      nav.tabs a:focus-visible {
+        background: var(--soft);
+      }
+      section {
+        padding: 26px 0 6px;
+        scroll-margin-top: 48px;
+      }
+      .src {
+        font-size: 0.85rem;
+        color: var(--muted);
+        margin: 0 0 12px;
+      }
+      .card {
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 14px 16px;
+      }
+      .two {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+        gap: 12px;
+      }
+      .three {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+        gap: 12px;
+      }
+      .card h4 {
+        margin: 0 0 6px;
+        font-size: 1rem;
+      }
+      .card p {
+        margin: 6px 0;
+      }
+      .card ul {
+        margin: 6px 0;
+        padding-left: 20px;
+      }
+      .scroll {
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        font-size: 0.92rem;
+      }
+      th,
+      td {
+        text-align: left;
+        vertical-align: top;
+        padding: 9px 10px;
+        border-bottom: 1px solid var(--line);
+      }
+      th {
+        background: var(--soft);
+        font-size: 0.82rem;
+      }
+      tbody tr:last-child td {
+        border-bottom: 0;
+      }
+      table.os td:nth-child(1) {
+        white-space: nowrap;
+        font-weight: 700;
+      }
+      table.os td {
+        min-width: 150px;
+      }
+      table.os td:nth-child(1) {
+        min-width: 0;
+      }
+      table.os td:nth-child(6) {
+        min-width: 120px;
+      }
+      .tag {
+        display: inline-block;
+        font-size: 0.74em;
+        font-weight: 700;
+        border-radius: 6px;
+        padding: 0 6px;
+        margin: 2px 0;
+        white-space: nowrap;
+      }
+      .t-diff {
+        color: var(--amber);
+        background: var(--amber-bg);
+      }
+      .t-new {
+        color: var(--teal);
+        background: var(--teal-bg);
+      }
+      .t-main {
+        color: var(--warn);
+        background: var(--warn-bg);
+      }
+      .t-tier {
+        color: var(--violet);
+        background: var(--violet-bg);
+      }
+      .legend {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px 14px;
+        font-size: 0.88rem;
+        margin: 0 0 12px;
+      }
+      .num {
+        font-size: 0.88rem;
+      }
+      .note {
+        font-size: 0.9rem;
+        color: var(--muted);
+      }
+      .honest {
+        background: var(--warn-bg);
+        border-left: 4px solid var(--warn);
+        border-radius: 0 12px 12px 0;
+        padding: 10px 14px;
+        margin: 14px 0;
+      }
+      ol.ms {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        display: grid;
+        gap: 8px;
+      }
+      ol.ms li {
+        display: grid;
+        grid-template-columns: 170px 1fr;
+        gap: 10px;
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 10px 14px;
+      }
+      ol.ms li.done {
+        opacity: 0.75;
+      }
+      ol.ms b {
+        display: block;
+      }
+      ol.ms .when {
+        font-weight: 700;
+        color: var(--teal);
+      }
+      @media (max-width: 560px) {
+        ol.ms li {
+          grid-template-columns: 1fr;
+        }
+      }
+      .reply {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+        gap: 12px;
+      }
+      .reply .card {
+        border-width: 2px;
+      }
+      .reply .ok {
+        border-color: var(--teal-line);
+      }
+      .reply .chg {
+        border-color: var(--amber-line);
+      }
+      .say {
+        display: block;
+        font:
+          1.05rem/1.4 ui-monospace,
+          SFMono-Regular,
+          Menlo,
+          Consolas,
+          monospace;
+        background: var(--soft);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 8px 10px;
+        margin: 6px 0;
+      }
+      footer {
+        border-top: 1px solid var(--line);
+        margin-top: 30px;
+        padding: 16px 0 30px;
+        font-size: 0.85rem;
+        color: var(--muted);
+      }
+    </style>
+  </head>
+  <body>
+    <header class="top">
+      <div class="wrap">
+        <h1>DFund tới 15/12: trang chốt cho người giữ code demo</h1>
+        <p class="lead">
+          Hai thành viên đã chốt O1–O16 ngày 8/12/2026. Trang này gom các quyết định đó bằng lời
+          thường để <strong>người giữ code demo</strong> đọc trong khoảng 10 phút rồi trả lời. Code
+          bắt đầu sau khi có câu trả lời (Mốc 1). Markdown trong <code>docs/plan-1112/</code> là
+          nguồn sự thật; khi khác nhau thì Markdown đúng.
+        </p>
+        <dl class="meta">
+          <div>
+            <dt>Hạn</dt>
+            <dd>Demo thứ Ba 15/12/2026</dd>
+          </div>
+          <div>
+            <dt>Khóa code</dt>
+            <dd>Thứ Hai 14/12, 21:00, tag <code>demo-1512-rc</code></dd>
+          </div>
+          <div>
+            <dt>Cần bạn làm</dt>
+            <dd>Đọc, trả lời "OK hết" hoặc "đổi Ox + lý do" (phần 5)</dd>
+          </div>
+        </dl>
+      </div>
+    </header>
+
+    <nav class="tabs" aria-label="Các phần">
+      <div class="wrap">
+        <a href="#tang">1. Ba tầng</a>
+        <a href="#o">2. O1–O16</a>
+        <a href="#code">3. Đụng code demo</a>
+        <a href="#lich">4. Lịch</a>
+        <a href="#tra-loi">5. Cách trả lời</a>
+      </div>
+    </nav>
+
+    <main class="wrap">
+      <!-- 1 -->
+      <section id="tang">
+        <h2>1. Đích: gần production, chia ba tầng</h2>
+        <p class="src">
+          Nguồn: <a href="README.md">README</a> §6; <a href="07-plan.md">07</a> §4 (giờ), §6.1 (danh
+          sách cắt).
+        </p>
+        <div class="scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Tầng</th>
+                <th>Gồm</th>
+                <th>Xong ở</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>1, bắt buộc</strong></td>
+                <td>
+                  Két <code>SharedFund</code> đạt mức chuẩn production: test đầy đủ, Slither,
+                  Aderyn. Luồng demo chính ở <a href="08-demo.md">08</a>. Chuông thông báo trong app
+                  (O16)
+                </td>
+                <td>Mốc 3: thứ Sáu 11/12, 21:00</td>
+              </tr>
+              <tr>
+                <td><strong>2, làm trong tuần</strong></td>
+                <td>
+                  <code>/audit</code> cho <code>SharedFund</code>; MetaMask (A3, A5, A6); két lên
+                  Base Sepolia (B1); mọi mục không cần dịch vụ hay khóa mới và không đổi két
+                </td>
+                <td>Mốc 4: Chủ nhật 13/12, 21:00</td>
+              </tr>
+              <tr>
+                <td><strong>3, hàng đợi</strong></td>
+                <td>
+                  Theo thứ tự: (1) email thật cho thông báo; (2) đăng nhập Google. Mỗi mục cần một
+                  ADR PROPOSED, và người dùng tự tạo tài khoản dịch vụ trước khi code
+                </td>
+                <td>Chỉ giữa Mốc 4 và Mốc 5, khi tầng 1 và 2 đã xong</td>
+              </tr>
+              <tr>
+                <td><strong>Ngoài tuần này</strong></td>
+                <td>Tiền thật, mainnet</td>
+                <td>Chỉ sau khi qua cổng <code>main:docs/operations/72-mainnet-gate.md</code></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="honest">
+          "Chuẩn production" là mục tiêu về test và công cụ soi lỗi. Nó <strong>không</strong> có
+          nghĩa là két đã được audit. Két chỉ được sửa trước Mốc 2 (khóa ABI, thứ Năm 10/12, 21:00);
+          mục nào đổi két thì không kéo vào sau Mốc 2.
+        </div>
+
+        <h3>Ai làm gì (O10)</h3>
+        <div class="two">
+          <div class="card">
+            <h4>Người giữ thiết kế = người điều phối</h4>
+            <ul>
+              <li>
+                Làm cả năm luồng S1–S5 bằng nhiều session AI song song, mỗi luồng một worktree.
+              </li>
+              <li>Chỉ một session sửa <code>contracts/</code> (S1).</li>
+              <li>
+                Đọc mỗi PR của luồng rồi merge vào <code>demo</code>. AI không merge (<a
+                  href="07-plan.md"
+                  >07</a
+                >
+                §2.1).
+              </li>
+            </ul>
+          </div>
+          <div class="card">
+            <h4>Người giữ code demo</h4>
+            <ul>
+              <li>Đọc trang này và trả lời (phần 5).</li>
+              <li>Merge PR #3 vào <code>demo</code>, rồi đặt tag <code>pre-1112</code> (Mốc 1).</li>
+              <li>
+                Nếu giúp được thì chia lại việc. Đề xuất: nhận S5 (dữ liệu mẫu, tập demo), hoặc đọc
+                PR của S1 đối chiếu <a href="03-contract.md">03</a> §11.
+              </li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2 -->
+      <section id="o">
+        <h2>2. O1–O16: đã chốt gì, vì sao</h2>
+        <p class="src">
+          Nguồn: <a href="README.md">README</a> §5. Cột cuối dẫn tới file Markdown có chi tiết.
+        </p>
+        <div class="legend">
+          <span><span class="tag t-diff">khác đề xuất ban đầu</span> O5, O10</span>
+          <span><span class="tag t-new">mới</span> O16</span>
+          <span
+            ><span class="tag t-main">khác <code>main</code></span> O15 (GAP-28)</span
+          >
+        </div>
+        <div class="scroll">
+          <table class="os">
+            <thead>
+              <tr>
+                <th>Mã</th>
+                <th>Câu hỏi</th>
+                <th>Đã chốt</th>
+                <th>Vì sao</th>
+                <th>Ví dụ số</th>
+                <th>Chi tiết</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>O1</td>
+                <td>Thành viên chưa góp đồng nào có được bỏ phiếu không?</td>
+                <td>Có. Là thành viên thì có phiếu. App hiện ai chưa góp và có nút nhắc</td>
+                <td>Mẫu CLB cần đúng điều này, vì ban duyệt thường không góp</td>
+                <td class="num">
+                  Quỹ 3 người, C góp 0: C vẫn có 1 trong 3 phiếu; cần 2 phiếu để chi
+                </td>
+                <td><a href="02-rules.md">02</a> R-10</td>
+              </tr>
+              <tr>
+                <td>O2</td>
+                <td>Giải thể quỹ thì tiền ủng hộ (ngăn chung) đi đâu?</td>
+                <td>
+                  Đề xuất giải thể ghi sẵn <strong>một người nhận</strong> ngăn chung; mọi người bỏ
+                  phiếu trên đúng người đó. "Chỉ giải thể khi ngăn chung bằng 0" chỉ còn trong danh
+                  sách cắt
+                </td>
+                <td>Người ủng hộ thấy trước tiền của họ sẽ đi đâu</td>
+                <td class="num">
+                  Ngăn chung 500 lúc giải thể: cả 500 tới đúng người nhận ghi trong đề xuất
+                </td>
+                <td><a href="03-contract.md">03</a> §6</td>
+              </tr>
+              <tr>
+                <td>O3</td>
+                <td>Làm két mới hay sửa két cũ?</td>
+                <td>Két mới <code>SharedFund</code> đặt cạnh két cũ</td>
+                <td>Sửa két cũ tốn thêm 0,5–1 ngày công và mất phao (két cũ đã qua 73 test)</td>
+                <td class="num">—</td>
+                <td><a href="03-contract.md">03</a> §1</td>
+              </tr>
+              <tr>
+                <td>O4</td>
+                <td>Máy chủ còn gửi hộ phiếu bằng khóa riêng không?</td>
+                <td>
+                  Không, với két mới. Relayer chỉ còn cho quỹ CLB cũ (phao). Khóa in tiền thử giữ
+                  nguyên
+                </td>
+                <td>Máy chủ không được tự làm gì với tiền của quỹ (R-74)</td>
+                <td class="num">—</td>
+                <td><a href="02-rules.md">02</a> R-74, R-L7</td>
+              </tr>
+              <tr>
+                <td>O5 <span class="tag t-diff">khác đề xuất ban đầu</span></td>
+                <td>Làm gì với chuỗi, CSDL và tài khoản cũ khi đổi cách giữ ví (A2)?</td>
+                <td>
+                  <strong>Làm mới hoàn toàn</strong>: sao lưu <code>.demo/</code>,
+                  <code>pnpm demo:reset</code>, rồi <code>pnpm demo</code>. Ba contract triển khai
+                  cùng một lượt. Tài khoản mẫu do script seed tạo lại. Đề xuất ban đầu là giữ chuỗi
+                  cũ và thêm xưởng mới bên cạnh
+                </td>
+                <td>Chuỗi và CSDL luôn khớp nhau; không phải chuyển dữ liệu tài khoản cũ</td>
+                <td class="num">—</td>
+                <td>
+                  <a href="05-app.md">05</a> §2.2; <a href="07-plan.md">07</a> §2.3;
+                  <a href="04-wallet-auth.md">04</a> §11
+                </td>
+              </tr>
+              <tr>
+                <td>O6</td>
+                <td>Thời gian chờ trước khi chi, và hạn thực thi</td>
+                <td>Không có lựa chọn "không chờ". Chờ 60 giây tới 14 ngày. Hạn thực thi 7 ngày</td>
+                <td>Thời gian chờ là lúc thiểu số kịp rời quỹ trước khi tiền đi</td>
+                <td class="num">
+                  Quỹ demo chờ 120 giây; đủ phiếu lúc 10:00 thì 10:02 thực thi được, tới hết 7 ngày
+                  sau
+                </td>
+                <td><a href="02-rules.md">02</a> R-40, R-44</td>
+              </tr>
+              <tr>
+                <td>O7</td>
+                <td>Ai được bấm thực thi khi hết thời gian chờ?</td>
+                <td>
+                  Bất kỳ ai. Không có bot tự thực thi; ai mở trang cũng thấy nút, kèm thông báo "sẵn
+                  sàng thực thi"
+                </td>
+                <td>Người bấm không đổi được số tiền hay người nhận, nên không cần giới hạn</td>
+                <td class="num">—</td>
+                <td><a href="02-rules.md">02</a> R-43</td>
+              </tr>
+              <tr>
+                <td>O8</td>
+                <td>Có người rời quỹ khi đang có đề xuất chi mở thì sao?</td>
+                <td>
+                  Mọi đề xuất chưa xong bị <strong>thay thế</strong>; ai muốn chi thì đề xuất lại.
+                  "Chỉ hủy đề xuất mà người rời đã bỏ phiếu" để sau 15/12
+                </td>
+                <td>
+                  Người rời mang tiền đi nên phần gánh của người ở lại đổi; họ phải được bỏ phiếu
+                  lại. Cách khác cần sửa két, trên luồng gấp nhất
+                </td>
+                <td class="num">
+                  4 người góp 100, chi 200: mỗi người gánh 50. D rời, mang 100 đi. Nếu khoản 200 vẫn
+                  chạy thì 3 người còn lại mỗi người gánh khoảng 67
+                </td>
+                <td><a href="02-rules.md">02</a> R-12</td>
+              </tr>
+              <tr>
+                <td>O9</td>
+                <td>Sau A2, máy chủ lưu gì?</td>
+                <td>
+                  Trình duyệt tự tạo và mở chìa. Máy chủ chỉ cất hộp chìa đã khóa và một mã băm để
+                  đăng nhập
+                </td>
+                <td>
+                  Máy chủ không tự mở được chìa. Giới hạn phải nói thật: lễ tân bị chiếm thì sửa
+                  được trang để lấy chìa
+                </td>
+                <td class="num">—</td>
+                <td><a href="04-wallet-auth.md">04</a> §2, §12</td>
+              </tr>
+              <tr>
+                <td>O10 <span class="tag t-diff">khác đề xuất ban đầu</span></td>
+                <td>Ai code phần nào?</td>
+                <td>
+                  <strong>Một người</strong>, người giữ thiết kế, làm cả S1–S5 bằng nhiều session
+                  AI. Đề xuất ban đầu chia hai người: người giữ code demo làm S1 và S5
+                </td>
+                <td>Người giữ code demo bận; chia lại sau nếu giúp được</td>
+                <td class="num">
+                  Tầng 1 khoảng 94 giờ-session, 3 session song song trong khoảng 39 giờ thức
+                </td>
+                <td><a href="07-plan.md">07</a> §5, §8</td>
+              </tr>
+              <tr>
+                <td>O11</td>
+                <td>Một người lập quỹ CLB mà cả ban duyệt là nick của mình thì sao?</td>
+                <td>
+                  DFund không chặn được. Hộp xác nhận trước khi ủng hộ (tầng 1); cảnh báo khi người
+                  nhận là người duyệt (tầng 2); nói thật khi demo
+                </td>
+                <td>
+                  DFund chứng minh được tiền đi đâu, không chứng minh được người đứng sau là ai
+                </td>
+                <td class="num">—</td>
+                <td><a href="02-rules.md">02</a> R-72, R-73</td>
+              </tr>
+              <tr>
+                <td>O12</td>
+                <td>Tạo tài khoản chỉ bằng MetaMask, không mật khẩu?</td>
+                <td>
+                  Không ở tầng 1. MetaMask (A3, A5, A6) ở tầng 2; A6 làm cuối, bị cắt đầu tiên
+                </td>
+                <td>
+                  Không cần dịch vụ hay khóa mới, nhưng thêm một nhánh cho mọi luồng tài khoản
+                </td>
+                <td class="num">—</td>
+                <td><a href="04-wallet-auth.md">04</a> §8.3</td>
+              </tr>
+              <tr>
+                <td>O13</td>
+                <td>Có những loại quỹ theo chủ đề nào?</td>
+                <td>
+                  8 loại: Nhóm bạn, Du lịch, Sinh hoạt chung; Cộng đồng/CLB, Từ thiện, Môi trường,
+                  Học tập, Sáng kiến
+                </td>
+                <td>Chỉ đổi mô tả và giao diện, không đổi luật tiền; lưu ở máy chủ</td>
+                <td class="num">3 loại dùng trong demo ở tầng 1, 5 loại còn lại ở tầng 2</td>
+                <td><a href="01-product.md">01</a> §4; <a href="05-app.md">05</a> §4</td>
+              </tr>
+              <tr>
+                <td>O14</td>
+                <td>Màn tạo quỹ chọn sẵn mức luật nào?</td>
+                <td>
+                  "Cân bằng"; đổi được sang "Đơn giản" hoặc "Chặt". Đổi luật sau khi tạo phải qua đề
+                  xuất đổi chính sách (<code>SetPolicy</code>) để mọi người bỏ phiếu
+                </td>
+                <td>Không ai đổi luật một mình được</td>
+                <td class="num">
+                  Cân bằng chờ 86.400 giây (1 ngày); quỹ demo chờ 120 giây, chỉ trên chuỗi máy
+                </td>
+                <td><a href="05-app.md">05</a> SC-02; <a href="03-contract.md">03</a> §2.3</td>
+              </tr>
+              <tr>
+                <td>O15 <span class="tag t-main">khác main, GAP-28</span></td>
+                <td>Quỹ có tiền ủng hộ thì khoản chi trừ vào đâu trước?</td>
+                <td>
+                  <strong>Trừ tiền ủng hộ trước.</strong> Tiền góp chỉ gánh phần vượt quá. Thiết kế
+                  trên <code>main</code> (BR-23) trừ theo tỷ lệ hai ngăn
+                </td>
+                <td>Người ủng hộ cho tiền để tiêu; người góp không bị mất tiền khi chưa cần</td>
+                <td class="num">
+                  A, B, C mỗi người góp 100; D ủng hộ 300; chi 300. Đã chốt: tiền ủng hộ trả hết
+                  300, A, B, C vẫn còn 100 mỗi người. Theo <code>main</code>: tiền góp gánh 150, mỗi
+                  người còn 50
+                </td>
+                <td><a href="02-rules.md">02</a> R-23, §10.6; <a href="06-gap.md">06</a> GAP-28</td>
+              </tr>
+              <tr>
+                <td>O16 <span class="tag t-new">mới</span></td>
+                <td>Có thông báo không?</td>
+                <td>
+                  Chuông trong app cho 4 việc: có đề xuất mới (N-01), đủ phiếu và bắt đầu chờ
+                  (N-03), sẵn sàng thực thi (N-04), có người rời quỹ (N-08). Không email, không dịch
+                  vụ hay khóa mới
+                </td>
+                <td>
+                  Không có bot tự thực thi, nên phải có cách báo người dùng. N-04 tính lúc mở danh
+                  sách, không có job hẹn giờ
+                </td>
+                <td class="num">
+                  Chờ 120 giây: N-03 lúc đủ phiếu; mở chuông sau 120 giây thì có N-04
+                </td>
+                <td>
+                  <a href="02-rules.md">02</a> R-80…R-82; <a href="05-app.md">05</a> §3.2, SC-14
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- 3 -->
+      <section id="code">
+        <h2>3. Ba chỗ đụng tới code demo</h2>
+        <p class="src">
+          Nguồn: <a href="03-contract.md">03</a> §1; <a href="07-plan.md">07</a> §2.3, §6;
+          <a href="04-wallet-auth.md">04</a> §11.
+        </p>
+        <div class="three">
+          <div class="card">
+            <h4>1. Két mới đặt cạnh két cũ</h4>
+            <p>
+              Thêm <code>SharedFund.sol</code> và <code>SharedFundFactory.sol</code>. KHÔNG sửa
+              <code>CommunityTreasury.sol</code>, <code>TreasuryFactory.sol</code>, test cũ và
+              <code>foundry.toml</code>.
+            </p>
+            <p>
+              Quỹ CLB cũ vẫn chạy đúng mã két cũ đã qua 73 test. Đó là phao khi demo. Máy chủ nhận
+              cả hai xưởng.
+            </p>
+          </div>
+          <div class="card">
+            <h4>2. Reset xóa dữ liệu demo trên máy</h4>
+            <p>
+              <code>pnpm demo:reset</code> xóa ảnh chụp chuỗi, CSDL và
+              <code>deployments/local.json</code>.
+              <strong>Sao lưu <code>.demo/</code> trước</strong>, vào
+              <code>.demo/backups/&lt;ngày-giờ&gt;/</code>.
+            </p>
+            <p>
+              <code>.demo/seed/</code> được giữ; tài khoản mẫu tạo lại bằng script seed. Bản sao lưu
+              chứa mật khẩu tài khoản mẫu: không chia sẻ, không commit.
+            </p>
+          </div>
+          <div class="card">
+            <h4>3. PR #3 merge vào nhánh <code>demo</code></h4>
+            <p>
+              PR #3 chỉ có tài liệu trong <code>docs/plan-1112/</code>, không đổi code. Sau khi
+              merge, đặt tag <code>pre-1112</code> lên <code>demo</code>; mọi luồng tách nhánh từ
+              tag này.
+            </p>
+            <p>PR của S1–S5 cũng vào <code>demo</code>, do người điều phối đọc và merge.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4 -->
+      <section id="lich">
+        <h2>4. Lịch</h2>
+        <p class="src">Nguồn: <a href="07-plan.md">07</a> §1 (mốc), §8 (lịch theo ngày).</p>
+        <ol class="ms">
+          <li class="done">
+            <span class="when">Thứ Ba 8/12</span>
+            <span><b>Mốc 0. Chốt O1–O16</b>Đã xong.</span>
+          </li>
+          <li>
+            <span class="when">Khi bạn trả lời</span>
+            <span
+              ><b>Mốc 1. Bắt đầu</b>Sửa tài liệu theo câu trả lời; merge PR #3 vào
+              <code>demo</code>; đặt tag <code>pre-1112</code>. Đề xuất, chưa chốt: nếu tới 12:00
+              thứ Tư 9/12 chưa qua mốc này, S1 tách nhánh từ <code>origin/demo</code> (cùng mã, vì
+              PR #3 chỉ có tài liệu).</span
+            >
+          </li>
+          <li>
+            <span class="when">Thứ Năm 10/12, 21:00</span>
+            <span><b>Mốc 2. Khóa ABI</b>Két qua mọi test. Sau mốc này không sửa két nữa.</span>
+          </li>
+          <li>
+            <span class="when">Thứ Sáu 11/12, 21:00</span>
+            <span><b>Mốc 3. Tầng 1 xong</b>Kịch bản demo chạy trọn trên két mới.</span>
+          </li>
+          <li>
+            <span class="when">Chủ nhật 13/12, 21:00</span>
+            <span><b>Mốc 4. Tầng 2 xong</b>Tầng 3 chỉ bắt đầu sau mốc này.</span>
+          </li>
+          <li>
+            <span class="when">Thứ Hai 14/12, 21:00</span>
+            <span
+              ><b>Mốc 5. Khóa code</b>Tag <code>demo-1512-rc</code>; quyết có bật phao không. Ngay
+              sau đó tạo quỹ demo QD1.</span
+            >
+          </li>
+          <li>
+            <span class="when">Thứ Ba 15/12</span>
+            <span><b>Demo</b>Chạy từ tag <code>demo-1512-rc</code>.</span>
+          </li>
+        </ol>
+      </section>
+
+      <!-- 5 -->
+      <section id="tra-loi">
+        <h2>5. Cách trả lời</h2>
+        <p class="src">
+          Trả lời bằng comment trên PR #3, hoặc nhắn trực tiếp cho người giữ thiết kế.
+        </p>
+        <div class="reply">
+          <div class="card ok">
+            <h4>Đồng ý tất cả</h4>
+            <span class="say">OK hết</span>
+            <p class="note">
+              Rồi merge PR #3 vào <code>demo</code> và đặt tag <code>pre-1112</code>.
+            </p>
+          </div>
+          <div class="card chg">
+            <h4>Muốn đổi một điểm</h4>
+            <span class="say">đổi Ox + lý do</span>
+            <p class="note">
+              Ví dụ: "đổi O8: … vì …". Mỗi điểm một dòng. Điểm nào đổi két (O1, O2, O3, O4, O6, O7,
+              O8, O15) thì PHẢI xong trước Mốc 2.
+            </p>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <div class="wrap">
+        Trang tự đủ: không tải gì từ mạng, mở được bằng cách bấm đúp file. Đọc được ở chế độ sáng và
+        tối. Chỉ ghi vai trò, không ghi tên người. Trang khác: <a href="index.html">trang đầu</a>,
+        <a href="seams.html">két và ví</a>.
+      </div>
+    </footer>
+  </body>
+</html>
