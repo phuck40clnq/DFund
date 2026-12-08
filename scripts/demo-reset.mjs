@@ -9,7 +9,14 @@ const root = resolve(import.meta.dirname, "..");
 execFileSync(process.execPath, [resolve(import.meta.dirname, "demo-stop.mjs")], {
   stdio: "inherit",
 });
-for (const path of [".demo/anvil-state.json", ".demo/pgdata", "deployments/local.json"]) {
+// The .bak checkpoint must go too: `pnpm demo` would otherwise "recover" the old chain from it.
+for (const path of [
+  ".demo/anvil-state.json",
+  ".demo/anvil-state.json.bak",
+  ".demo/anvil-state.json.next",
+  ".demo/pgdata",
+  "deployments/local.json",
+]) {
   rmSync(resolve(root, path), { recursive: true, force: true });
   console.log(`Removed ${path}`);
 }

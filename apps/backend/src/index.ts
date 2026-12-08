@@ -50,7 +50,13 @@ const app = Fastify({
   bodyLimit: 32_768,
   trustProxy: !local,
 });
-await app.register(cors, { origin: webOrigin, credentials: true });
+// @fastify/cors allows only GET, HEAD and POST unless told otherwise; the app also sends PATCH,
+// PUT and DELETE from another port when the web server and the API run apart (`pnpm demo`).
+await app.register(cors, {
+  origin: webOrigin,
+  credentials: true,
+  methods: ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"],
+});
 await app.register(cookie);
 await initializeDatabase();
 

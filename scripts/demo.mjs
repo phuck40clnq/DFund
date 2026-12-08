@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import { spawn } from "node:child_process";
 import { createServer } from "node:net";
 import { parseShareOrigin } from "./share-config.mjs";
-import { createAnvilPersistence, prepareAnvilState } from "./anvil-state.mjs";
+import { anvilRpc, createAnvilPersistence, prepareAnvilState } from "./anvil-state.mjs";
 
 const root = resolve(import.meta.dirname, "..");
 for (const name of ["apps/backend/.env", "apps/web/.env"]) {
@@ -181,6 +181,23 @@ try {
     anvilProcess,
   );
   if (anvilProcess.exitCode !== null) throw new Error("Anvil stopped during startup");
+  // A loaded state resumes at the time it was saved, so after any restart the chain would run
+  // behind the wall clock. Countdowns and "Ready to execute" use the wall clock (plan-1112 R-81),
+  // so move the chain clock to now before anything else runs.
+  if (loadState) {
+    const latest = await anvilRpc("http://127.0.0.1:8545", "eth_getBlockByNumber", [
+      "latest",
+      false,
+    ]);
+    const now = Math.floor(Date.now() / 1000);
+    if (Number(latest.timestamp) < now) {
+      await anvilRpc("http://127.0.0.1:8545", "evm_setTime", [now]);
+      await anvilRpc("http://127.0.0.1:8545", "evm_mine");
+      console.log(
+        `Chain clock moved forward ${Math.round((now - Number(latest.timestamp)) / 60)} min to now.`,
+      );
+    }
+  }
   persistence = createAnvilPersistence({ file: stateFile, url: "http://127.0.0.1:8545" });
   await persistence.snapshot();
   persistence.start();
