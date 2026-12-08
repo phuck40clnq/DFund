@@ -344,8 +344,10 @@
         <p class="lead">
           Hai thành viên đã chốt O1–O16 ngày 8/12/2026. Trang này gom các quyết định đó bằng lời
           thường để <strong>người giữ code demo</strong> đọc trong khoảng 10 phút rồi trả lời. Code
-          bắt đầu sau khi có câu trả lời (Mốc 1). Markdown trong <code>docs/plan-1112/</code> là
-          nguồn sự thật; khi khác nhau thì Markdown đúng.
+          bắt đầu ngay, không chờ câu trả lời: các luồng tách nhánh từ đầu nhánh
+          <code>docs/plan-1112</code>, có code giống hệt <code>demo</code>. Câu trả lời của bạn vẫn
+          đổi được kế hoạch; điểm nào đổi két thì phải trước Mốc 2. Markdown trong
+          <code>docs/plan-1112/</code> là nguồn sự thật; khi khác nhau thì Markdown đúng.
         </p>
         <dl class="meta">
           <div>
@@ -358,7 +360,7 @@
           </div>
           <div>
             <dt>Cần bạn làm</dt>
-            <dd>Đọc, trả lời "OK hết" hoặc "đổi Ox + lý do" (phần 5)</dd>
+            <dd>Đọc, trả lời "OK hết" hoặc "đổi Ox + lý do", và câu hỏi riêng về merge (phần 5)</dd>
           </div>
         </dl>
       </div>
@@ -399,7 +401,7 @@
                   Aderyn. Luồng demo chính ở <a href="08-demo.md">08</a>. Chuông thông báo trong app
                   (O16)
                 </td>
-                <td>Mốc 3: thứ Sáu 11/12, 21:00</td>
+                <td>Mốc 3: khi mọi mục tầng 1 xong</td>
               </tr>
               <tr>
                 <td><strong>2, làm trong tuần</strong></td>
@@ -407,7 +409,7 @@
                   <code>/audit</code> cho <code>SharedFund</code>; MetaMask (A3, A5, A6); két lên
                   Base Sepolia (B1); mọi mục không cần dịch vụ hay khóa mới và không đổi két
                 </td>
-                <td>Mốc 4: Chủ nhật 13/12, 21:00</td>
+                <td>Mốc 4: khi mọi mục tầng 2 xong, hoặc người điều phối quyết bỏ</td>
               </tr>
               <tr>
                 <td><strong>3, hàng đợi</strong></td>
@@ -427,8 +429,10 @@
         </div>
         <div class="honest">
           "Chuẩn production" là mục tiêu về test và công cụ soi lỗi. Nó <strong>không</strong> có
-          nghĩa là két đã được audit. Két chỉ được sửa trước Mốc 2 (khóa ABI, thứ Năm 10/12, 21:00);
-          mục nào đổi két thì không kéo vào sau Mốc 2.
+          nghĩa là két đã được audit. Két chỉ được sửa trước Mốc 2 (khóa ABI: khi két qua mọi test ở
+          <a href="03-contract.md">03</a> §11.1–§11.4); mục nào đổi két thì không kéo vào sau Mốc 2.
+          Không đặt hạn cho từng giai đoạn: chỉ Mốc 5 (khóa code trước demo, để tạo dữ liệu demo) có
+          giờ. Session không tự cắt việc; chỉ người điều phối quyết.
         </div>
 
         <h3>Ai làm gì (O10)</h3>
@@ -441,10 +445,9 @@
               </li>
               <li>Chỉ một session sửa <code>contracts/</code> (S1).</li>
               <li>
-                Đọc mỗi PR của luồng rồi merge vào <code>demo</code>. AI không merge (<a
-                  href="07-plan.md"
-                  >07</a
-                >
+                Đọc mỗi PR của luồng; merge vào <code>demo</code> nếu bạn trả lời "có" ở câu hỏi
+                riêng (phần 5). Nhánh <code>demo</code> lúc nào cũng chạy được kịch bản demo. AI
+                không merge (<a href="07-plan.md">07</a>
                 §2.1).
               </li>
             </ul>
@@ -453,7 +456,10 @@
             <h4>Người giữ code demo</h4>
             <ul>
               <li>Đọc trang này và trả lời (phần 5).</li>
-              <li>Merge PR #3 vào <code>demo</code>, rồi đặt tag <code>pre-1112</code> (Mốc 1).</li>
+              <li>
+                Merge PR #3 vào <code>demo</code>, rồi đặt tag <code>pre-1112</code>. Các luồng
+                không chờ bước này.
+              </li>
               <li>
                 Nếu giúp được thì chia lại việc. Đề xuất: nhận S5 (dữ liệu mẫu, tập demo), hoặc đọc
                 PR của S1 đối chiếu <a href="03-contract.md">03</a> §11.
@@ -470,7 +476,7 @@
           Nguồn: <a href="README.md">README</a> §5. Cột cuối dẫn tới file Markdown có chi tiết.
         </p>
         <div class="legend">
-          <span><span class="tag t-diff">khác đề xuất ban đầu</span> O5, O10</span>
+          <span><span class="tag t-diff">khác đề xuất ban đầu</span> O5, O10, O12</span>
           <span><span class="tag t-new">mới</span> O16</span>
           <span
             ><span class="tag t-main">khác <code>main</code></span> O15 (GAP-28)</span
@@ -610,7 +616,8 @@
                 </td>
                 <td>Người giữ code demo bận; chia lại sau nếu giúp được</td>
                 <td class="num">
-                  Tầng 1 khoảng 94 giờ-session, 3 session song song trong khoảng 39 giờ thức
+                  Tầng 1 khoảng 94 giờ-session; tối đa 3 session cùng lúc; không đặt hạn cho từng
+                  giai đoạn
                 </td>
                 <td><a href="07-plan.md">07</a> §5, §8</td>
               </tr>
@@ -628,10 +635,11 @@
                 <td><a href="02-rules.md">02</a> R-72, R-73</td>
               </tr>
               <tr>
-                <td>O12</td>
+                <td>O12 <span class="tag t-diff">khác đề xuất ban đầu</span></td>
                 <td>Tạo tài khoản chỉ bằng MetaMask, không mật khẩu?</td>
                 <td>
-                  Không ở tầng 1. MetaMask (A3, A5, A6) ở tầng 2; A6 làm cuối, bị cắt đầu tiên
+                  Không ở tầng 1. MetaMask (A3, A5, A6) ở tầng 2; A6 làm cuối, bị cắt đầu tiên. Đề
+                  xuất ban đầu: không làm A6; A3 và A5 để sau. Nay A3, A5 sang tầng 2, A6 ở tầng 2
                 </td>
                 <td>
                   Không cần dịch vụ hay khóa mới, nhưng thêm một nhánh cho mọi luồng tài khoản
@@ -739,10 +747,11 @@
             <h4>3. PR #3 merge vào nhánh <code>demo</code></h4>
             <p>
               PR #3 chỉ có tài liệu trong <code>docs/plan-1112/</code>, không đổi code. Sau khi
-              merge, đặt tag <code>pre-1112</code> lên <code>demo</code>; mọi luồng tách nhánh từ
-              tag này.
+              merge, đặt tag <code>pre-1112</code> lên <code>demo</code>. Các luồng không chờ: chúng
+              tách nhánh từ đầu nhánh <code>docs/plan-1112</code>, có code giống hệt
+              <code>demo</code>. PR của luồng chỉ vào <code>demo</code> sau khi PR #3 đã merge.
             </p>
-            <p>PR của S1–S5 cũng vào <code>demo</code>, do người điều phối đọc và merge.</p>
+            <p>PR của S1–S5 cũng vào <code>demo</code>. Ai merge chúng: câu hỏi riêng ở phần 5.</p>
           </div>
         </div>
       </section>
@@ -750,38 +759,46 @@
       <!-- 4 -->
       <section id="lich">
         <h2>4. Lịch</h2>
-        <p class="src">Nguồn: <a href="07-plan.md">07</a> §1 (mốc), §8 (lịch theo ngày).</p>
+        <p class="src">
+          Nguồn: <a href="07-plan.md">07</a> §1 (mốc), §8 (thứ tự làm). Không đặt hạn cho Mốc 1–4.
+        </p>
         <ol class="ms">
           <li class="done">
             <span class="when">Thứ Ba 8/12</span>
             <span><b>Mốc 0. Chốt O1–O16</b>Đã xong.</span>
           </li>
           <li>
-            <span class="when">Khi bạn trả lời</span>
+            <span class="when">Ngay, không chờ</span>
             <span
-              ><b>Mốc 1. Bắt đầu</b>Sửa tài liệu theo câu trả lời; merge PR #3 vào
-              <code>demo</code>; đặt tag <code>pre-1112</code>. Đề xuất, chưa chốt: nếu tới 12:00
-              thứ Tư 9/12 chưa qua mốc này, S1 tách nhánh từ <code>origin/demo</code> (cùng mã, vì
-              PR #3 chỉ có tài liệu).</span
+              ><b>Mốc 1. Bắt đầu</b>Các luồng tách nhánh từ đầu nhánh
+              <code>docs/plan-1112</code> (code giống hệt <code>demo</code>). Khi PR #3 merge: đặt
+              tag <code>pre-1112</code>. Câu trả lời của bạn được áp vào tài liệu ngay khi có.</span
             >
           </li>
           <li>
-            <span class="when">Thứ Năm 10/12, 21:00</span>
-            <span><b>Mốc 2. Khóa ABI</b>Két qua mọi test. Sau mốc này không sửa két nữa.</span>
+            <span class="when">Khi két qua test</span>
+            <span
+              ><b>Mốc 2. Khóa ABI</b>Két qua mọi test ở <a href="03-contract.md">03</a> §11.1–§11.4.
+              Sau mốc này không sửa két nữa.</span
+            >
           </li>
           <li>
-            <span class="when">Thứ Sáu 11/12, 21:00</span>
+            <span class="when">Khi tầng 1 xong</span>
             <span><b>Mốc 3. Tầng 1 xong</b>Kịch bản demo chạy trọn trên két mới.</span>
           </li>
           <li>
-            <span class="when">Chủ nhật 13/12, 21:00</span>
-            <span><b>Mốc 4. Tầng 2 xong</b>Tầng 3 chỉ bắt đầu sau mốc này.</span>
+            <span class="when">Khi tầng 2 xong</span>
+            <span
+              ><b>Mốc 4. Tầng 2 xong</b>Hoặc người điều phối quyết bỏ phần còn lại. Tầng 3 chỉ bắt
+              đầu sau mốc này.</span
+            >
           </li>
           <li>
             <span class="when">Thứ Hai 14/12, 21:00</span>
             <span
-              ><b>Mốc 5. Khóa code</b>Tag <code>demo-1512-rc</code>; quyết có bật phao không. Ngay
-              sau đó tạo quỹ demo QD1.</span
+              ><b>Mốc 5. Khóa code</b>Mốc duy nhất có giờ: khóa code trước demo để tạo dữ liệu demo.
+              Tag <code>demo-1512-rc</code>; quyết có bật phao không. Ngay sau đó tạo quỹ demo
+              QD1.</span
             >
           </li>
           <li>
@@ -811,6 +828,26 @@
             <p class="note">
               Ví dụ: "đổi O8: … vì …". Mỗi điểm một dòng. Điểm nào đổi két (O1, O2, O3, O4, O6, O7,
               O8, O15) thì PHẢI xong trước Mốc 2.
+            </p>
+          </div>
+        </div>
+        <h3>Câu hỏi riêng: ai merge PR của S1–S5 vào <code>demo</code>?</h3>
+        <p>
+          Nhánh <code>demo</code> là nhánh code của bạn. Theo O10, người giữ thiết kế làm cả năm
+          luồng và sẽ đọc rồi merge PR của từng luồng (S1–S5) vào <code>demo</code>. Mỗi PR phải giữ
+          cho <code>demo</code> lúc nào cũng chạy được kịch bản demo. Bạn đồng ý không?
+        </p>
+        <div class="reply">
+          <div class="card ok">
+            <h4>Đồng ý</h4>
+            <span class="say">merge S1–S5: có</span>
+            <p class="note">Người giữ thiết kế merge PR của các luồng vào <code>demo</code>.</p>
+          </div>
+          <div class="card chg">
+            <h4>Không đồng ý</h4>
+            <span class="say">merge S1–S5: không + ai merge</span>
+            <p class="note">
+              Ví dụ: "merge S1–S5: không, tôi tự merge". Câu này độc lập với O1–O16.
             </p>
           </div>
         </div>

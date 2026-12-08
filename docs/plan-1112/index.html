@@ -743,7 +743,7 @@
           <a href="README.md"
             ><b>1. README</b
             ><span
-              >Tóm tắt, quyết định D1–D13, O1–O16 đã chốt, chế độ phao, ba tầng. 10 phút</span
+              >Tóm tắt, quyết định D1–D14, O1–O16 đã chốt, chế độ phao, ba tầng. 10 phút</span
             ></a
           >
           <a href="03-contract.md"
@@ -1315,7 +1315,7 @@
           </table>
         </div>
         <details class="card">
-          <summary><strong>Quyết định đã có: D1–D13</strong></summary>
+          <summary><strong>Quyết định đã có: D1–D14</strong></summary>
           <div class="scroll">
             <table>
               <thead>
@@ -1384,7 +1384,7 @@
                   <td>
                     Khóa code muộn nhất <strong>thứ Hai 14/12, 21:00</strong>, đặt tag
                     <code>demo-1512-rc</code> (<a href="07-plan.md">07</a> Mốc 5). Két khóa sớm hơn,
-                    ở Mốc 2 (thứ Năm 10/12, 21:00)
+                    ở Mốc 2 (khi két qua mọi test ở <a href="03-contract.md">03</a> §11.1–§11.4)
                   </td>
                   <td>Đã quyết</td>
                 </tr>
@@ -1436,6 +1436,18 @@
                   </td>
                   <td>Đã quyết</td>
                 </tr>
+                <tr>
+                  <td>D14</td>
+                  <td>
+                    Phát triển song song, hướng production.
+                    <strong>Không đặt hạn cho từng giai đoạn</strong>: Mốc 1–4 là sự kiện có điều
+                    kiện, không có giờ; chỉ Mốc 5 (khóa code trước demo, để tạo dữ liệu demo) có
+                    giờ. Nhánh <code>demo</code> lúc nào cũng chạy được kịch bản
+                    <a href="08-demo.md">08</a>. Session không tự cắt việc; chỉ người điều phối
+                    quyết (<a href="07-plan.md">07</a> §1, §2.1)
+                  </td>
+                  <td>Đã quyết</td>
+                </tr>
               </tbody>
             </table>
           </div>
@@ -1445,61 +1457,56 @@
       <section id="ke-hoach">
         <h2>Kế hoạch tới 15/12</h2>
         <p class="src">
-          Nguồn: <a href="07-plan.md">07</a> §1 (mốc), §5 (phụ thuộc trong phiếu giao việc), §8
-          (lịch).
+          Nguồn: <a href="07-plan.md">07</a> §1 (mốc), §5 (phụ thuộc trong phiếu giao việc), §8 (thứ
+          tự làm). Không đặt hạn cho Mốc 1–4; chỉ Mốc 5 có giờ.
         </p>
         <h3>Các mốc</h3>
         <div class="mss">
           <div class="ms">
-            <b>Mốc 0. Chốt điểm mở</b><span class="when">Thứ Ba 8/12 (đã qua)</span
+            <b>Mốc 0. Chốt điểm mở</b><span class="when">Đã qua, 8/12</span
             ><span>O1–O16 có câu trả lời, ghi ở <a href="README.md">README</a> §5</span
             ><span class="who">Ai quyết: Hai thành viên</span>
           </div>
           <div class="ms">
-            <b>Mốc 1. Bắt đầu</b
-            ><span class="when"
-              >Ngay khi người giữ code demo trả lời
-              <a href="decisions.html">decisions.html</a></span
+            <b>Mốc 1. Bắt đầu</b><span class="when">Ngay, không chờ</span
             ><span
-              >Người giữ code demo trả lời "OK hết" hoặc "đổi Ox + lý do". Người điều phối sửa tài
-              liệu theo câu trả lời. Người giữ code demo merge PR #3 vào <code>demo</code>, rồi đặt
-              tag <code>pre-1112</code> lên <code>demo</code>.
-              <strong>Đề xuất, chưa chốt:</strong> nếu tới 12:00 thứ Tư 9/12 vẫn chưa qua Mốc 1, S1
-              tách nhánh từ <code>origin/demo</code> (cùng mã với <code>pre-1112</code>, vì PR #3
-              chỉ có tài liệu) và đọc tài liệu từ nhánh <code>docs/plan-1112</code></span
-            ><span class="who">Ai quyết: Người giữ code demo</span>
-          </div>
-          <div class="ms">
-            <b>Mốc 2. Khóa ABI</b><span class="when"><strong>Thứ Năm 10/12, 21:00</strong></span
-            ><span
-              ><code>SharedFund</code> qua mọi test ở <a href="03-contract.md">03</a> §11.1–§11.4;
-              T-74 ≤ 24.576 byte; ABI thật khớp ABI viết tay của S3, hoặc S3 và S4 đã sửa theo khác
-              biệt. Sau mốc này <strong>không đổi két</strong>. Mục đổi két (§6.1 mục 11–13) PHẢI
-              quyết <strong>trước</strong> mốc</span
+              >Các luồng tách nhánh từ đầu nhánh <code>docs/plan-1112</code> (§2.2). Nhánh này có đủ
+              code và tài liệu; code giống hệt <code>origin/demo</code>. Khi PR #3 merge vào
+              <code>demo</code> thì vẫn đặt tag <code>pre-1112</code> lên <code>demo</code></span
             ><span class="who">Ai quyết: Người điều phối</span>
           </div>
           <div class="ms">
-            <b>Mốc 3. Tầng 1 xong</b><span class="when"><strong>Thứ Sáu 11/12, 21:00</strong></span
+            <b>Mốc 2. Khóa ABI</b
+            ><span class="when"
+              >Khi két qua mọi test ở <a href="03-contract.md">03</a> §11.1–§11.4</span
+            ><span
+              >Thêm: T-74 ≤ 24.576 byte; ABI thật khớp ABI viết tay của S3, hoặc S3 và S4 đã sửa
+              theo khác biệt. Sau mốc này <strong>không đổi két</strong>. Mục đổi két (§6.1 mục
+              11–13) chỉ quyết được <strong>trước</strong> mốc này</span
+            ><span class="who">Ai quyết: Người điều phối</span>
+          </div>
+          <div class="ms">
+            <b>Mốc 3. Tầng 1 xong</b
+            ><span class="when">Khi mọi mục tầng 1 ở <a href="README.md">README</a> §6 xong</span
             ><span
               >Kịch bản <a href="08-demo.md">08</a> chạy trọn trên <code>SharedFund</code> ở bàn
-              tích hợp. Mọi mục tầng 1 ở <a href="README.md">README</a> §6 xong, hoặc đã cắt theo
-              §6.1. Slither và Aderyn có kết quả ghi đúng như <a href="03-contract.md">03</a> §13.
-              Chuông hiện N-01, N-03, N-04, N-08 (O16)</span
+              tích hợp. Slither và Aderyn có kết quả ghi đúng như
+              <a href="03-contract.md">03</a> §13. Chuông hiện N-01, N-03, N-04, N-08 (O16)</span
             ><span class="who">Ai quyết: Người điều phối</span>
           </div>
           <div class="ms">
-            <b>Mốc 4. Tầng 2 xong</b><span class="when"><strong>Chủ nhật 13/12, 21:00</strong></span
-            ><span
-              >Mọi mục tầng 2 ở §4.2 xong, hoặc đã cắt theo §6.1. Kịch bản
-              <a href="08-demo.md">08</a> vẫn chạy trọn</span
+            <b>Mốc 4. Tầng 2 xong</b
+            ><span class="when">Khi mọi mục tầng 2 ở §4.2 xong, hoặc người điều phối quyết bỏ</span
+            ><span>Kịch bản <a href="08-demo.md">08</a> vẫn chạy trọn</span
             ><span class="who">Ai quyết: Người điều phối</span>
           </div>
           <div class="ms">
             <b>Mốc 5. Khóa code</b><span class="when"><strong>Thứ Hai 14/12, 21:00</strong></span
             ><span
-              >Kịch bản <a href="08-demo.md">08</a> chạy trọn hai lần liên tiếp từ bản sẽ demo.
-              Quyết bật hay không bật chế độ phao (§6). Đặt tag <code>demo-1512-rc</code>. Ngay sau
-              mốc: tạo quỹ QD1 (<a href="08-demo.md">08</a> §2)</span
+              >Khóa code trước demo để tạo dữ liệu demo. Kịch bản <a href="08-demo.md">08</a> chạy
+              trọn hai lần liên tiếp từ bản sẽ demo. Quyết bật hay không bật chế độ phao (§6). Đặt
+              tag <code>demo-1512-rc</code>. Ngay sau mốc: tạo quỹ QD1 (<a href="08-demo.md">08</a>
+              §2)</span
             ><span class="who">Ai quyết: Người điều phối, báo người giữ code demo</span>
           </div>
           <div class="ms">
@@ -1611,119 +1618,101 @@
           </g>
         </svg>
 
-        <h3>Lịch theo luồng</h3>
+        <h3>Thứ tự làm theo luồng</h3>
         <div class="scroll">
           <table class="lanes">
             <thead>
               <tr>
-                <th>Luồng</th>
-                <th><strong>Thứ Ba 8/12</strong></th>
-                <th><strong>Thứ Tư 9/12</strong></th>
-                <th><strong>Thứ Năm 10/12</strong></th>
-                <th><strong>Thứ Sáu 11/12</strong></th>
-                <th><strong>Thứ Bảy 12/12</strong></th>
-                <th><strong>Chủ nhật 13/12</strong></th>
-                <th><strong>Thứ Hai 14/12</strong></th>
+                <th>Luồng / đợt</th>
+                <th><strong>Đợt 1: từ Mốc 1</strong></th>
+                <th><strong>Đợt 2: tới Mốc 2</strong></th>
+                <th><strong>Đợt 3: tới Mốc 3</strong></th>
+                <th><strong>Đợt 4: tới Mốc 4 (tầng 2)</strong></th>
+                <th><strong>Đợt 5: tới Mốc 5 (thứ Hai 14/12, 21:00)</strong></th>
               </tr>
             </thead>
             <tbody>
               <tr>
                 <th class="lane-name s1">S1 két</th>
-                <td></td>
-                <td>Mốc 1. Giờ đầu: khung két và đo T-74. Test ca lỗi T-01…T-41</td>
+                <td>Khung két, đo T-74. Test ca lỗi T-01…T-41</td>
+                <td>Két qua T-01…T-69, T-75…T-77; đo lại T-74; gửi ABI → <strong>Mốc 2</strong></td>
                 <td>
-                  Két qua T-01…T-69, T-75…T-77; <strong>đo lại T-74</strong>; gửi ABI →
-                  <strong>Mốc 2, 21:00</strong>
+                  Bất biến T-70, T-71; gas (B2); Slither và Aderyn (B3); độ phủ. Gộp, rồi đóng
+                  session
                 </td>
-                <td>Bất biến T-70, T-71; gas (B2); Slither và Aderyn (B3); độ phủ</td>
                 <td>Chỉ sửa két nếu là lỗi chặn demo, và cả hai thành viên đồng ý</td>
-                <td></td>
                 <td></td>
               </tr>
               <tr>
                 <th class="lane-name s2">S2 ví</th>
-                <td></td>
                 <td>Mật mã trình duyệt; <code>/auth/salt</code>; tạo và mở hộp chìa</td>
-                <td>Đăng ký, đăng nhập, mở khóa đầu-cuối; A4 xuất chìa. Gộp</td>
+                <td>Đăng ký, đăng nhập, mở khóa đầu-cuối; A4 xuất chìa. Gộp, rồi đóng session</td>
                 <td></td>
-                <td>A3, rồi A5</td>
-                <td>A6 (làm cuối)</td>
+                <td>A3, rồi A5, rồi A6 (làm cuối)</td>
                 <td></td>
               </tr>
               <tr>
                 <th class="lane-name s3">S3 máy chủ</th>
-                <td></td>
                 <td>
-                  ABI viết tay (gộp trước 12:00); <code>deploy-local.ts</code>; hai xưởng;
+                  ABI viết tay (việc đầu tiên); <code>deploy-local.ts</code>; hai xưởng;
                   <code>/config</code>
                 </td>
                 <td>
                   Indexer event mới; nhận loại két; relayer chỉ cho quỹ cũ; máy chủ thông báo O16
                 </td>
                 <td>Yêu cầu chi cho <code>SharedFund</code>; loại quỹ; T-73</td>
-                <td>B6 phần máy chủ; M1, M2 phần máy chủ</td>
-                <td>Lịch sử cho người ngoài; sửa lỗi</td>
-                <td>Tầng 3 nếu đủ điều kiện (§4.3); sửa lỗi</td>
+                <td>B6, M1, M2 phần máy chủ; lịch sử cho người ngoài</td>
+                <td>Tầng 3 nếu người điều phối quyết làm (§4.3); sửa lỗi</td>
               </tr>
               <tr>
                 <th class="lane-name s4">S4 màn hình</th>
                 <td></td>
                 <td>
-                  Từ 13:00, sau khi có ABI viết tay: thành phần dùng chung, bộ màu 3 loại demo,
-                  khung trang quỹ
-                </td>
-                <td>
-                  Tạo quỹ (mẫu, loại, chính sách); góp, ủng hộ, rời quỹ. Rebase sau khi S2 gộp
-                  <code>App.tsx</code>
+                  Mở khi S2 đóng: thành phần dùng chung, bộ màu 3 loại demo, khung trang quỹ (từ ABI
+                  viết tay); tạo quỹ; góp, ủng hộ, rời quỹ
                 </td>
                 <td>
                   Đề xuất, phủ quyết, đếm ngược, thực thi, giải thể, nhận phần; chặn
                   <code>/audit</code> cho két mới; chuông O16
                 </td>
-                <td>B6 phần giao diện; M1, M2; L1 phần 2</td>
-                <td>R-73; chế độ tối; lưới thẻ cộng đồng; chăm chút (tối đa 4 giờ)</td>
+                <td>
+                  B6, M1, M2 phần giao diện; L1 phần 2; R-73; chế độ tối; lưới thẻ cộng đồng; chăm
+                  chút (tối đa 4 giờ)
+                </td>
                 <td>Sửa lỗi</td>
               </tr>
               <tr>
                 <th class="lane-name s5">S5 dữ liệu, demo</th>
                 <td></td>
                 <td></td>
-                <td></td>
-                <td>Sao lưu, <code>demo:reset</code>, dữ liệu mẫu 3 loại demo; tập demo lần 1</td>
-                <td>B1 lên Base Sepolia; dữ liệu mẫu 5 loại còn lại</td>
-                <td>Tập demo lần 2</td>
+                <td>
+                  Mở khi S1 đóng: sao lưu, <code>demo:reset</code>, dữ liệu mẫu 3 loại demo; tập
+                  demo lần 1
+                </td>
+                <td>B1 lên Base Sepolia; dữ liệu mẫu 5 loại còn lại; tập demo lần 2</td>
                 <td>Tập demo hai lần liên tiếp; quay lại video</td>
               </tr>
               <tr>
                 <th class="lane-name s6">Người điều phối</th>
                 <td>
-                  Mốc 0 xong. Hoàn tất tài liệu, gửi <a href="decisions.html">decisions.html</a> cho
-                  người giữ code demo. Chờ trả lời để qua Mốc 1. Quay video dự phòng của luồng hiện
-                  có
+                  Đọc khung két và số T-74. Đọc ABI viết tay. Đọc test ca lỗi của S1 đối chiếu
+                  <a href="03-contract.md">03</a> §11
                 </td>
                 <td>
-                  10:00 đọc khung két và số T-74. 12:00 gộp ABI viết tay của S3. 18:00 đọc test ca
-                  lỗi của S1 đối chiếu <a href="03-contract.md">03</a> §11. 21:00 tổng kết ngày
+                  Đọc và gộp S2 trước S4. Đọc mã két. <strong>Mốc 2:</strong> gộp S1; S3 thay ABI
+                  viết tay bằng ABI thật; quyết mục cắt 11–13 nếu cần
                 </td>
                 <td>
-                  12:00 đọc và gộp S2 (trước S4). 18:00 đọc mã két.
-                  <strong>21:00 Mốc 2:</strong> gộp S1; S3 thay ABI viết tay bằng ABI thật; quyết
-                  mục cắt 11–13 nếu cần
+                  Gộp S3, rồi S4; làm mới bàn tích hợp. <strong>Mốc 3:</strong> chạy kịch bản
+                  <a href="08-demo.md">08</a>; quay lại video
                 </td>
                 <td>
-                  12:00 gộp S3; làm mới bàn tích hợp. 18:00 gộp S4.
-                  <strong>21:00 Mốc 3:</strong> chạy kịch bản <a href="08-demo.md">08</a>; cắt theo
-                  §6.1 nếu cần; quay lại video
-                </td>
-                <td>12:00 và 18:00 đọc, gộp từng PR tầng 2 xong. 21:00 tổng kết ngày</td>
-                <td>
-                  18:00 gộp phần còn lại. <strong>21:00 Mốc 4:</strong> cắt theo §6.1; quyết có làm
-                  tầng 3 không
+                  Chọn tối đa 3 session theo thứ tự §4.2. Đọc, gộp từng PR.
+                  <strong>Mốc 4:</strong> quyết có làm tầng 3 không
                 </td>
                 <td>
-                  Sáng: viết ADR tầng 3 nếu làm. Chiều: chỉ gộp sửa lỗi.
-                  <strong>21:00 Mốc 5:</strong> tag <code>demo-1512-rc</code>; quyết phao. Ngay sau
-                  đó: tạo QD1 (<a href="08-demo.md">08</a> §2)
+                  Viết ADR tầng 3 nếu làm. <strong>Mốc 5:</strong> tag <code>demo-1512-rc</code>;
+                  quyết phao. Ngay sau đó: tạo QD1 (<a href="08-demo.md">08</a> §2)
                 </td>
               </tr>
             </tbody>

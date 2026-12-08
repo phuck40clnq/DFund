@@ -134,7 +134,7 @@ D10 (**đề xuất, chưa xác nhận**): gộp `demo` vào `main` **một lầ
 
 | Bước | Khi | Việc | Ai |
 |---|---|---|---|
-| 1 | Mốc 1, trước khi code | Merge PR #3 rồi đặt tag `pre-1112` lên `demo` ([07](07-plan.md) §1). Repo chưa có tag nào (kiểm ngày 7/12). Tag là điểm quay về của luật dừng ([07](07-plan.md)) | Người giữ code demo |
+| 1 | Khi PR #3 merge | Merge PR #3 rồi đặt tag `pre-1112` lên `demo` ([07](07-plan.md) §1). Các luồng không chờ bước này: chúng tách nhánh từ đầu nhánh `docs/plan-1112` ([07](07-plan.md) §2.2). Repo chưa có tag nào (kiểm ngày 7/12). Tag là điểm quay về của luật dừng ([07](07-plan.md)) | Người giữ code demo |
 | 2 | Từ Mốc 1 tới Mốc 5 (thứ Hai 14/12) | Mỗi việc một nhánh nhỏ tách từ `demo`, gộp vào `demo` khi test qua và demo chạy trọn ([07](07-plan.md)) | Người được giao từng luồng |
 | 3 | Sau buổi demo 15/12 | Đặt tag lên đúng commit đã demo, ví dụ `demo-1512` | Người giữ code demo |
 | 4 | Sau 15/12 | Tạo nhánh từ `main`, merge `origin/demo` vào (không squash). Giải 4 xung đột đã biết (F14) cùng các xung đột mới từ Mốc 1 tới Mốc 5. Nguyên tắc: thiết kế dài hạn trong `docs/` của `main` giữ nguyên; tài liệu V1 sai (GAP-23) chuyển vào `docs/prototype/` kèm nhãn lỗi thời; `README.md`, `TODO.md` gộp tay | Người giữ thiết kế |

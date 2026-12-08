@@ -68,7 +68,7 @@ Hai mẫu chỉ là **cài đặt sẵn** trên cùng một két mới tên `Sha
 
 ---
 
-## 3. Các quyết định đã có (D1–D13)
+## 3. Các quyết định đã có (D1–D14)
 
 | Mã | Quyết định | Trạng thái |
 |---|---|---|
@@ -79,12 +79,13 @@ Hai mẫu chỉ là **cài đặt sẵn** trên cùng một két mới tên `Sha
 | D5 | Giữ luồng CLB hiện có làm phao, không sửa đè lên nó ([§4](#4-chế-độ-phao)) | Đã quyết |
 | D6 | Bộ tài liệu này không chứa code. Người viết code: theo O10 (một người điều phối nhiều session AI song song) | Đã quyết |
 | D7 | Tài liệu trước, code sau. Code từ Mốc 1 tới Mốc 5 (thứ Hai 14/12, 21:00), chia thành 5 luồng nhỏ chạy song song ([07](07-plan.md)) | Đã quyết |
-| D8 | Khóa code muộn nhất **thứ Hai 14/12, 21:00**, đặt tag `demo-1512-rc` ([07](07-plan.md) Mốc 5). Két khóa sớm hơn, ở Mốc 2 (thứ Năm 10/12, 21:00) | Đã quyết |
+| D8 | Khóa code muộn nhất **thứ Hai 14/12, 21:00**, đặt tag `demo-1512-rc` ([07](07-plan.md) Mốc 5). Két khóa sớm hơn, ở Mốc 2 (khi két qua mọi test ở [03](03-contract.md) §11.1–§11.4) | Đã quyết |
 | D9 | Sau 15/12 có thể chỉ còn người giữ thiết kế làm tiếp. Tài liệu phải đủ rõ để làm tiếp mà không phải thiết kế lại | Đã quyết |
 | D10 | Merge `demo` vào `main` **một lần, sau 15/12**, bằng merge commit (không squash), kèm [06 Bảng chỗ lệch](06-gap.md). Đặt git tag lên `demo` trước khi code | Đề xuất, chưa xác nhận |
 | D11 | Chọn mẫu quỹ theo câu hỏi "tiền bỏ vào còn là của người bỏ, hay cho hẳn?". Hai mẫu là cài đặt sẵn trên cùng một két hai ngăn. Tới 15/12: không chuyển đổi mẫu, không bầu ban; ban tự thêm hoặc bớt người bằng bỏ phiếu. Ủng hộ là cho hẳn; tiền góp vẫn là của người góp, và khoản chi tiêu tiền ủng hộ trước (O15) | Đã quyết |
 | D12 | Khoản chi trừ vào phần của từng người **theo tỷ lệ sở hữu**, không chia đều. Ví dụ: A góp 400, B 400, C 200; quỹ chi 900 thì còn A 40, B 40, C 20. Chia đều thì C âm 100, mà két không đòi nợ được. Mẫu Nhóm bạn gợi ý góp bằng nhau. Khi quỹ có tiền ủng hộ, khoản chi trừ ngăn chung trước; ngăn vốn chỉ gánh phần vượt (O15) | Đã quyết |
 | D13 | "Rút tiền" gồm hai việc: (a) chi chung từ quỹ, là một đề xuất chi, phải đủ phiếu và qua thời gian chờ; (b) rời quỹ và lấy lại phần của mình (K1). **Không** làm "rút một phần mà vẫn ở lại" tới 15/12 | Đã quyết |
+| D14 | Phát triển song song, hướng production. **Không đặt hạn cho từng giai đoạn**: Mốc 1–4 là sự kiện có điều kiện, không có giờ; chỉ Mốc 5 (khóa code trước demo, để tạo dữ liệu demo) có giờ. Nhánh `demo` lúc nào cũng chạy được kịch bản [08](08-demo.md). Session không tự cắt việc; chỉ người điều phối quyết ([07](07-plan.md) §1, §2.1) | Đã quyết |
 
 ---
 
@@ -133,12 +134,12 @@ Hướng: **gần production**. Ước lượng giờ cho từng mục và danh 
 
 | Tầng | Gồm | Xong ở | Ghi chú |
 |---|---|---|---|
-| **1, bắt buộc** | Két `SharedFund` đạt mức chuẩn production: test đầy đủ ([03](03-contract.md) §11), Slither, Aderyn. Luồng demo chính ở [08](08-demo.md). Chuông thông báo O16 | Mốc 3: thứ Sáu 11/12, 21:00 | Luồng demo chính ở 08 KHÔNG ĐƯỢC cắt. "Chuẩn production" là mục tiêu về test và công cụ soi lỗi; két chưa được kiểm toán độc lập |
-| **2, làm trong tuần** | `/audit` cho `SharedFund`; MetaMask (A3, A5, A6); B1 Base Sepolia; mọi mục không cần dịch vụ hay khóa mới và không đổi két | Mốc 4: Chủ nhật 13/12, 21:00 | Cắt theo [07](07-plan.md) §6.1 |
+| **1, bắt buộc** | Két `SharedFund` đạt mức chuẩn production: test đầy đủ ([03](03-contract.md) §11), Slither, Aderyn. Luồng demo chính ở [08](08-demo.md). Chuông thông báo O16 | Mốc 3: khi mọi mục tầng 1 xong | Luồng demo chính ở 08 KHÔNG ĐƯỢC cắt. "Chuẩn production" là mục tiêu về test và công cụ soi lỗi; két chưa được kiểm toán độc lập |
+| **2, làm trong tuần** | `/audit` cho `SharedFund`; MetaMask (A3, A5, A6); B1 Base Sepolia; mọi mục không cần dịch vụ hay khóa mới và không đổi két | Mốc 4: khi mọi mục tầng 2 xong, hoặc người điều phối quyết bỏ | Chỉ người điều phối quyết cắt ([07](07-plan.md) §6.1) |
 | **3, hàng đợi** | Theo thứ tự: (1) email thật cho thông báo; (2) đăng nhập Google | Chỉ giữa Mốc 4 và Mốc 5, khi tầng 1 và tầng 2 đã xong | Mỗi mục cần một ADR PROPOSED, và người dùng tự tạo tài khoản dịch vụ trước khi code. Google đụng tới mô hình ví A2: [04](04-wallet-auth.md) §14 chỉ ghi câu hỏi thiết kế |
 | **Ngoài tuần này** | Tiền thật, mainnet | — | Chỉ sau khi qua cổng `main:docs/operations/72-mainnet-gate.md` |
 
-**Luật két:** két chỉ được sửa **trước Mốc 2** (khóa ABI, thứ Năm 10/12, 21:00). Mục nào đổi két thì không kéo vào sau Mốc 2.
+**Luật két:** két chỉ được sửa **trước Mốc 2** (khóa ABI: khi két qua mọi test ở [03](03-contract.md) §11.1–§11.4). Mục nào đổi két thì không kéo vào sau Mốc 2.
 
 | Mã | Tính năng | Tầng | Mã trên `main` |
 |---|---|---|---|
@@ -183,7 +184,7 @@ Mã **không có gạch nối** và mã `R-`, `T-`, `GAP-`, `SC-` thuộc riêng
 
 | Mã | Nghĩa | Định nghĩa ở |
 |---|---|---|
-| D1–D13 | Quyết định đã có | §3 trang này |
+| D1–D14 | Quyết định đã có | §3 trang này |
 | O1–O16 | Điểm đã chốt | §5 trang này |
 | K, A, B, M, L | Tính năng két, ví, blockchain khác, tính năng nhỏ, loại quỹ | §6 trang này |
 | F1–F26 | Sự thật đã kiểm trong code `demo` | [06](06-gap.md) |
