@@ -1,6 +1,7 @@
 import pg from "pg";
 import { PGlite } from "@electric-sql/pglite";
 import { resolve } from "node:path";
+import { fundThemeCodes } from "@dfund/shared";
 
 type Result<T> = { rows: T[] };
 export type QueryClient = {
@@ -46,6 +47,7 @@ export async function transaction<T>(work: (client: QueryClient) => Promise<T>):
 }
 
 export async function initializeDatabase() {
+  const themeList = fundThemeCodes.map((code) => `'${code}'`).join(",");
   const schema = `
     CREATE TABLE IF NOT EXISTS users (address text PRIMARY KEY, display_name text NOT NULL);
     CREATE TABLE IF NOT EXISTS challenges (address text PRIMARY KEY, nonce text NOT NULL, expires_at timestamptz NOT NULL);
@@ -141,6 +143,35 @@ export async function initializeDatabase() {
       id uuid PRIMARY KEY, request_id uuid NOT NULL REFERENCES funding_requests(id), author text NOT NULL REFERENCES users(address),
       body text NOT NULL, created_at timestamptz NOT NULL DEFAULT now()
     );
+    -- plan-1112 (05-app.md §3): template, theme, contract kind, contribution goal, notifications.
+    ALTER TABLE drafts ADD COLUMN IF NOT EXISTS template text NOT NULL DEFAULT 'club';
+    ALTER TABLE drafts ADD COLUMN IF NOT EXISTS theme text NOT NULL DEFAULT 'community';
+    ALTER TABLE drafts ADD COLUMN IF NOT EXISTS factory_address text;
+    ALTER TABLE drafts ADD COLUMN IF NOT EXISTS fund_kind text;
+    ALTER TABLE drafts ADD COLUMN IF NOT EXISTS goal_amount numeric(78,0);
+    ALTER TABLE drafts ADD COLUMN IF NOT EXISTS goal_deadline timestamptz;
+    ALTER TABLE drafts ADD COLUMN IF NOT EXISTS goal_updated_by text REFERENCES users(address);
+    ALTER TABLE drafts ADD COLUMN IF NOT EXISTS goal_updated_at timestamptz;
+    ALTER TABLE drafts DROP CONSTRAINT IF EXISTS drafts_template_check;
+    ALTER TABLE drafts ADD CONSTRAINT drafts_template_check CHECK (template IN ('friends','club'));
+    ALTER TABLE drafts DROP CONSTRAINT IF EXISTS drafts_theme_check;
+    ALTER TABLE drafts ADD CONSTRAINT drafts_theme_check CHECK (theme IN (${themeList}));
+    ALTER TABLE drafts DROP CONSTRAINT IF EXISTS drafts_fund_kind_check;
+    ALTER TABLE drafts ADD CONSTRAINT drafts_fund_kind_check CHECK (fund_kind IN ('shared','legacy'));
+    ALTER TABLE drafts DROP CONSTRAINT IF EXISTS drafts_goal_check;
+    ALTER TABLE drafts ADD CONSTRAINT drafts_goal_check
+      CHECK ((goal_amount IS NULL) = (goal_deadline IS NULL) AND (goal_amount IS NULL OR goal_amount > 0));
+    UPDATE drafts SET fund_kind = 'legacy' WHERE fund_address IS NOT NULL AND fund_kind IS NULL;
+    CREATE TABLE IF NOT EXISTS notifications (
+      id uuid PRIMARY KEY DEFAULT gen_random_uuid(), recipient text NOT NULL REFERENCES users(address),
+      sender text REFERENCES users(address), fund_address text NOT NULL,
+      kind text NOT NULL CHECK (kind IN ('reminder','N-01','N-03','N-04','N-08')),
+      proposal_id numeric(78,0), subject text, dedupe_key text UNIQUE,
+      created_at timestamptz NOT NULL DEFAULT now(), read_at timestamptz
+    );
+    CREATE INDEX IF NOT EXISTS notifications_by_recipient ON notifications(recipient, created_at DESC);
+    CREATE INDEX IF NOT EXISTS notifications_reminder_window
+      ON notifications(fund_address, sender, recipient, created_at DESC);
   `;
   if (embedded) await embedded.exec(schema);
   else if (pool) await pool.query(schema);

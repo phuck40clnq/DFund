@@ -25,7 +25,11 @@ app.setErrorHandler((error, _request, reply) =>
 );
 registerAuthRoutes(app);
 registerOrganizationRoutes(app);
-registerDraftRoutes(app, async () => true);
+registerDraftRoutes(app, async (input) => ({
+  ok: true,
+  factory: input.fundAddress,
+  kind: "legacy",
+}));
 registerRequestRoutes(app);
 type Actor = { address: string; cookie: string };
 const actors: Actor[] = [];

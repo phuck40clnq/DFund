@@ -42,7 +42,9 @@ registerDraftRoutes(app, async (input) => {
   verifyCalls++;
   verified = input;
   await verificationGate?.();
-  return chainMatches;
+  return chainMatches
+    ? { ok: true as const, factory: input.fundAddress, kind: "shared" as const }
+    : { ok: false as const, factory: null, kind: null };
 });
 registerRequestRoutes(app);
 registerOrganizationRoutes(app);

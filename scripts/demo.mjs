@@ -202,6 +202,9 @@ try {
         NODE_ENV: share ? "production" : smoke ? "test" : "development",
         RPC_URL: "http://127.0.0.1:8545",
         FACTORY_ADDRESS: deployment.factoryAddress,
+        ...(deployment.sharedFactoryAddress
+          ? { SHARED_FACTORY_ADDRESS: deployment.sharedFactoryAddress }
+          : {}),
         WEB_ORIGIN: share ? shareOrigin : "http://127.0.0.1:5173",
         ...(share
           ? {

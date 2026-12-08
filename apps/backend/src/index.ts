@@ -19,7 +19,17 @@ import { registerFriendshipRoutes } from "./friendships.js";
 import { registerFundFriendInviteRoutes } from "./fundFriendInvites.js";
 import { registerTestFundingRoutes } from "./testFunding.js";
 import { registerRequestRoutes } from "./requests.js";
-import { chain, rpcUrl } from "./chain.js";
+import {
+  assertFactoryConfig,
+  chain,
+  creationFactoryAddress,
+  fallbackMode,
+  legacyFactoryAddress,
+  rpcUrl,
+  sharedFactoryAddress,
+} from "./chain.js";
+import { registerFundProfileRoutes } from "./fundProfile.js";
+import { registerNotificationRoutes } from "./notifications.js";
 import { registerWebNavigation } from "./webNavigation.js";
 
 const local = process.env.DEMO_LOCAL === "1";
@@ -29,6 +39,7 @@ if (share && (!local || !serveWeb || process.env.NODE_ENV !== "production"))
   throw new Error("DEMO_SHARE requires local mode, SERVE_WEB and production cookie settings");
 if (!local && !isAddress(process.env.FACTORY_ADDRESS ?? ""))
   throw new Error("FACTORY_ADDRESS must be a deployed fund factory address");
+assertFactoryConfig();
 const webOrigin =
   process.env.WEB_ORIGIN ??
   (serveWeb && process.env.RENDER_EXTERNAL_URL
@@ -64,9 +75,13 @@ app.get("/health", async () => {
   await db.query("SELECT 1");
   return { status: "ok", service: "dfund-backend" };
 });
+// 05-app.md §2.3: `factoryAddress` is the factory for new funds; the relayer only serves old funds.
 app.get("/config", async () => ({
   chainId: chain.id,
-  factoryAddress: process.env.FACTORY_ADDRESS ?? null,
+  factoryAddress: creationFactoryAddress(),
+  sharedFactoryAddress: sharedFactoryAddress(),
+  legacyFactoryAddress: legacyFactoryAddress(),
+  fallbackMode: fallbackMode(),
   explorer: local ? null : "https://sepolia.basescan.org",
   relayer: relayerAddress !== null,
 }));
@@ -80,6 +95,8 @@ registerDraftRoutes(app);
 registerHistoryRoutes(app);
 registerEvidenceRoutes(app);
 registerRelayRoutes(app);
+registerFundProfileRoutes(app);
+registerNotificationRoutes(app);
 if (share) registerDemoRpc(app, { origin: webOrigin, rpcUrl, authorize: requireAddress });
 
 if (serveWeb) {
