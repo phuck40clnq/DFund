@@ -1,36 +1,84 @@
 import { randomBytes } from "node:crypto";
 import type { FastifyInstance, FastifyRequest, FastifyReply } from "fastify";
-import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
+import { getAddress } from "viem";
 import { db, transaction } from "./db.js";
 import {
   ClientError,
+  addressOf,
   bodyOf,
   cookieName,
   createRateLimiter,
   currentAddress,
   requireAddress,
   hash,
+  hexOf,
 } from "./helpers.js";
-import { credentials, protectWallet, unlockWallet, type PasswordAccount } from "./passwords.js";
-import { registerTestWalletAuth } from "./testWalletAuth.js";
+import {
+  authKeyHash,
+  fakeSalt,
+  hexField,
+  usernameOf,
+  verifyAuthKey,
+  type StoredAccount,
+} from "./passwords.js";
+import { consumeRegisterChallenge, registerWalletAuth } from "./testWalletAuth.js";
 import { publicClient } from "./chain.js";
+
+// Accounts per docs/plan-1112/04-wallet-auth.md (A2): the browser creates, locks and opens the key. The
+// server never receives a password or a key; it keeps the locked box, the salt and SHA-256(authKey).
+
+const outdated = "The app has been updated. Reload the page.";
+const wrongCredentials = "Incorrect username or password.";
+
+type PublicUser = {
+  address: string;
+  username: string | null;
+  displayName: string;
+  keySeenByServer: boolean;
+};
+const userOf = (
+  address: string,
+  username: string | null,
+  displayName: string,
+  keySeen: boolean,
+): PublicUser => ({
+  address: getAddress(address),
+  username,
+  displayName,
+  keySeenByServer: keySeen,
+});
+const boxOf = (row: StoredAccount) => ({
+  cipher: row.wallet_cipher,
+  iv: row.wallet_iv,
+  tag: row.wallet_tag,
+});
+
+/** An old tab still posts `password`; refuse before looking at anything else (§2.4 step 5). */
+function rejectOldClient(body: Record<string, unknown>) {
+  if (Object.hasOwn(body, "password")) throw new ClientError(outdated);
+}
+
+const authKeyOf = (value: unknown) => Buffer.from(hexField(value, 64, "authKey"), "hex");
 
 export function registerAuthRoutes(app: FastifyInstance) {
   const allow = createRateLimiter(20, 60_000);
-  // Only fixtures used by the explicit local-chain test process can bypass passwords.
-  if (process.env.NODE_ENV === "test" && process.env.DEMO_LOCAL === "1")
-    registerTestWalletAuth(app);
+  const allowSalt = createRateLimiter(20, 60_000);
   function limit(request: FastifyRequest) {
     if (!allow(request.ip)) throw new ClientError("Too many attempts. Try again in a minute.", 429);
   }
-  async function session(request: FastifyRequest, reply: FastifyReply, address: string) {
+  async function session(
+    request: FastifyRequest,
+    reply: FastifyReply,
+    address: string,
+    provider: "password" | "wallet" | "test-wallet" = "password",
+  ) {
     const token = randomBytes(32).toString("hex");
     await db.query("DELETE FROM sessions WHERE expires_at <= now() OR token_hash=$1", [
       hash(request.cookies[cookieName] ?? ""),
     ]);
     await db.query(
-      "INSERT INTO sessions(token_hash,address,expires_at,auth_provider) VALUES($1,$2,now()+interval '7 days','password')",
-      [hash(token), address.toLowerCase()],
+      "INSERT INTO sessions(token_hash,address,expires_at,auth_provider) VALUES($1,$2,now()+interval '7 days',$3)",
+      [hash(token), address.toLowerCase(), provider],
     );
     const production = process.env.NODE_ENV === "production";
     reply.header("Cache-Control", "no-store");
@@ -42,31 +90,44 @@ export function registerAuthRoutes(app: FastifyInstance) {
       maxAge: 7 * 86400,
     });
   }
+  registerWalletAuth(app, session);
+
+  app.post("/auth/salt", async (request) => {
+    if (!allowSalt(request.ip))
+      throw new ClientError("Too many attempts. Try again in a minute.", 429);
+    const username = usernameOf(bodyOf(request).username);
+    const result = await db.query<{ salt: string }>(
+      "SELECT salt FROM password_accounts WHERE username=$1",
+      [username],
+    );
+    return { salt: result.rows[0]?.salt ?? fakeSalt(username) };
+  });
+
   app.post("/auth/register", async (request, reply) => {
     limit(request);
-    const { username, password } = credentials(bodyOf(request));
-    if (!/^[\u0020-\u007e]+$/u.test(password))
-      throw new ClientError("Use English letters, numbers, spaces or symbols for your password.");
-    const privateKey = generatePrivateKey();
-    const address = privateKeyToAccount(privateKey).address.toLowerCase();
-    const protectedWallet = await protectWallet(password, privateKey, address);
+    const body = bodyOf(request);
+    rejectOldClient(body);
+    const username = usernameOf(body.username);
+    const address = addressOf(body.address);
+    const salt = hexField(body.salt, 64, "salt");
+    const authKey = authKeyOf(body.authKey);
+    const wallet = (body.wallet ?? {}) as Record<string, unknown>;
+    const cipher = hexField(wallet.cipher, 132, "wallet");
+    const iv = hexField(wallet.iv, 24, "wallet");
+    const tag = hexField(wallet.tag, 32, "wallet");
+    const signature = hexOf(body.signature, 65, "Signature");
+    // The signature proves the browser holds the key for `address` (R-63).
+    await consumeRegisterChallenge(address, username, signature);
     try {
       await transaction(async (client) => {
         await client.query("INSERT INTO users(address,display_name) VALUES($1,$2)", [
-          address,
+          address.toLowerCase(),
           username,
         ]);
         await client.query(
-          "INSERT INTO password_accounts(username,address,salt,password_hash,wallet_cipher,wallet_iv,wallet_tag) VALUES($1,$2,$3,$4,$5,$6,$7)",
-          [
-            username,
-            address,
-            protectedWallet.salt,
-            protectedWallet.password_hash,
-            protectedWallet.wallet_cipher,
-            protectedWallet.wallet_iv,
-            protectedWallet.wallet_tag,
-          ],
+          `INSERT INTO password_accounts(username,address,salt,password_hash,hash_version,key_seen_by_server,
+             wallet_cipher,wallet_iv,wallet_tag) VALUES($1,$2,$3,$4,2,false,$5,$6,$7)`,
+          [username, address.toLowerCase(), salt, authKeyHash(authKey), cipher, iv, tag],
         );
       });
     } catch (error) {
@@ -75,37 +136,46 @@ export function registerAuthRoutes(app: FastifyInstance) {
       throw error;
     }
     await session(request, reply, address);
-    return { user: { address, username, displayName: username }, privateKey };
+    return { user: userOf(address, username, username, false) };
   });
+
   app.post("/auth/login", async (request, reply) => {
     limit(request);
-    const { username, password } = credentials(bodyOf(request));
-    const result = await db.query<PasswordAccount>(
-      "SELECT * FROM password_accounts WHERE username=$1",
+    const body = bodyOf(request);
+    rejectOldClient(body);
+    const username = usernameOf(body.username);
+    const authKey = authKeyOf(body.authKey);
+    const result = await db.query<StoredAccount & { display_name: string }>(
+      "SELECT p.*, u.display_name FROM password_accounts p JOIN users u ON u.address=p.address WHERE p.username=$1",
       [username],
     );
-    const privateKey = await unlockWallet(password, result.rows[0]);
     const row = result.rows[0];
-    if (!row) throw new ClientError("Incorrect username or password.", 401);
+    if (!verifyAuthKey(authKey, row) || !row) throw new ClientError(wrongCredentials, 401);
     await session(request, reply, row.address);
-    return { user: { address: row.address, username, displayName: username }, privateKey };
+    return {
+      user: userOf(row.address, row.username, row.display_name, row.key_seen_by_server),
+      wallet: boxOf(row),
+    };
   });
+
+  // The box is returned only to someone who proves the password again, never for a cookie alone (R-68).
   app.post("/auth/unlock", async (request, reply) => {
     reply.header("Cache-Control", "no-store");
     limit(request);
     const address = await requireAddress(request);
-    const result = await db.query<PasswordAccount>(
+    const body = bodyOf(request);
+    rejectOldClient(body);
+    const authKey = authKeyOf(body.authKey);
+    const result = await db.query<StoredAccount>(
       "SELECT * FROM password_accounts WHERE address=$1",
       [address.toLowerCase()],
     );
     const row = result.rows[0];
     if (!row) throw new ClientError("Sign in with your password account again.", 401);
-    const { password } = credentials({
-      username: row.username,
-      password: bodyOf(request).password,
-    });
-    return { privateKey: await unlockWallet(password, row) };
+    if (!verifyAuthKey(authKey, row)) throw new ClientError(wrongCredentials, 401);
+    return { wallet: boxOf(row) };
   });
+
   app.post("/auth/logout", async (request, reply) => {
     if (request.cookies[cookieName])
       await db.query("DELETE FROM sessions WHERE token_hash=$1", [
@@ -114,22 +184,30 @@ export function registerAuthRoutes(app: FastifyInstance) {
     reply.clearCookie(cookieName, { path: "/" });
     return { ok: true };
   });
+
   app.get("/me", async (request, reply) => {
     reply.header("Cache-Control", "no-store");
     const address = await currentAddress(request);
     if (!address) return { user: null };
-    const result = await db.query<{ display_name: string; username: string | null }>(
-      "SELECT u.display_name,p.username FROM users u LEFT JOIN password_accounts p ON p.address=u.address WHERE u.address=$1",
+    const result = await db.query<{
+      display_name: string;
+      username: string | null;
+      key_seen_by_server: boolean | null;
+    }>(
+      "SELECT u.display_name,p.username,p.key_seen_by_server FROM users u LEFT JOIN password_accounts p ON p.address=u.address WHERE u.address=$1",
       [address.toLowerCase()],
     );
+    const row = result.rows[0];
     return {
-      user: {
+      user: userOf(
         address,
-        displayName: result.rows[0]?.display_name ?? "Member",
-        username: result.rows[0]?.username,
-      },
+        row?.username ?? null,
+        row?.display_name ?? "Member",
+        row?.key_seen_by_server ?? false,
+      ),
     };
   });
+
   if (process.env.DEMO_LOCAL === "1")
     app.post("/wallet/local-gas", async (request) => {
       const address = await requireAddress(request);

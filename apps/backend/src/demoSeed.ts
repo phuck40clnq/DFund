@@ -15,7 +15,7 @@ import { mnemonicToAccount, privateKeyToAccount, type PrivateKeyAccount } from "
 import { foundry } from "viem/chains";
 import { factoryAbi, fundAbi, tokenAbi } from "@dfund/shared";
 import { db, transaction } from "./db.js";
-import { unlockWallet } from "./passwords.js";
+import { authKeyHash, unlockWallet } from "./passwords.js";
 import { seedTransaction } from "./seedTransaction.js";
 import {
   seedDonationKey,
@@ -138,13 +138,15 @@ export async function applyPendingDemoSeed(log: (message: string) => void) {
           "INSERT INTO users(address,display_name) VALUES($1,$2) ON CONFLICT DO NOTHING",
           [account.address, account.username],
         );
+        // The manifest keeps the raw authKey; the database keeps only its SHA-256 (plan-1112 A2).
+        // The server opened these keys while seeding, which `key_seen_by_server` records (R-66).
         await sql.query(
-          "INSERT INTO password_accounts(username,address,salt,password_hash,wallet_cipher,wallet_iv,wallet_tag) VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT DO NOTHING",
+          "INSERT INTO password_accounts(username,address,salt,password_hash,hash_version,key_seen_by_server,wallet_cipher,wallet_iv,wallet_tag) VALUES($1,$2,$3,$4,2,true,$5,$6,$7) ON CONFLICT DO NOTHING",
           [
             account.username,
             account.address,
             account.salt,
-            account.password_hash,
+            authKeyHash(Buffer.from(account.password_hash, "hex")),
             account.wallet_cipher,
             account.wallet_iv,
             account.wallet_tag,

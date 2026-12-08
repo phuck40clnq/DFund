@@ -12,7 +12,9 @@ export class ApiError extends Error {
 export interface User {
   address: string;
   displayName: string;
-  username?: string;
+  username?: string | null;
+  /** The server once held this account's key (seed accounts, R-66). */
+  keySeenByServer?: boolean;
 }
 export interface Draft {
   id: string;

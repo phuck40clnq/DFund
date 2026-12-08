@@ -3,18 +3,34 @@ import { after, test } from "node:test";
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { Writable } from "node:stream";
 import Fastify from "fastify";
 import cookie from "@fastify/cookie";
-import { privateKeyToAccount } from "viem/accounts";
-import type { Hex } from "viem";
+import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { ClientError, hash } from "./validation.js";
 process.env.NODE_ENV = "development";
 process.env.DEMO_LOCAL = "1";
 process.env.DEMO_DATA_DIR = await mkdtemp(join(tmpdir(), "dfund-password-auth-"));
 const { db, initializeDatabase, closeDatabase } = await import("./db.js");
 const { registerAuthRoutes } = await import("./auth.js");
+const { authKeyHash, fakeSalt } = await import("./passwords.js");
+const { authKeyFor, nextIp, openBox, registerInBrowser, registrationBody } =
+  await import("./testAccounts.js");
 await initializeDatabase();
-const app = Fastify();
+
+// Everything the app logs goes here, so the last test can check no secret was ever written.
+const logged: string[] = [];
+const app = Fastify({
+  logger: {
+    level: "info",
+    stream: new Writable({
+      write(chunk, _encoding, done) {
+        logged.push(String(chunk));
+        done();
+      },
+    }),
+  },
+});
 await app.register(cookie);
 app.setErrorHandler((error, _req, reply) => {
   if (error instanceof ClientError)
@@ -26,138 +42,327 @@ after(async () => {
   await app.close();
   await closeDatabase();
 });
+const post = (url: string, payload: unknown, cookieHeader?: string) =>
+  app.inject({
+    method: "POST",
+    url,
+    remoteAddress: nextIp(),
+    payload: payload as Record<string, unknown>,
+    ...(cookieHeader ? { headers: { cookie: cookieHeader } } : {}),
+  });
 const password = "My secret passphrase!";
-const call = (url: string, username: unknown, password: unknown) =>
-  app.inject({ method: "POST", url, payload: { username, password } });
-let address = "",
-  privateKey = "",
-  sessionCookie = "";
-test("registration stores a salted hash and encrypted wallet", async () => {
-  const result = await call("/auth/register", "Long_123", password);
-  assert.equal(result.statusCode, 200, result.body);
-  address = result.json().user.address;
-  privateKey = result.json().privateKey;
-  assert.equal(result.json().user.username, "long_123");
-  assert.equal(privateKeyToAccount(privateKey as Hex).address.toLowerCase(), address);
-  const cookie = result.cookies[0];
-  assert.ok(cookie);
-  assert.equal(cookie.httpOnly, true);
-  sessionCookie = `${cookie.name}=${cookie.value}`;
-  assert.equal(result.headers["cache-control"], "no-store");
-  const saved = await db.query("SELECT * FROM password_accounts WHERE username='long_123'");
-  const row = JSON.stringify(saved.rows[0]);
-  assert.ok(!row.includes(password));
-  assert.ok(!row.includes(privateKey));
-});
-test("duplicate usernames ignore case and do not create orphan users", async () => {
-  const before = await db.query("SELECT count(*) AS count FROM users");
-  assert.equal((await call("/auth/register", "LONG_123", password)).statusCode, 409);
-  assert.deepEqual((await db.query("SELECT count(*) AS count FROM users")).rows, before.rows);
-});
-test("sign-in recovers the same wallet and rotates the browser session", async () => {
-  const result = await app.inject({
-    method: "POST",
-    url: "/auth/login",
-    headers: { cookie: sessionCookie },
-    payload: { username: "LONG_123", password },
-  });
-  assert.equal(result.statusCode, 200, result.body);
-  assert.equal(result.json().privateKey, privateKey);
+const secrets: string[] = [password];
+let first: Awaited<ReturnType<typeof registerInBrowser>>;
+
+test("the stored hash is SHA-256 of the 32-byte authKey, not of its hex text (§2.2 vector)", () => {
   assert.equal(
-    (await app.inject({ url: "/me", headers: { cookie: sessionCookie } })).json().user,
-    null,
+    authKeyHash(Buffer.alloc(32)),
+    "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925",
   );
-  const cookie = result.cookies[0];
-  assert.ok(cookie);
-  sessionCookie = `${cookie.name}=${cookie.value}`;
-  const me = await app.inject({ url: "/me", headers: { cookie: sessionCookie } });
-  assert.equal(me.json().user.username, "long_123");
-  assert.ok(!me.body.includes(privateKey));
+  assert.notEqual(
+    authKeyHash(Buffer.alloc(32)),
+    "60e05bd1b195af2f94112fa7197a5c88289058840ce7c6df9693756bc6250f55",
+  );
 });
-test("a restored cookie reads the account without exposing the wallet; unlock is account-scoped", async () => {
-  assert.equal(
-    (await app.inject({ method: "POST", url: "/auth/unlock", payload: { password } })).statusCode,
-    401,
-  );
-  const wrong = await app.inject({
-    method: "POST",
-    url: "/auth/unlock",
-    headers: { cookie: sessionCookie },
-    payload: { password: "wrongpassword" },
-  });
-  assert.equal(wrong.statusCode, 401);
-  const unlocked = await app.inject({
-    method: "POST",
-    url: "/auth/unlock",
-    headers: { cookie: sessionCookie },
-    payload: {
-      password,
-      username: "another_user",
-      address: "0x0000000000000000000000000000000000000002",
+
+test("registration keeps only the box, the salt and SHA-256(authKey); the server never sees the key", async () => {
+  const prepared = await registrationBody(app, "Long_123", password);
+  assert.ok(prepared.body);
+  const challenge = prepared.challenge.json();
+  assert.match(challenge.message, /wants you to sign in with your Ethereum account/);
+  assert.match(challenge.message, /Create DFund account long_123/);
+  assert.match(challenge.expiresAt, /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/);
+  secrets.push(prepared.body.authKey);
+  const result = await post("/auth/register", prepared.body);
+  assert.equal(result.statusCode, 200, result.body);
+  assert.deepEqual(result.json(), {
+    user: {
+      address: prepared.account.address,
+      username: "long_123",
+      displayName: "long_123",
+      keySeenByServer: false,
     },
   });
+  assert.ok(!result.body.includes("privateKey"));
+  const saved = (await db.query("SELECT * FROM password_accounts WHERE username='long_123'"))
+    .rows[0] as Record<string, unknown> | undefined;
+  assert.ok(saved);
+  assert.equal(saved.hash_version, 2);
+  assert.equal(saved.key_seen_by_server, false);
+  assert.notEqual(saved.password_hash, prepared.body.authKey);
+  assert.equal(saved.password_hash, authKeyHash(Buffer.from(prepared.body.authKey, "hex")));
+  const cookieValue = result.cookies[0];
+  assert.ok(cookieValue?.httpOnly);
+  first = {
+    username: "long_123",
+    password,
+    privateKey: "0x",
+    address: prepared.account.address,
+    cookie: `${cookieValue.name}=${cookieValue.value}`,
+  };
+});
+
+test("sign-in returns the same box; the browser opens it to the same address", async () => {
+  const { authKey, encKey } = await authKeyFor(app, "LONG_123", password);
+  const result = await post("/auth/login", { username: "long_123", authKey });
+  assert.equal(result.statusCode, 200, result.body);
+  const key = openBox(result.json().wallet, result.json().user.address, encKey);
+  secrets.push(key);
+  assert.equal(privateKeyToAccount(key).address, first.address);
+  assert.equal(result.json().user.address, first.address);
+  assert.ok(!result.body.includes("privateKey"));
+  assert.notEqual(`${result.cookies[0]?.name}=${result.cookies[0]?.value}`, first.cookie);
+});
+
+test("salts: real for known names in any case, stable fake ones for unknown names", async () => {
+  const salt = async (username: unknown) =>
+    (await post("/auth/salt", { username })).json().salt as string;
+  const real = await salt("long_123");
+  assert.equal(await salt("LONG_123"), real);
+  assert.equal(await salt(" Long_123 "), real);
+  const fake = await salt("Bob");
+  assert.equal(fake, fakeSalt("bob"));
+  assert.equal(await salt("bob"), fake);
+  assert.equal(await salt(" bob "), fake);
+  assert.match(fake, /^[0-9a-f]{64}$/);
+  assert.equal((await post("/auth/salt", { username: "a b" })).statusCode, 400);
+});
+
+test("wrong passwords and unknown usernames get the same 401", async () => {
+  const wrong = await authKeyFor(app, "long_123", "wrongpassword");
+  const unknown = await authKeyFor(app, "not_registered", password);
+  const a = await post("/auth/login", { username: "long_123", authKey: wrong.authKey });
+  const b = await post("/auth/login", { username: "not_registered", authKey: unknown.authKey });
+  assert.equal(a.statusCode, 401);
+  assert.equal(b.statusCode, 401);
+  assert.deepEqual(a.json(), { error: "Incorrect username or password." });
+  assert.deepEqual(a.json(), b.json());
+});
+
+test("unlock needs the session and the password again; bad input is 400, a wrong key 401", async () => {
+  const { authKey } = await authKeyFor(app, "long_123", password);
+  assert.equal((await post("/auth/unlock", { authKey })).statusCode, 401);
+  assert.equal((await post("/auth/unlock", {}, first.cookie)).statusCode, 400);
+  assert.equal((await post("/auth/unlock", { authKey: "zz" }, first.cookie)).statusCode, 400);
+  const wrong = await authKeyFor(app, "long_123", "wrongpassword");
+  const denied = await post("/auth/unlock", { authKey: wrong.authKey }, first.cookie);
+  assert.equal(denied.statusCode, 401);
+  assert.ok(!denied.body.includes("cipher"));
+  const unlocked = await post("/auth/unlock", { authKey }, first.cookie);
   assert.equal(unlocked.statusCode, 200, unlocked.body);
-  assert.equal(unlocked.json().privateKey, privateKey);
+  assert.deepEqual(Object.keys(unlocked.json()), ["wallet"]);
   assert.equal(unlocked.cookies.length, 0);
   assert.equal(unlocked.headers["cache-control"], "no-store");
-  const me = await app.inject({ url: "/me", headers: { cookie: sessionCookie } });
-  assert.equal(me.json().user.address.toLowerCase(), address);
-  assert.ok(!me.body.includes(privateKey));
+  const me = await app.inject({ url: "/me", headers: { cookie: first.cookie } });
+  assert.deepEqual(me.json().user, {
+    address: first.address,
+    username: "long_123",
+    displayName: "long_123",
+    keySeenByServer: false,
+  });
+});
+
+test("an old tab that still sends `password` is told to reload", async () => {
+  for (const url of ["/auth/register", "/auth/login"]) {
+    const response = await post(url, { username: "someone", password });
+    assert.equal(response.statusCode, 400);
+    assert.equal(response.json().error, "The app has been updated. Reload the page.");
+  }
+  const unlock = await post("/auth/unlock", { password }, first.cookie);
+  assert.equal(unlock.json().error, "The app has been updated. Reload the page.");
+});
+
+test("registration challenges: expired, reused, renamed or signed by another key are refused", async () => {
+  const fresh = await registrationBody(app, "carol_1", password);
+  assert.ok(fresh.body);
+  await db.query("UPDATE challenges SET expires_at = now() - interval '1 second'");
+  assert.equal(
+    (await post("/auth/register", fresh.body)).json().error,
+    "Verification expired. Please try again.",
+  );
+
+  const renamed = await registrationBody(app, "carol_2", password);
+  assert.ok(renamed.body);
+  assert.equal(
+    (await post("/auth/register", { ...renamed.body, username: "carol_3" })).statusCode,
+    400,
+  );
+  assert.equal(
+    (await post("/auth/register", renamed.body)).statusCode,
+    400,
+    "challenge is single-use",
+  );
+
+  const forged = await registrationBody(app, "carol_4", password);
+  assert.ok(forged.body);
+  const other = privateKeyToAccount(generatePrivateKey());
+  const signature = await other.signMessage({ message: forged.challenge.json().message });
+  const response = await post("/auth/register", { ...forged.body, signature });
+  assert.equal(response.statusCode, 401);
+  assert.equal(
+    (await db.query("SELECT 1 FROM users WHERE address=$1", [forged.account.address.toLowerCase()]))
+      .rows.length,
+    0,
+  );
   assert.equal(
     (
-      await app.inject({
-        method: "POST",
-        url: "/auth/unlock",
-        headers: { cookie: sessionCookie },
-        payload: { password: "short" },
+      await post("/auth/challenge", {
+        purpose: "register",
+        username: "LONG_123",
+        address: other.address,
       })
     ).statusCode,
+    409,
+  );
+  assert.equal(
+    (await post("/auth/challenge", { purpose: "other", address: other.address })).statusCode,
     400,
   );
 });
-test("wrong passwords and unknown usernames have identical errors", async () => {
-  const wrong = await call("/auth/login", "long_123", "wrongpassword");
-  const unknown = await call("/auth/login", "not_registered", password);
-  assert.equal(wrong.statusCode, 401);
-  assert.equal(unknown.statusCode, 401);
-  assert.deepEqual(wrong.json(), unknown.json());
-});
-test("invalid usernames and short or oversized passwords are rejected", async () => {
-  for (const [username, pw] of [
-    ["ab", password],
-    ["a b", password],
-    ["valid", "short"],
-    ["valid", "a".repeat(129)],
-    [{}, password],
+
+test("malformed registration fields are rejected", async () => {
+  const good = await registrationBody(app, "dave_1", password);
+  assert.ok(good.body);
+  for (const change of [
+    { salt: "abc" },
+    { authKey: "A".repeat(64) },
+    { wallet: { ...good.body.wallet, tag: "00" } },
+    { signature: "0x1234" },
+    { username: "a b" },
   ])
-    assert.equal((await call("/auth/register", username, pw)).statusCode, 400);
+    assert.equal((await post("/auth/register", { ...good.body, ...change })).statusCode, 400);
 });
-test("legacy sessions and removed Google/wallet routes cannot authenticate", async () => {
+
+test("database rules: old-format rows never sign in, and every insert must name its version", async () => {
+  const account = privateKeyToAccount(generatePrivateKey());
+  await db.query("INSERT INTO users(address,display_name) VALUES($1,'legacy_row')", [
+    account.address.toLowerCase(),
+  ]);
+  await assert.rejects(
+    db.query(
+      "INSERT INTO password_accounts(username,address,salt,password_hash,wallet_cipher,wallet_iv,wallet_tag) VALUES('legacy_row',$1,'s','h','c','i','t')",
+      [account.address.toLowerCase()],
+    ),
+  );
+  const { authKey } = await authKeyFor(app, "legacy_row", password);
+  await db.query(
+    "INSERT INTO password_accounts(username,address,salt,password_hash,hash_version,wallet_cipher,wallet_iv,wallet_tag) VALUES('legacy_row',$1,$2,$3,1,'c','i','t')",
+    [account.address.toLowerCase(), fakeSalt("legacy_row"), authKey],
+  );
+  // A raw (version 1) value equal to the authKey must not be accepted.
+  assert.equal((await post("/auth/login", { username: "legacy_row", authKey })).statusCode, 401);
+  const column = await db.query(
+    "SELECT column_default FROM information_schema.columns WHERE table_name='password_accounts' AND column_name='hash_version'",
+  );
+  assert.equal(column.rows[0]?.column_default, null);
+});
+
+test("the migration hashes raw rows exactly once across restarts", async () => {
+  const account = privateKeyToAccount(generatePrivateKey());
+  await db.query("INSERT INTO users(address,display_name) VALUES($1,'migrated')", [
+    account.address.toLowerCase(),
+  ]);
+  await db.query(
+    "INSERT INTO password_accounts(username,address,salt,password_hash,hash_version,wallet_cipher,wallet_iv,wallet_tag) VALUES('migrated',$1,'s',$2,1,'c','i','t')",
+    [account.address.toLowerCase(), "00".repeat(32)],
+  );
+  await initializeDatabase();
+  const once = await db.query(
+    "SELECT password_hash, hash_version FROM password_accounts WHERE username='migrated'",
+  );
+  assert.deepEqual(once.rows[0], {
+    password_hash: "66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925",
+    hash_version: 2,
+  });
+  await initializeDatabase();
+  const twice = await db.query(
+    "SELECT password_hash FROM password_accounts WHERE username='migrated'",
+  );
+  assert.deepEqual(twice.rows, [{ password_hash: once.rows[0]?.password_hash }]);
+});
+
+test("unknown sessions and test-only routes cannot authenticate", async () => {
   await db.query(
     "INSERT INTO sessions(token_hash,address,expires_at,auth_provider) VALUES($1,$2,now()+interval '1 hour','google')",
-    [hash("legacy"), address],
+    [hash("legacy"), first.address.toLowerCase()],
   );
   assert.equal(
     (await app.inject({ url: "/me", headers: { cookie: "dfund_session=legacy" } })).json().user,
     null,
   );
-  for (const url of ["/auth/google", "/auth/challenge", "/auth/verify"])
-    assert.equal((await app.inject({ method: "POST", url, payload: {} })).statusCode, 404);
+  assert.equal((await post("/auth/google", {})).statusCode, 404);
+  assert.equal((await post("/auth/challenge", {})).statusCode, 404);
+  // Wallet sign-in (A3) exists now; an empty body is simply invalid.
+  assert.equal((await post("/auth/verify", {})).statusCode, 400);
 });
-test("logout revokes the session; another user gets a different wallet", async () => {
-  await app.inject({ method: "POST", url: "/auth/logout", headers: { cookie: sessionCookie } });
+
+test("wallet sign-in (A3): a viem account signs a login challenge and gets a session", async () => {
+  const user = await registerInBrowser(app, "wallet_user", password);
+  const challenge = await post("/auth/challenge", { purpose: "login", address: user.address });
+  assert.equal(challenge.statusCode, 200);
+  assert.match(challenge.json().message, /Sign in to DFund/);
+  const signature = await privateKeyToAccount(user.privateKey).signMessage({
+    message: challenge.json().message,
+  });
+  const signed = await post("/auth/verify", { address: user.address, signature });
+  assert.equal(signed.statusCode, 200, signed.body);
+  const session = signed.cookies[0];
+  assert.ok(session);
+  const me = await app.inject({
+    url: "/me",
+    headers: { cookie: `${session.name}=${session.value}` },
+  });
+  assert.equal(me.json().user.address, user.address);
   assert.equal(
-    (await app.inject({ url: "/me", headers: { cookie: sessionCookie } })).json().user,
+    (await post("/auth/verify", { address: user.address, signature })).statusCode,
+    400,
+    "a signature works once",
+  );
+
+  const stranger = privateKeyToAccount(generatePrivateKey());
+  const strangerChallenge = await post("/auth/challenge", {
+    purpose: "login",
+    address: stranger.address,
+  });
+  const strangerSignature = await stranger.signMessage({
+    message: strangerChallenge.json().message,
+  });
+  assert.equal(
+    (await post("/auth/verify", { address: stranger.address, signature: strangerSignature }))
+      .statusCode,
+    404,
+  );
+
+  const registering = await registrationBody(app, "not_login", password);
+  assert.ok(registering.body);
+  assert.equal(
+    (
+      await post("/auth/verify", {
+        address: registering.account.address,
+        signature: registering.body.signature,
+      })
+    ).statusCode,
+    400,
+    "a register challenge cannot be used to sign in",
+  );
+
+  await post("/auth/challenge", { purpose: "login", address: user.address });
+  await db.query("UPDATE challenges SET expires_at = now() - interval '1 second'");
+  assert.equal((await post("/auth/verify", { address: user.address, signature })).statusCode, 400);
+});
+
+test("logout revokes the session; another user gets a different wallet", async () => {
+  await post("/auth/logout", {}, first.cookie);
+  assert.equal(
+    (await app.inject({ url: "/me", headers: { cookie: first.cookie } })).json().user,
     null,
   );
-  const second = await call("/auth/register", "second_user", password);
-  assert.equal(second.statusCode, 200, second.body);
-  assert.notEqual(second.json().user.address, address);
+  const second = await registerInBrowser(app, "second_user", password);
+  assert.notEqual(second.address, first.address);
 });
+
 test("local gas requires a session and only funds that account", async () => {
-  const signed = await call("/auth/login", "long_123", password);
-  const cookie = signed.cookies[0];
-  assert.ok(cookie);
+  const user = await registerInBrowser(app, "gas_user", password);
   const { publicClient } = await import("./chain.js");
   const originalBalance = publicClient.getBalance,
     originalRequest = publicClient.request;
@@ -168,24 +373,18 @@ test("local gas requires a session and only funds that account", async () => {
     return null;
   }) as typeof publicClient.request;
   try {
-    assert.equal((await app.inject({ method: "POST", url: "/wallet/local-gas" })).statusCode, 401);
-    const result = await app.inject({
-      method: "POST",
-      url: "/wallet/local-gas",
-      headers: { cookie: `${cookie.name}=${cookie.value}` },
-      payload: { address: "0x0000000000000000000000000000000000000002" },
-    });
+    assert.equal((await post("/wallet/local-gas", {})).statusCode, 401);
+    const result = await post(
+      "/wallet/local-gas",
+      { address: "0x0000000000000000000000000000000000000002" },
+      user.cookie,
+    );
     assert.equal(result.statusCode, 200, result.body);
-    assert.equal(String(params[0]).toLowerCase(), address);
+    assert.equal(String(params[0]).toLowerCase(), user.address.toLowerCase());
   } finally {
     publicClient.getBalance = originalBalance;
     publicClient.request = originalRequest;
   }
-});
-test("authentication attempts are rate limited", async () => {
-  let response;
-  for (let i = 0; i < 22; i++) response = await call("/auth/login", "invalid", "short");
-  assert.equal(response?.statusCode, 429);
 });
 
 test("shared HTTPS demo uses a secure same-origin session cookie", async () => {
@@ -197,12 +396,13 @@ test("shared HTTPS demo uses a secure same-origin session cookie", async () => {
     process.env.SERVE_WEB = "1";
     await shared.register(cookie);
     registerAuthRoutes(shared);
+    const { authKey } = await authKeyFor(app, "long_123", password);
     const result = await shared.inject({
       method: "POST",
       url: "/auth/login",
-      payload: { username: "long_123", password },
+      payload: { username: "long_123", authKey },
     });
-    assert.equal(result.statusCode, 200);
+    assert.equal(result.statusCode, 200, result.body);
     const session = result.cookies[0];
     assert.ok(session);
     assert.equal(session.secure, true);
@@ -223,66 +423,20 @@ test("shared HTTPS demo uses a secure same-origin session cookie", async () => {
   }
 });
 
-test("new passwords require English characters while existing Unicode passwords still sign in", async () => {
-  const english = Fastify();
-  await english.register(cookie);
-  english.setErrorHandler((error, _req, reply) =>
-    error instanceof ClientError
-      ? reply.code(error.statusCode).send({ error: error.message })
-      : reply.code(500).send({ error: "Unexpected error" }),
-  );
-  registerAuthRoutes(english);
-  const oldPassword = "Mật khẩu cũ 123!";
-  try {
-    const rejected = await english.inject({
-      method: "POST",
-      url: "/auth/register",
-      payload: { username: "english_only", password: oldPassword },
-    });
-    assert.equal(rejected.statusCode, 400);
-    assert.match(rejected.json().error, /English/);
-    assert.equal(
-      (await db.query("SELECT * FROM password_accounts WHERE username='english_only'")).rows.length,
-      0,
-    );
-    const { protectWallet } = await import("./passwords.js");
-    const key = ("0x" + "2".repeat(64)) as Hex;
-    const oldAddress = privateKeyToAccount(key).address.toLowerCase();
-    const saved = await protectWallet(oldPassword, key, oldAddress);
-    await db.query("INSERT INTO users(address,display_name) VALUES($1,$2)", [
-      oldAddress,
-      "older_user",
-    ]);
-    await db.query(
-      "INSERT INTO password_accounts(username,address,salt,password_hash,wallet_cipher,wallet_iv,wallet_tag) VALUES($1,$2,$3,$4,$5,$6,$7)",
-      [
-        "older_user",
-        oldAddress,
-        saved.salt,
-        saved.password_hash,
-        saved.wallet_cipher,
-        saved.wallet_iv,
-        saved.wallet_tag,
-      ],
-    );
-    const login = await english.inject({
+test("authentication attempts are rate limited", async () => {
+  let response;
+  for (let i = 0; i < 22; i++)
+    response = await app.inject({
       method: "POST",
       url: "/auth/login",
-      payload: { username: "older_user", password: oldPassword },
+      remoteAddress: "10.9.9.9",
+      payload: { username: "invalid" },
     });
-    assert.equal(login.statusCode, 200);
-    assert.equal(login.json().privateKey, key);
-    const session = login.cookies[0];
-    assert.ok(session);
-    const unlocked = await english.inject({
-      method: "POST",
-      url: "/auth/unlock",
-      headers: { cookie: `${session.name}=${session.value}` },
-      payload: { password: oldPassword },
-    });
-    assert.equal(unlocked.statusCode, 200);
-    assert.equal(unlocked.json().privateKey, key);
-  } finally {
-    await english.close();
-  }
+  assert.equal(response?.statusCode, 429);
+});
+
+test("no password, authKey or key ever reaches the log", () => {
+  const all = logged.join("\n");
+  assert.ok(logged.length > 0);
+  for (const secret of secrets) assert.ok(!all.includes(secret), "a secret was logged");
 });

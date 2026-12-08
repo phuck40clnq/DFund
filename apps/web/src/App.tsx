@@ -8,7 +8,8 @@ import { BrandMark } from "./components/BrandMark";
 import { FieldError } from "./components/FieldError";
 import { usernameIssue, passwordIssue, confirmationIssue } from "./credentialValidation";
 import type { Hex } from "viem";
-import { api, ApiError, json, type User } from "./api";
+import { api, ApiError, type User } from "./api";
+import { createAccount, signIn } from "./accountKeys";
 import { chain, type EvmWallet } from "./chain";
 import { Workspace } from "./Workspace";
 import "./App.css";
@@ -106,12 +107,12 @@ function App() {
     }
     setBusy(true);
     try {
-      const data = await api<{ user: User; privateKey: Hex }>(`/auth/${mode}`, {
-        method: "POST",
-        body: json({ username, password }),
-      });
+      const data =
+        mode === "register"
+          ? await createAccount(username, password)
+          : await signIn(username, password);
       cancelUnlock();
-      openSession(data.user, data.privateKey);
+      openSession(data.user, data.key);
       setPassword("");
       setConfirmation("");
       setTouched({ username: false, password: false, confirmation: false });
@@ -171,6 +172,7 @@ function App() {
         />
         {unlockRequest && (
           <UnlockWallet
+            user={session.user}
             onCancel={cancelUnlock}
             onUnlock={(key) => {
               if (pendingUnlock.current !== unlockRequest) return;
@@ -277,7 +279,13 @@ function App() {
         <small id="password-requirements">Password: 8-128 characters.</small>
         {error && <p role="alert">{error}</p>}
         <button className="primary" disabled={busy}>
-          {busy ? "Please wait..." : mode === "login" ? "Sign in" : "Create account"}
+          {busy
+            ? mode === "login"
+              ? "Unlocking wallet..."
+              : "Securing your wallet..."
+            : mode === "login"
+              ? "Sign in"
+              : "Create account"}
         </button>
         <button
           className="text-button"

@@ -15,6 +15,7 @@ const { registerAuthRoutes } = await import("./auth.js");
 const { registerOrganizationRoutes } = await import("./organizations.js");
 const { registerDraftRoutes } = await import("./drafts.js");
 const { registerRequestRoutes } = await import("./requests.js");
+const { registerInBrowser } = await import("./testAccounts.js");
 await initializeDatabase();
 const app = Fastify();
 await app.register(cookie);
@@ -76,14 +77,8 @@ function ok(response: Awaited<ReturnType<typeof request>>) {
 // Chain reads/deployment registration are controlled fixtures, not a live EVM run.
 test("password account to organization, saved draft, activation, funding request and outcome", async () => {
   for (const username of ["organizer", "approver", "requester", "unrelated"]) {
-    const result = await request(undefined, "POST", "/auth/register", {
-      username,
-      password: "Test passphrase 123!",
-    });
-    const data = ok(result);
-    const session = result.cookies[0];
-    assert.ok(session);
-    actors.push({ address: data.user.address, cookie: `${session.name}=${session.value}` });
+    const account = await registerInBrowser(app, username, "Test passphrase 123!");
+    actors.push({ address: account.address.toLowerCase(), cookie: account.cookie });
   }
   const [owner, council, member] = actors;
   assert.ok(owner && council && member);

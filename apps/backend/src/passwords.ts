@@ -1,4 +1,5 @@
 import {
+  createHash,
   scrypt,
   randomBytes,
   timingSafeEqual,
@@ -61,4 +62,47 @@ export async function unlockWallet(password: string, row: PasswordAccount | unde
     cipher.update(Buffer.from(row.wallet_cipher, "hex")),
     cipher.final(),
   ]).toString("utf8");
+}
+
+// ---------------------------------------------------------------- plan-1112 A2 (04-wallet-auth.md §2)
+// The browser runs scrypt and sends only `authKey`; the server keeps SHA-256 of its 32 bytes. The two
+// functions above keep their old meaning and now only serve the demo seed, whose manifest rows are raw.
+
+export type StoredAccount = {
+  address: string;
+  username: string;
+  salt: string;
+  password_hash: string;
+  hash_version: number;
+  wallet_cipher: string;
+  wallet_iv: string;
+  wallet_tag: string;
+  key_seen_by_server: boolean;
+};
+
+/** `password_hash` for an `authKey`: SHA-256 over the 32 bytes, not over the hex text. */
+export function authKeyHash(authKey: Buffer): string {
+  return createHash("sha256").update(authKey).digest("hex");
+}
+
+/** Constant-time check; unknown accounts and old-format rows always fail (§2.4 step 4). */
+export function verifyAuthKey(authKey: Buffer, row: StoredAccount | undefined): boolean {
+  const hashed = createHash("sha256").update(authKey).digest();
+  const stored =
+    row && row.hash_version === 2 && /^[0-9a-f]{64}$/.test(row.password_hash)
+      ? Buffer.from(row.password_hash, "hex")
+      : Buffer.alloc(32);
+  return timingSafeEqual(hashed, stored) && row?.hash_version === 2;
+}
+
+/** Salt for a username nobody has, the same on every call, so `/auth/salt` does not reveal it (§2.3 b). */
+export function fakeSalt(username: string): string {
+  return createHash("sha256").update(`dfund-fake-salt:${username}`, "utf8").digest("hex");
+}
+
+/** A lowercase hex field of exactly `length` characters. */
+export function hexField(value: unknown, length: number, name: string): string {
+  if (typeof value !== "string" || value.length !== length || !/^[0-9a-f]+$/.test(value))
+    throw new ClientError(`Invalid ${name}`);
+  return value;
 }

@@ -30,7 +30,7 @@ test("friendship requests require consent, stay private and allow only one relat
     const address = "0x" + String(index + 1).padStart(40, "0");
     await db.query("INSERT INTO users(address,display_name) VALUES($1,$2)", [address, username]);
     await db.query(
-      "INSERT INTO password_accounts(username,address,salt,password_hash,wallet_cipher,wallet_iv,wallet_tag) VALUES($1,$2,'','','','','')",
+      "INSERT INTO password_accounts(username,address,salt,password_hash,hash_version,wallet_cipher,wallet_iv,wallet_tag) VALUES($1,$2,'','',2,'','','')",
       [username, address],
     );
     await db.query(

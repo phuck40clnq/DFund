@@ -51,6 +51,13 @@ export async function initializeDatabase() {
   const schema = `
     CREATE TABLE IF NOT EXISTS users (address text PRIMARY KEY, display_name text NOT NULL);
     CREATE TABLE IF NOT EXISTS challenges (address text PRIMARY KEY, nonce text NOT NULL, expires_at timestamptz NOT NULL);
+    -- plan-1112 A2/A3 (04-wallet-auth.md §7.2): each challenge has one purpose and keeps the exact message.
+    ALTER TABLE challenges ADD COLUMN IF NOT EXISTS purpose text NOT NULL DEFAULT 'test-wallet';
+    ALTER TABLE challenges ADD COLUMN IF NOT EXISTS username text;
+    ALTER TABLE challenges ADD COLUMN IF NOT EXISTS message text;
+    ALTER TABLE challenges DROP CONSTRAINT IF EXISTS challenges_purpose_check;
+    ALTER TABLE challenges ADD CONSTRAINT challenges_purpose_check
+      CHECK (purpose IN ('test-wallet','register','login'));
     CREATE TABLE IF NOT EXISTS sessions (token_hash text PRIMARY KEY, address text NOT NULL REFERENCES users(address), expires_at timestamptz NOT NULL);
     ALTER TABLE sessions ADD COLUMN IF NOT EXISTS auth_provider text NOT NULL DEFAULT 'wallet';
     CREATE TABLE IF NOT EXISTS password_accounts (
@@ -58,6 +65,16 @@ export async function initializeDatabase() {
       salt text NOT NULL, password_hash text NOT NULL, wallet_cipher text NOT NULL,
       wallet_iv text NOT NULL, wallet_tag text NOT NULL
     );
+    -- plan-1112 A2 (04-wallet-auth.md §2.4): store SHA-256(authKey), never authKey itself. Version 1 rows
+    -- hold the raw value and are hashed exactly once; with no default left, every INSERT must say its version.
+    BEGIN;
+    ALTER TABLE password_accounts ADD COLUMN IF NOT EXISTS hash_version smallint NOT NULL DEFAULT 1;
+    ALTER TABLE password_accounts ADD COLUMN IF NOT EXISTS key_seen_by_server boolean NOT NULL DEFAULT true;
+    UPDATE password_accounts
+       SET password_hash = encode(sha256(decode(password_hash, 'hex')), 'hex'), hash_version = 2
+     WHERE hash_version = 1;
+    ALTER TABLE password_accounts ALTER COLUMN hash_version DROP DEFAULT;
+    COMMIT;
     CREATE TABLE IF NOT EXISTS friendships (
       id uuid PRIMARY KEY, sender text NOT NULL REFERENCES users(address),
       recipient text NOT NULL REFERENCES users(address),

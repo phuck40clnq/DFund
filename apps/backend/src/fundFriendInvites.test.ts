@@ -51,7 +51,7 @@ test("only the creator invites friends, and acceptance grants access to just the
   ] as const) {
     await db.query("INSERT INTO users(address,display_name) VALUES($1,$2)", [user, username]);
     await db.query(
-      "INSERT INTO password_accounts(username,address,salt,password_hash,wallet_cipher,wallet_iv,wallet_tag) VALUES($1,$2,'','','','','')",
+      "INSERT INTO password_accounts(username,address,salt,password_hash,hash_version,wallet_cipher,wallet_iv,wallet_tag) VALUES($1,$2,'','',2,'','','')",
       [username, user],
     );
     await db.query(
@@ -139,7 +139,7 @@ test("creator can invite accepted friends to a draft fund as approvers before ac
   ] as const) {
     await db.query("INSERT INTO users(address,display_name) VALUES($1,$2)", [user, username]);
     await db.query(
-      "INSERT INTO password_accounts(username,address,salt,password_hash,wallet_cipher,wallet_iv,wallet_tag) VALUES($1,$2,'','','','','')",
+      "INSERT INTO password_accounts(username,address,salt,password_hash,hash_version,wallet_cipher,wallet_iv,wallet_tag) VALUES($1,$2,'','',2,'','','')",
       [username, user],
     );
     await db.query(

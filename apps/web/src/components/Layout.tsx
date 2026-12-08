@@ -1,9 +1,10 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
 import { type User } from "../api";
 import { type EvmWallet } from "../chain";
 import { AddressDetails } from "../ui";
 import { BrandMark } from "./BrandMark";
+import { ExportKey } from "./ExportKey";
 import { WorkspaceIcon } from "./WorkspaceIcon";
 import { usePageTransition } from "../hooks";
 
@@ -22,6 +23,7 @@ export function Layout({
   const main = usePageTransition();
   const workspaceActive = pathname === "/" || /^\/(create|fund|draft|invite)(\/|$)/.test(pathname);
   const menu = useRef<HTMLDetailsElement>(null);
+  const [exporting, setExporting] = useState(false);
   useEffect(() => {
     if (menu.current) menu.current.open = false;
   }, [pathname, search]);
@@ -100,6 +102,18 @@ export function Layout({
             </summary>
             <div className="account-menu-panel">
               <AddressDetails value={wallet.address} label="Wallet" />
+              {user.keySeenByServer && <small>The server has seen this account&apos;s key.</small>}
+              {user.username && (
+                <button
+                  className="text-button"
+                  onClick={() => {
+                    if (menu.current) menu.current.open = false;
+                    setExporting(true);
+                  }}
+                >
+                  Export private key
+                </button>
+              )}
               <button
                 className="text-button"
                 onClick={() => {
@@ -116,6 +130,7 @@ export function Layout({
       <main className="page" ref={main}>
         {children}
       </main>
+      {exporting && <ExportKey user={user} onClose={() => setExporting(false)} />}
     </div>
   );
 }
