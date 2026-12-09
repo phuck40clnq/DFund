@@ -77,7 +77,7 @@ try {
     await page.$$eval(".workspace-sidebar nav a", (links) =>
       links.map((link) => link.textContent.trim()),
     ),
-    ["Workspace", "Organizations", "Friends", "My tasks", "Verify"],
+    ["Workspace", "Organizations", "Friends", "My tasks", "Verify", "Notifications"],
   );
   assert.equal(await page.$eval(".account-menu", (menu) => menu.open), false);
   await page.click(".account-menu > summary");
