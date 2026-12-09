@@ -2,7 +2,7 @@
 
 | Thuộc tính | Giá trị |
 |---|---|
-| Trạng thái | Bản nháp. Chỗ nối (§3, §4, §7, §8, §9) PHẢI chốt trước khi luồng S1, S3, S4 bắt đầu, và **khóa ABI tối thứ Ba 8/12** ([07](07-plan.md)). Sau mốc đó, đổi chỗ nối cần cả hai thành viên đồng ý |
+| Trạng thái | O1–O16 **ĐÃ CHỐT** ngày 8/12/2026 ([README](README.md) §5). Chỗ nối (§3, §4, §7, §8, §9) khóa ở **Mốc 2** (khóa ABI): mốc theo điều kiện, không có ngày (D14; [07](07-plan.md) §1). Sau Mốc 2, đổi chỗ nối cần cả hai thành viên đồng ý |
 | Điểm đã chốt dùng ở đây | O2 (§6), O3 (§1), O4 (§7.8), O6 (§2), O7 (§7.6), O15 (§5.1) |
 | Liên quan | [02 Luật nghiệp vụ](02-rules.md) (luật `R-`), [05 App](05-app.md) (máy chủ, giao diện), [06 Bảng chỗ lệch](06-gap.md) §3 (so với `main`), [07 Kế hoạch](07-plan.md) (ai làm) |
 | Nguồn trên `main` | `main:docs/onchain/30-contract-spec.md`, `31-state-machines.md`, `32-share-accounting.md`, `33-events-and-errors.md`, `34-invariants.md` |

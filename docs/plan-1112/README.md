@@ -96,7 +96,7 @@ Hai mẫu chỉ là **cài đặt sẵn** trên cùng một két mới tên `Sha
 1. **Quỹ CLB cũ đã có trên chuỗi luôn dùng được, không cần bật gì.** Sáu quỹ mẫu và các quỹ CLB khác trong ảnh chụp Anvil chạy mã `CommunityTreasury` cũ. Máy chủ và giao diện PHẢI tiếp tục đọc, góp, bỏ phiếu, thực thi trên các quỹ này như hôm nay. Vì vậy máy chủ nhận **hai xưởng**: xưởng mới `SharedFundFactory` và xưởng cũ `TreasuryFactory`.
 2. **Tạo quỹ mới theo kiểu cũ chỉ khi bật chế độ phao.** Mặc định, mọi quỹ mới của **cả hai mẫu** tạo bằng `SharedFundFactory` (D11). Khi bật chế độ phao, màn hình tạo quỹ dùng lại xưởng cũ và luồng CLB cũ, đúng như code hôm nay.
    - Cách bật: một biến cấu hình máy chủ. Tên biến, giá trị và cách `/config` trả địa chỉ xưởng: [05 App](05-app.md).
-   - Khi nào bật: mốc khóa code tối thứ Năm. Nếu kịch bản demo trên `SharedFund` không chạy trọn **hai lần liên tiếp** không lỗi thì bật phao và tập demo bằng luồng CLB cũ. Tiêu chí chi tiết: [07 Kế hoạch](07-plan.md).
+   - Khi nào bật: quyết ở Mốc 5, khóa code thứ Hai 14/12, 21:00 (D8, [07](07-plan.md) §1). Nếu kịch bản demo trên `SharedFund` không chạy trọn **hai lần liên tiếp** không lỗi thì bật phao và tập demo bằng luồng CLB cũ. Tiêu chí chi tiết: [07 Kế hoạch](07-plan.md).
    - Trong lúc demo: nếu một bước trên `SharedFund` hỏng, chuyển sang một quỹ CLB cũ đã chuẩn bị sẵn (lớp 1), không cần khởi động lại.
 
 ---
@@ -111,7 +111,7 @@ Người giữ thiết kế chốt O1–O16 ngày 8/12/2026. Người giữ code
 | O2 | Giải thể quỹ thì tiền trong ngăn chung (tiền ủng hộ) đi đâu? | **Phương án (a):** đề xuất giải thể **ghi rõ một người nhận ngăn chung**. Mọi người bỏ phiếu trên đúng người nhận đó, và người ủng hộ thấy trước khi tiền đi. Thành viên chỉ nhận lại phần vốn góp. Phương án (b), "chỉ giải thể khi ngăn chung bằng 0", chỉ còn là một mục trong danh sách cắt ([07](07-plan.md) §6.1). Bỏ phương án (c) | [03](03-contract.md) §6 |
 | O3 | Làm két mới hay sửa két cũ? | **Két mới `SharedFund`** đặt cạnh két cũ. Sửa két cũ tốn thêm khoảng 0,5–1 ngày công và mất phao | [03](03-contract.md) §1 |
 | O4 | Có giữ relayer (máy chủ gửi hộ phiếu bằng khóa riêng) không? | Két mới **không có** `voteBySig`, máy chủ không gửi hộ phiếu cho `SharedFund`. Relayer chỉ còn cho quỹ CLB cũ (phao). Khóa in tiền thử giữ nguyên. Ngoại lệ phải nói thật: ở chế độ chia sẻ demo, máy chủ chuyển tiếp mọi giao dịch đã ký qua `/rpc`, nên giữ lại hoặc làm chậm được giao dịch (R-L7) | [02](02-rules.md) R-74, R-L7; [06](06-gap.md) GAP-19 |
-| O5 | Tài khoản và dữ liệu mẫu cũ khi làm A2 | **Làm mới hoàn toàn, không giữ chuỗi và CSDL cũ.** Sao lưu `.demo/`, chạy `pnpm demo:reset`, rồi `pnpm demo`. Chuỗi và CSDL luôn reset cùng nhau; không tạo CSDL mới chạy cạnh chuỗi cũ. `SharedFundFactory` triển khai cùng lượt với tUSD và `TreasuryFactory`, nên phao vẫn còn. Không chuyển dữ liệu tài khoản cũ. Sau reset, tài khoản mẫu do script seed tạo; mật khẩu của chúng nằm trong `.demo/seed/` | [05](05-app.md) §2.2; [07](07-plan.md) §2.3; [04](04-wallet-auth.md) §11 |
+| O5 | Tài khoản và dữ liệu mẫu cũ khi làm A2 | **Làm mới hoàn toàn, không giữ chuỗi và CSDL cũ.** Sao lưu `.demo/` vào `.demo/backups/<ngày-giờ>/` và giữ bản sao lưu tới sau buổi demo 15/12 ([07](07-plan.md) §6), chạy `pnpm demo:reset`, rồi `pnpm demo`. Chuỗi và CSDL luôn reset cùng nhau; không tạo CSDL mới chạy cạnh chuỗi cũ. `SharedFundFactory` triển khai cùng lượt với tUSD và `TreasuryFactory`, nên phao vẫn còn. Không chuyển dữ liệu tài khoản cũ. Sau reset, tài khoản mẫu do script seed tạo; mật khẩu của chúng nằm trong `.demo/seed/` | [05](05-app.md) §2.2; [07](07-plan.md) §2.3; [04](04-wallet-auth.md) §11 |
 | O6 | Giá trị thời gian chờ, hạn thực thi, mẫu chính sách | Bỏ lựa chọn "không chờ". Thời gian chờ từ 60 giây tới 14 ngày. Quỹ demo dùng 1–2 phút. Hạn thực thi cố định 7 ngày | [02](02-rules.md) R-40, R-44; [03](03-contract.md) §2 |
 | O7 | "Ai cũng thực thi được" là bất kỳ địa chỉ nào, hay chỉ thành viên? | **Bất kỳ địa chỉ nào**, kể cả người nhận tiền (giống BR-54 trên `main`). Không có bot hay job tự thực thi, vì máy chủ không gửi giao dịch tiền (R-74). Khi đề xuất sẵn sàng, ai mở trang cũng thấy nút "Thực thi", kèm thông báo N-04 (O16) | [02](02-rules.md) R-43 |
 | O8 | Đổi thành viên khi đang có đề xuất mở | Giữ cách của code hôm nay (khớp BR-16 trên `main`): mọi thay đổi thành viên hoặc luật, **kể cả một người tự rời quỹ** và giải thể, làm mọi đề xuất chưa kết thúc thành "Bị thay thế". Cách "chỉ hủy đề xuất mà người rời đã bỏ phiếu" để sau 15/12 (§6) | [02](02-rules.md) R-12 |
@@ -120,11 +120,11 @@ Người giữ thiết kế chốt O1–O16 ngày 8/12/2026. Người giữ code
 | O11 | Lừa đảo bằng nick ảo: cả ban duyệt CLB là nick của một người | DFund **không chặn được**. Tới 15/12: hộp xác nhận trước khi ủng hộ (tầng 1); cảnh báo khi người nhận khoản chi là người duyệt (tầng 2); câu trả lời trung thực trong kịch bản demo | [02](02-rules.md) R-72, R-73; [08](08-demo.md) |
 | O12 | Có cho tạo tài khoản DFund chỉ bằng MetaMask, không có mật khẩu? | **Không làm trong tầng 1.** Đăng nhập bằng chữ ký (A3) và kết nối MetaMask (A5) ở tầng 2. Tài khoản chỉ dùng MetaMask (A6) cũng ở tầng 2, vì không cần dịch vụ hay khóa mới; làm cuối và bị cắt đầu tiên. Xuất chìa sang MetaMask (A4) ở tầng 1 | [04](04-wallet-auth.md) §8.3; [02](02-rules.md) R-69 |
 | O13 | Danh sách **loại quỹ** theo chủ đề (mục đích + giao diện, không đổi luật tiền) | 8 loại. Mẫu Nhóm bạn: Nhóm bạn, Du lịch, Sinh hoạt chung. Mẫu CLB: Cộng đồng/CLB, Từ thiện, Môi trường (giao diện "garden"), Học tập/Học bổng, Sáng kiến/Dự án. Lưu ở máy chủ, không lên chuỗi, không nằm trên đường găng | [01](01-product.md) §4; [02](02-rules.md) R-77, R-78; [05](05-app.md) |
-| O14 | Mức chính sách chọn sẵn trên màn hình tạo quỹ | Cả hai mẫu chọn sẵn **"Cân bằng"**; người tạo đổi được sang "Đơn giản" hoặc "Chặt". Chỉ trên chuỗi cục bộ (chain 31337) có thêm "Demo: chờ 2 phút" = mức của mẫu với thời gian chờ 120 giây. Không đổi két: ba mức chỉ là cài đặt sẵn ở giao diện. Muốn đổi luật sau khi tạo quỹ thì tạo đề xuất đổi chính sách (`SetPolicy`) để mọi người bỏ phiếu | [05](05-app.md) SC-02; [03](03-contract.md) §2.3 |
+| O14 | Mức chính sách chọn sẵn trên màn hình tạo quỹ | **Sửa ngày 9/12/2026** theo góp ý của người giữ code demo: mẫu Nhóm bạn chọn sẵn **"Đơn giản"**, mẫu CLB chọn sẵn **"Cân bằng"**. Lý do: với "Cân bằng", quỹ Nhóm bạn 3 người chờ 86.400 giây (1 ngày) cho mỗi khoản chi, và 1 người phủ quyết là chặn được. Mức tính theo số thành viên thật của quỹ ([05](05-app.md) SC-02). Người tạo đổi được sang mức khác. Chỉ trên chuỗi cục bộ (chain 31337) có thêm "Demo: chờ 2 phút" = mức của mẫu với thời gian chờ 120 giây. Không đổi két: ba mức chỉ là cài đặt sẵn ở giao diện. Muốn đổi luật sau khi tạo quỹ thì tạo đề xuất đổi chính sách (`SetPolicy`) để mọi người bỏ phiếu | [05](05-app.md) SC-02; [03](03-contract.md) §2.3 |
 | O15 | Quỹ có tiền ủng hộ thì khoản chi trừ vào ngăn nào? | **Ngăn chung trước**: ngăn vốn chỉ mất phần vượt quá ngăn chung, chia theo đơn vị sở hữu. Ví dụ Nhóm bạn: A, B, C góp 100; D ủng hộ 300; chi bữa ăn 300: không ai mất tiền góp. Cách này khác BR-23 trên `main` (trừ theo tỷ lệ hai ngăn), ghi ở [06](06-gap.md) GAP-28 | [02](02-rules.md) R-23, §10.1, §10.6; [03](03-contract.md) §5.1 |
 | O16 | Thông báo trong app | **Chuông thông báo trong app** cho 4 việc, theo `main:docs/offchain/45-notifications.md` §3: N-01 đề xuất mới, N-03 đủ phiếu và bắt đầu chờ, N-04 sẵn sàng thực thi, N-08 có người rời quỹ. Chỉ trong app: không email, không dịch vụ hay khóa mới. Dùng lại bảng `notifications` của M2. N-04 tính lúc người dùng mở danh sách, không có job hẹn giờ. Đồng hồ đếm ngược và N-04 tính theo giờ thật so với `executableAt` đọc từ két | [02](02-rules.md) R-80…R-82; [05](05-app.md) §3.2, SC-14; [06](06-gap.md) GAP-22 |
 
-**Đã chốt:** thứ Ba 8/12/2026, trước khi bắt đầu code. Không còn nhánh "nếu chốt khác" trong bộ tài liệu.
+**Đã chốt:** thứ Ba 8/12/2026, trước khi bắt đầu code. Không còn nhánh "nếu chốt khác" trong bộ tài liệu. O14 sửa ngày 9/12/2026 (bảng trên). Câu hỏi chưa chốt: §9.
 
 ---
 
@@ -186,6 +186,7 @@ Mã **không có gạch nối** và mã `R-`, `T-`, `GAP-`, `SC-` thuộc riêng
 |---|---|---|
 | D1–D14 | Quyết định đã có | §3 trang này |
 | O1–O16 | Điểm đã chốt | §5 trang này |
+| O17 | Câu hỏi còn mở | §9 trang này |
 | K, A, B, M, L | Tính năng két, ví, blockchain khác, tính năng nhỏ, loại quỹ | §6 trang này |
 | F1–F26 | Sự thật đã kiểm trong code `demo` | [06](06-gap.md) |
 | R-NN | Luật nghiệp vụ tới 15/12 | [02](02-rules.md) |
@@ -205,7 +206,17 @@ Mã **không có gạch nối** và mã `R-`, `T-`, `GAP-`, `SC-` thuộc riêng
 
 | File | Trạng thái |
 |---|---|
-| Mọi file `.md` | Vòng 1–4 xong ngày 7/12. Cập nhật ngày 8/12 theo O1–O16 ĐÃ CHỐT, ba tầng và lịch tới 15/12 |
+| Mọi file `.md` | Vòng 1–4 xong ngày 7/12. Cập nhật ngày 8/12 theo O1–O16 ĐÃ CHỐT, ba tầng và lịch tới 15/12. Cập nhật ngày 9/12 theo các quyết định ngày 9/12 (O14 sửa, O17 mở) và phản hồi của người giữ code demo. Trạng thái tuần: [07](07-plan.md) §10 |
 | `index.html` | Dựng lại tự động từ Markdown ngày 8/12. Sửa Markdown sau ngày này thì HTML có thể cũ |
 | `seams.html` | Cập nhật ngày 8/12: O15 chỉ còn phương án (b) |
 | [decisions.html](decisions.html) | Mới ngày 8/12: trang để người giữ code demo đọc và trả lời trước Mốc 1 |
+
+---
+
+## 9. Câu hỏi còn mở
+
+Câu hỏi ở đây **chưa chốt**. Session AI không tự quyết; người điều phối chốt, rồi chuyển câu hỏi sang §5.
+
+| Mã | Câu hỏi | Phải chốt trước | Các lựa chọn | Chi tiết |
+|---|---|---|---|---|
+| O17 | Với link chia sẻ demo (`pnpm demo:share`), khán giả **chỉ xem màn chiếu**, hay **được tự đăng ký** trên máy mình? | Mốc 5: thứ Hai 14/12/2026, 21:00 ([07](07-plan.md) §1) | (a) Khán giả chỉ xem màn chiếu, không tự đăng ký. (b) Cho tự đăng ký, sau khi đã thử trước bằng vài máy qua cổng chuyển tiếp để biết máy chủ thấy một IP hay nhiều IP. Lý do phải chọn: giới hạn tần suất tính theo IP, 20 lần mỗi 60 giây; qua cổng chuyển tiếp, cả phòng có thể chung một IP, nên chung 20 lần đăng ký, đăng nhập, mở khóa mỗi phút. Lần thứ 21 nhận 429 | [04](04-wallet-auth.md) §12 mục 7; [08](08-demo.md) §1 (buổi chính không dùng chế độ chia sẻ); [02](02-rules.md) R-L7 |

@@ -231,6 +231,7 @@ Theo [README](README.md) §6. Mỗi mục một câu vì sao.
 | Rút một phần mà vẫn ở lại | Đổi cách tính phần sở hữu trong két; D13 đã chọn không làm |
 | Chi cho nhiều người nhận một lúc (K7) | Đổi cách lưu đề xuất trong két |
 | Rời quỹ chỉ hủy đề xuất mà người rời đã bỏ phiếu (O8) | Tiền đổi khi có người rời: 4 người góp 100, khoản chi 200 thì mỗi người gánh 50. D rời mang 100 đi; khoản 200 vẫn chạy thì 3 người còn lại mỗi người gánh khoảng 67. Phải đổi két, trên luồng gấp nhất |
+| Đề xuất thay ví không bị thay thế bởi thay đổi khác (O8) | Thay ví chờ ít nhất 3 ngày (R-13). Trong 3 ngày đó, chỉ cần một người rời quỹ, hoặc một thay đổi thành viên hay luật khác được thực thi, là đề xuất thay ví bị thay thế (R-12) và phải làm lại từ đầu. Ở quỹ có nhiều thay đổi, người mất chìa có thể khó lấy lại ghế. Góp ý của người giữ code demo ngày 8/12. Phải đổi két |
 | Xác minh tổ chức (KYC) | Cần quy trình và đối tác bên ngoài |
 | Chạy cả app trên Base Sepolia, trả gas hộ | Cần khóa phát tiền thử, máy chủ công khai và dịch vụ trả gas. Tới 15/12 chỉ đưa két lên Base Sepolia và tạo một quỹ mẫu (B1, tầng 2) |
 | Tiền thật, mainnet | Chỉ sau khi qua cổng `main:docs/operations/72-mainnet-gate.md` |

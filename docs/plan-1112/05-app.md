@@ -514,6 +514,7 @@ Ba cách dùng bắt buộc:
 ## 6. Màn hình
 
 **Luật chung cho mọi màn hình:**
+- **Chữ giao diện (quyết định ngày 9/12/2026):** toàn bộ chữ trên giao diện PHẢI là tiếng Anh. Câu tiếng Việt trong ngoặc kép ở mọi file của bộ tài liệu này, kể cả thông điệp lỗi ở [03](03-contract.md) §9, là **nghĩa** của chữ giao diện; chữ hiện thật là câu tiếng Anh tương ứng trong code. Ví dụ: ô đánh dấu R-72 hiện "I understand: a donation is a gift and cannot be taken back. DFund does not verify who runs this fund." (`apps/web/src/pages/SharedFund.tsx:59`). Lệch với `main`: [06](06-gap.md) GAP-29.
 - Nhận ra loại két theo §2.6 khi mở quỹ.
 - Ánh xạ trạng thái theo §5.4.
 - Mọi giao dịch: mô phỏng trước khi xin chữ ký (`main:docs/offchain/47` W-02). Chỉ báo thành công khi biên nhận có `status = 1` (W-04).
@@ -552,7 +553,9 @@ Ba cách dùng bắt buộc:
   1. Chọn **loại quỹ** (8 thẻ chọn, mỗi thẻ có hình, tên, mô tả một câu; §4.2).
   2. **Câu hỏi chọn mẫu** (R-03): "Tiền bỏ vào còn là của người bỏ, hay cho hẳn?". Đáp án đánh dấu sẵn theo mẫu gợi ý của loại; người tạo đổi được. Phao bật: ẩn bước này (§2.7).
   3. Tên (1–80 byte UTF-8; máy chủ kiểm ở `drafts.ts:124–171`), mô tả (2–500 ký tự), thành viên (2–20, R-04).
-  4. **Chính sách gợi ý** ([03](03-contract.md) §2.3). **ĐÃ CHỐT O14:** cả hai mẫu chọn sẵn "Cân bằng"; người tạo đổi được sang "Đơn giản" hoặc "Chặt". Muốn đổi luật **sau khi** tạo quỹ thì tạo đề xuất đổi chính sách (`SetPolicy`) để mọi người bỏ phiếu; màn hình tạo quỹ ghi câu này dưới ô chọn mức. Trên chuỗi cục bộ (chain 31337) có thêm lựa chọn "Demo: chờ 2 phút" = mức của mẫu với `timelock = 120`.
+  4. **Chính sách gợi ý** ([03](03-contract.md) §2.3). **O14, sửa ngày 9/12/2026** ([README](README.md) §5): mẫu Nhóm bạn chọn sẵn "Đơn giản"; mẫu CLB chọn sẵn "Cân bằng". Người tạo đổi được sang mức khác. Muốn đổi luật **sau khi** tạo quỹ thì tạo đề xuất đổi chính sách (`SetPolicy`) để mọi người bỏ phiếu; màn hình tạo quỹ ghi câu này dưới ô chọn mức. Trên chuỗi cục bộ (chain 31337) có thêm lựa chọn "Demo: chờ 2 phút" = mức chọn sẵn của mẫu với `timelock = 120`.
+     - Mọi mức PHẢI tính theo **số thành viên thật** `N`: số địa chỉ trong `members` gửi cho `createFund` lúc triển khai. KHÔNG ĐƯỢC tính theo một số cố định.
+     - Ví dụ CLB, ban 5 người, mức "Cân bằng": `largeThreshold = min(5, max(3, ⌈10/3⌉)) = 4`; `vetoThreshold = max(1, ⌈5/3⌉) = 2`. Tính nhầm với `N = 2` thì ra 2 và 1.
   5. Ngưỡng duyệt `M` trong `⌊N/2⌋ + 1 … N` (R-05).
 - **Kiểm ở giao diện trước khi gửi:** `60 ≤ timelock ≤ 1.209.600` với quỹ `SharedFund`, vì két từ chối `timelock < 60` ([03](03-contract.md) §2.3). Hôm nay bản nháp mặc định `timelock = 0` (`apps/backend/src/drafts.ts:51`); với `SharedFund`, máy chủ cũng PHẢI từ chối `timelock < 60` khi phao tắt.
 - **Nguồn:** API `POST /drafts` (thêm `template`, `theme`), `GET /config` (`factoryAddress`).
@@ -564,7 +567,10 @@ Ba cách dùng bắt buộc:
 
 - **Mục đích:** một chỗ thấy tiền, phần của mình, việc cần làm, mục tiêu và ai đã góp.
 - **Đầu trang:** hình loại quỹ, `ThemePill`, tên quỹ (đọc từ két), mô tả (API). Câu mẫu: "Nhóm bạn: tiền góp vẫn là của từng người" hoặc "CLB: tiền ủng hộ là cho hẳn".
-- **Hai ngăn** (chuỗi): "Vốn thành viên" = `memberCapital()`; "Ngăn chung (tiền ủng hộ)" = `commonPool()`; tổng = số dư tUSD của két. Kèm một câu giải thích R-21, R-24.
+- **Hai ngăn** (chuỗi): "Vốn thành viên" = `memberCapital()`; "Ngăn chung (tiền ủng hộ)" = `commonPool()`; tổng = số dư tUSD của két.
+  - **Quyết định ngày 9/12/2026:** ngay dưới tiêu đề "Money in the fund" (`apps/web/src/pages/SharedFund.tsx:404`), trang quỹ `SharedFund` PHẢI có câu giải thích hai ngăn.
+  - Câu PHẢI nói đủ hai ý: (1) vốn thành viên là tiền góp, vẫn là của người góp, rời quỹ thì mang phần mình đi (R-24); (2) ngăn chung là tiền ủng hộ, cho hẳn, không ai mang đi khi rời quỹ (R-21).
+  - Ví dụ câu tiếng Anh: "Member capital is what members contributed: it is still theirs, and each member takes their share when they leave. The common pool holds donations: they are gifts and stay in the fund."
 - **Phần của bạn** (chuỗi, chỉ khi là thành viên): "Nếu rời quỹ bây giờ, bạn nhận" = `previewExit(ví)` (R-65, B5). KHÔNG tự tính.
 - **Ai đã góp, ai chưa** (M2; mức theo O1). Danh sách thành viên đọc `members()`. Số đã góp đọc `contributedBy(thành viên)` từ chuỗi (R-71). Tên hiển thị lấy từ API (`GET /funds/:address/members`, `drafts.ts:433`). Mỗi người có `contributedBy = 0` có nút "Nhắc":
   - vô hiệu khi `nextAllowedAt` (từ `GET /funds/:address/reminders/mine`) còn ở tương lai, kèm câu "Nhắc lại được sau 14:05";
@@ -579,7 +585,9 @@ Ba cách dùng bắt buộc:
   - `ProposalApproved`: "Đề xuất #3 đủ phiếu, chờ tới 15:02";
   - `FundClosed`: "Quỹ đã giải thể; 300 tUSD ngăn chung chuyển cho {người nhận}".
 - **Kiểm chứng:** xem SC-13.
-- **Người ngoài quỹ** (đã đăng nhập, không là thành viên): mở được trang bằng link, vì route có sẵn (`Workspace.tsx:48`) và số dư, đề xuất đọc từ chuỗi. Thấy nút "Ủng hộ" (SC-05) và nút "Thực thi" (SC-08). **Không** thấy tab lịch sử, yêu cầu chi và tên thành viên: hôm nay các API này trả 403 nếu người gọi không là thành viên quỹ, thành viên cộng đồng của quỹ, hay thành viên trên chuỗi (`apps/backend/src/helpers.ts:30–58`; dùng ở `indexer.ts:178`, `drafts.ts:434`, `requests.ts:74`). Tới 15/12 giữ nguyên; giao diện ẩn các tab này với người ngoài thay vì hiện lỗi. Mở lịch sử cho người ngoài: tầng 2 ([07](07-plan.md) §4.2).
+- **Người ngoài quỹ** (đã đăng nhập, không là thành viên): mở được trang bằng link, vì route có sẵn (`Workspace.tsx:48`) và số dư, đề xuất đọc từ chuỗi. Thấy nút "Ủng hộ" (SC-05) và nút "Thực thi" (SC-08).
+  - **Quyết định ngày 9/12/2026:** với quỹ `SharedFund`, **ai đã đăng nhập cũng xem được tab lịch sử**. `GET /funds/:address/history` chỉ đòi đăng nhập khi `drafts.fund_kind = 'shared'` (`apps/backend/src/indexer.ts:185–200`). Đây là việc tầng 2 "lịch sử cho người ngoài" ([07](07-plan.md) §4.2). Quỹ cũ: lịch sử vẫn chỉ cho thành viên.
+  - Người ngoài vẫn **không** thấy tab yêu cầu chi và tên thành viên: các API này trả 403 nếu người gọi không là thành viên quỹ, thành viên cộng đồng của quỹ, hay thành viên trên chuỗi (`requireFundMember`, `apps/backend/src/helpers.ts:30–71`; dùng ở `drafts.ts:490`, `requests.ts:50`). Giao diện ẩn các tab này với người ngoài thay vì hiện lỗi.
 - **Luật:** R-20–R-27, R-43, R-50, R-65, R-70, R-71, R-72, R-75.
 - **Quỹ cũ:** không có hai ngăn, `previewExit`, M1, nút "Nhắc", "Ủng hộ". Giữ các khối hiện có, kể cả phần ước tính hoàn tiền bằng `readShare` (`apps/web/src/chain.ts:330`, `Fund.tsx:217–220`).
 
