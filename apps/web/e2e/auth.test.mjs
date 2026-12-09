@@ -91,6 +91,7 @@ try {
   await page.goto(new URL("/?view=tasks", BASE).href);
   await page.waitForFunction(() => location.pathname === "/tasks");
   await page.click('.workspace-sidebar nav a[href="/"]');
+  await page.waitForFunction(() => document.querySelector("main h1")?.textContent === "Workspace");
   await page.click('a[href="/create"]');
   await page.waitForFunction(
     () => document.querySelector("main h1")?.textContent === "Create a fund",
