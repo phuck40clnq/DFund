@@ -18,6 +18,7 @@ contract SharedFundTest is SharedFundBase {
 
     // ------------------------------------------------------------ factory, constructor (T-01…T-08, T-42)
 
+    /// T-42 (reads, version; fund address and PolicyChanged in test_T42_createFundEmitsAndReadsBack), T-08.
     function test_factoryCreatesFund() public {
         address[] memory members_ = _list(A, B, C);
         vm.expectEmit(false, true, false, true);
@@ -38,6 +39,7 @@ contract SharedFundTest is SharedFundBase {
         factory.fundAt(2);
     }
 
+    /// T-01, T-02.
     function test_factoryRejectsBadConfig() public {
         vm.expectRevert(SharedFundFactory.InvalidConfig.selector);
         new SharedFundFactory(IERC20(address(0)));
@@ -46,6 +48,7 @@ contract SharedFundTest is SharedFundBase {
         factory.createFund("Fund", _list(A, B), 2, VOTING, _simple());
     }
 
+    /// T-03, T-04, T-05, T-06, T-07.
     function test_constructorValidation() public {
         _expectCreateRevert("", _list(A, B), 2, VOTING, _simple(), SharedFund.InvalidName.selector);
         _expectCreateRevert(string(new bytes(81)), _list(A, B), 2, VOTING, _simple(), SharedFund.InvalidName.selector);
@@ -93,6 +96,7 @@ contract SharedFundTest is SharedFundBase {
 
     // ------------------------------------------------------------ money in (T-09, T-10, T-41, T-43, T-44)
 
+    /// T-09, T-10, T-41.
     function test_moneyInErrors() public {
         usd.mint(outsider, 100);
         vm.startPrank(outsider);
@@ -110,6 +114,7 @@ contract SharedFundTest is SharedFundBase {
         fund.contribute(100);
     }
 
+    /// T-43, T-44.
     function test_donationsAndDirectTransfersGoToCommonPool() public {
         _contribute(fund, A, 100);
         _wallet(fund, outsider, 50);
@@ -127,6 +132,7 @@ contract SharedFundTest is SharedFundBase {
         assertEq(fund.previewExit(B), 0);
     }
 
+    /// T-15, T-16.
     function test_leaveErrors() public {
         vm.prank(outsider);
         vm.expectRevert(SharedFund.NotMember.selector);
@@ -141,6 +147,7 @@ contract SharedFundTest is SharedFundBase {
 
     // ------------------------------------------------------------ proposal validation (T-17…T-28)
 
+    /// T-17, T-18, T-19, T-20, T-21, T-24, T-25, T-26, T-27, T-28; part of T-22 and T-23.
     function test_createProposalErrors() public {
         _expectProposeRevert(outsider, SharedFund.Kind.Spend, payee, 1, "x", SharedFund.NotMember.selector);
         _expectProposeRevert(A, SharedFund.Kind.Spend, payee, 1, "", SharedFund.InvalidDescription.selector);
@@ -209,6 +216,7 @@ contract SharedFundTest is SharedFundBase {
 
     // ------------------------------------------------------------ voting and execution (T-29…T-39, T-45…T-49)
 
+    /// Part of T-29 (all entry points: test_T29_unknownProposal).
     function test_unknownProposal() public {
         vm.expectRevert(SharedFund.UnknownProposal.selector);
         fund.state(0);
@@ -221,6 +229,7 @@ contract SharedFundTest is SharedFundBase {
         fund.execute(0);
     }
 
+    /// T-45; part of T-30 (vote), T-31 (Timelocked), T-32 (change of mind), T-38 (second time).
     function test_spendLifecycleAnyoneExecutes() public {
         _contribute(fund, A, 600);
         uint256 id = _propose(fund, A, SharedFund.Kind.Spend, payee, 300);
@@ -256,6 +265,7 @@ contract SharedFundTest is SharedFundBase {
         fund.execute(id);
     }
 
+    /// T-48.
     function test_recipientCanExecute() public {
         _contribute(fund, A, 100);
         uint256 id = _propose(fund, A, SharedFund.Kind.Spend, payee, 100);
@@ -267,6 +277,7 @@ contract SharedFundTest is SharedFundBase {
         assertEq(usd.balanceOf(payee), 100);
     }
 
+    /// T-46.
     function test_rejection() public {
         uint256 id = _propose(fund, A, SharedFund.Kind.Spend, payee, 1);
         _vote(fund, id, B, false);
@@ -276,6 +287,7 @@ contract SharedFundTest is SharedFundBase {
         assertEq(uint8(_state(fund, id)), uint8(SharedFund.State.Rejected));
     }
 
+    /// T-36.
     function test_cancel() public {
         uint256 id = _propose(fund, A, SharedFund.Kind.Spend, payee, 1);
         vm.prank(B);
@@ -291,6 +303,7 @@ contract SharedFundTest is SharedFundBase {
         fund.cancel(id);
     }
 
+    /// T-49, T-33, T-35; part of T-34 (Active).
     function test_vetoByEnoughMembersIncludingApprover() public {
         SharedFund guarded = _make(_five(), 3, _policy(0, 0, WAIT, 2));
         _contribute(guarded, A, 100);
@@ -323,6 +336,7 @@ contract SharedFundTest is SharedFundBase {
         fund.veto(other);
     }
 
+    /// T-39, INV-05.
     function test_insufficientBalanceCanRetry() public {
         _contribute(fund, A, 400);
         uint256 id = _propose(fund, A, SharedFund.Kind.Spend, payee, 500);
@@ -340,6 +354,7 @@ contract SharedFundTest is SharedFundBase {
 
     // ------------------------------------------------------------ members (T-50…T-57)
 
+    /// T-52.
     function test_leaveSupersedesOpenProposals() public {
         SharedFund five = _make(_five(), 3, _simple());
         _contribute(five, D, 200);
@@ -361,6 +376,7 @@ contract SharedFundTest is SharedFundBase {
         five.execute(id);
     }
 
+    /// T-53.
     function test_removedMemberIsPaid() public {
         _contribute(fund, C, 250);
         uint256 expected = fund.previewExit(C);
@@ -373,6 +389,7 @@ contract SharedFundTest is SharedFundBase {
         assertEq(fund.memberCount(), 2);
     }
 
+    /// T-54 (values; events in test_T54_thresholdChangedFollowsMemberCount).
     function test_thresholdFollowsMemberCount() public {
         _pass(fund, SharedFund.Kind.AddMember, D, 0, _list(A, B));
         assertEq(fund.memberCount(), 4);
@@ -384,6 +401,7 @@ contract SharedFundTest is SharedFundBase {
         assertEq(five.threshold(), 4);
     }
 
+    /// T-55, INV-18.
     function test_lateMemberCannotVoteOnOldProposal() public {
         uint256 old = _propose(fund, A, SharedFund.Kind.Spend, payee, 1);
         _pass(fund, SharedFund.Kind.AddMember, D, 0, _list(A, B));
@@ -392,6 +410,7 @@ contract SharedFundTest is SharedFundBase {
         fund.vote(old, true);
     }
 
+    /// T-56, INV-47.
     function test_requiredIsFixedAtCreation() public {
         SharedFund tiered = _make(_five(), 3, _policy(3000, 4, WAIT, 0));
         _contribute(tiered, A, 10_000_000);
@@ -405,6 +424,7 @@ contract SharedFundTest is SharedFundBase {
         assertEq(uint8(_state(tiered, id)), uint8(SharedFund.State.Active));
     }
 
+    /// T-57, INV-47.
     function test_largeSpendNeedsMoreApprovals() public {
         SharedFund tiered = _make(_five(), 3, _policy(3000, 4, WAIT, 0));
         _contribute(tiered, A, 10_000_000);
@@ -413,6 +433,7 @@ contract SharedFundTest is SharedFundBase {
         assertEq(tiered.requiredApprovals(_propose(tiered, A, SharedFund.Kind.SetThreshold, address(0), 4)), 4);
     }
 
+    /// T-50.
     function test_replacedMemberVetoesAlone() public {
         uint256 id = _propose(fund, A, SharedFund.Kind.ReplaceMember, C, uint160(D));
         assertEq(fund.requiredApprovals(id), 2);
@@ -429,6 +450,7 @@ contract SharedFundTest is SharedFundBase {
         assertEq(uint8(_state(fund, second)), uint8(SharedFund.State.Vetoed));
     }
 
+    /// T-51.
     function test_replaceMemberMovesSeatAndShares() public {
         _contribute(fund, C, 100);
         uint256 id = _propose(fund, A, SharedFund.Kind.ReplaceMember, C, uint160(D));
@@ -448,6 +470,7 @@ contract SharedFundTest is SharedFundBase {
         assertEq(fund.members()[2], D);
     }
 
+    /// Execution of SetThreshold and SetPolicy (03 §7.6), INV-19.
     function test_setThresholdAndPolicy() public {
         _pass(fund, SharedFund.Kind.SetThreshold, address(0), 3, _list(A, B));
         assertEq(fund.threshold(), 3);
@@ -460,6 +483,7 @@ contract SharedFundTest is SharedFundBase {
 
     // ------------------------------------------------------------ requests and evidence (T-40, T-58)
 
+    /// T-40, T-58; part of T-30 (attachEvidence).
     function test_requestProposalAndEvidence() public {
         bytes32 digest = keccak256("request");
         vm.prank(A);
@@ -488,6 +512,7 @@ contract SharedFundTest is SharedFundBase {
 
     // ------------------------------------------------------------ dissolve and claim (T-12…T-14, T-59)
 
+    /// T-59, T-12, T-13, T-14, INV-43, INV-44.
     function test_dissolveThenClaim() public {
         _contribute(fund, A, 300);
         _contribute(fund, B, 100);
