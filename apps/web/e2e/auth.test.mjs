@@ -191,6 +191,9 @@ try {
   assert.equal(await page.$("#password"), null);
   await button("Sign out");
   await wait("Sign in");
+  // The reloads above restarted the app, so the sign-in form starts empty, as for any visitor.
+  await clearInput(await page.$("#username"));
+  await page.type("#username", username);
   await page.type("#password", "incorrect password");
   await button("Sign in");
   await wait("Incorrect username or password.");
