@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { BASE, launchBrowser, assertLayout } from "./helpers.mjs";
+import { BASE, launchBrowser, assertLayout, clearInput } from "./helpers.mjs";
 const browser = await launchBrowser();
 try {
   const page = await browser.newPage();
@@ -58,8 +58,7 @@ try {
     await page.$eval("#password-error", (element) => element.getAttribute("role")),
     "alert",
   );
-  await page.click("#password", { clickCount: 3 });
-  await page.keyboard.press("Backspace");
+  await clearInput(await page.$("#password"));
   await page.type("#password", password);
   assert.equal(await page.$("#password-error"), null);
   await page.type("#confirmation", "different password");
@@ -69,12 +68,7 @@ try {
     await page.$eval("#confirmation", (element) => element.getAttribute("aria-invalid")),
     "true",
   );
-  await page.$eval("#confirmation", (e) => {
-    e.value = "";
-    e.dispatchEvent(new Event("input", { bubbles: true }));
-  });
-  await page.click("#confirmation", { clickCount: 3 });
-  await page.keyboard.press("Backspace");
+  await clearInput(await page.$("#confirmation"));
   await page.type("#confirmation", password);
   await button("Create account");
   await wait("Workspace");
@@ -200,8 +194,7 @@ try {
   await page.type("#password", "incorrect password");
   await button("Sign in");
   await wait("Incorrect username or password.");
-  await page.click("#password", { clickCount: 3 });
-  await page.keyboard.press("Backspace");
+  await clearInput(await page.$("#password"));
   await page.type("#password", password);
   await button("Sign in");
   await wait("Workspace");
@@ -255,8 +248,7 @@ try {
   await page.type("#unlock-password", "incorrect password");
   await button("Unlock");
   await wait("Incorrect username or password.");
-  await page.click("#unlock-password", { clickCount: 3 });
-  await page.keyboard.press("Backspace");
+  await clearInput(await page.$("#unlock-password"));
   await page.type("#unlock-password", password);
   await button("Unlock");
   await page.waitForFunction(() => location.pathname.startsWith("/fund/"), { timeout: 60000 });
