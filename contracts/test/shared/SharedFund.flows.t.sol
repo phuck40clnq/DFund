@@ -139,6 +139,53 @@ contract SharedFundFlowsTest is SharedFundBase {
         assertEq(five.threshold(), 4);
     }
 
+    /// T-49 / §7.6 step 8: `vetoRequired(N) = min(vetoThreshold, N)`. With N = 2 and vetoThreshold = 20, the second
+    /// veto vetoes; the first does not.
+    function test_T49_vetoRequiredIsCappedByMemberCount() public {
+        SharedFund pair = _make(_list(A, B), 2, _policy(0, 0, WAIT, 20));
+        _contribute(pair, A, 10);
+        uint256 id = _propose(pair, A, SharedFund.Kind.Spend, payee, 1);
+        _vote(pair, id, A, true);
+        _vote(pair, id, B, true);
+        vm.prank(A);
+        pair.veto(id);
+        assertEq(pair.getProposal(id).vetoes, 1);
+        assertFalse(pair.getProposal(id).isVetoed);
+        assertEq(uint8(pair.state(id)), uint8(SharedFund.State.Timelocked));
+        vm.expectEmit(true, true, false, true, address(pair));
+        emit SharedFund.VetoCast(id, B, 2);
+        vm.expectEmit(true, false, false, false, address(pair));
+        emit SharedFund.ProposalVetoed(id);
+        vm.prank(B);
+        pair.veto(id);
+        assertEq(uint8(pair.state(id)), uint8(SharedFund.State.Vetoed));
+    }
+
+    /// T-49 / §7.6 step 8: the cap uses the current N. Five members with vetoThreshold = 4; two leave, so a new
+    /// proposal needs min(4, 3) = 3 vetoes.
+    function test_T49_vetoRequiredFollowsCurrentMemberCount() public {
+        SharedFund five = _make(_five(), 3, _policy(0, 0, WAIT, 4));
+        vm.prank(D);
+        five.leave();
+        vm.prank(E);
+        five.leave();
+        assertEq(five.memberCount(), 3);
+        _contribute(five, A, 10);
+        uint256 id = _propose(five, A, SharedFund.Kind.Spend, payee, 1);
+        _vote(five, id, A, true);
+        _vote(five, id, B, true);
+        _vote(five, id, C, true);
+        vm.prank(A);
+        five.veto(id);
+        vm.prank(B);
+        five.veto(id);
+        assertFalse(five.getProposal(id).isVetoed);
+        vm.prank(C);
+        five.veto(id);
+        assertTrue(five.getProposal(id).isVetoed);
+        assertEq(uint8(five.state(id)), uint8(SharedFund.State.Vetoed));
+    }
+
     /// INV-08: the access matrix. Members only: contribute, propose, vote, veto, leave, claim, attach evidence;
     /// proposer only: cancel; anyone: donate and execute.
     function test_INV08_accessMatrix() public {
