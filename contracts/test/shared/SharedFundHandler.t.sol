@@ -7,10 +7,11 @@ import {MockUSD} from "./SharedFundBase.t.sol";
 
 /// @dev Handler for T-70 (docs/plan-1112/03-contract.md §10). It drives every action of the fund: contribute,
 ///      donate, direct transfer, proposals of every kind, single votes and voting rounds, veto, cancel, execute,
-///      leave, claim and time jumps of 0–8 days. Actors: 5 founding members, 3 candidates who may join through
-///      `AddMember` or `ReplaceMember`, and 1 permanent outsider.
+///      leave, claim, time jumps of 0–8 days, and a drain followed by a contribution that hits both §5.1 reset
+///      conditions. Actors: 5 founding members, 3 candidates who may join through `AddMember` or `ReplaceMember`,
+///      and 1 permanent outsider.
 ///
-///      Each action predicts whether the fund must accept or reject the call and compares. With
+///      Each action predicts whether the fund must accept or reject the call, and which error, and compares. With
 ///      `fail_on_revert = false` an assertion inside a handler is swallowed as a revert, so every mismatch is
 ///      recorded in `violations` / `firstViolation` and checked by the invariant functions instead.
 contract SharedFundHandler is Test {
@@ -95,7 +96,45 @@ contract SharedFundHandler is Test {
     function contribute(uint256 who, uint256 amount) external {
         who = _mix(who);
         address member = who % 4 == 0 ? actors[(who >> 2) % actors.length] : _member(who >> 2);
-        amount = bound(amount, 1, MAX_AMOUNT);
+        _contribute(member, bound(amount, 1, MAX_AMOUNT));
+    }
+
+    /// @dev Spends the balance down to `dust` with every member approving, waits out the timelock, executes, then a
+    ///      member contributes. `dust = 0` leaves member capital at 0; a dust in [1, (S − 1) / 10¹²] leaves
+    ///      S > MC · 10¹². Those are the two §5.1 reset conditions, which random spends reach only rarely.
+    function drainThenContribute(uint256 who, uint256 dustSeed) external {
+        (who, dustSeed) = (_mix(who), _mix(dustSeed));
+        uint256 supply = fund.totalShares();
+        uint256 capital = fund.memberCapital();
+        if (fund.closed() || supply == 0 || capital == 0) return;
+        uint256 limit = _min(capital - 1, (supply - 1) / 1e12);
+        uint256 dust = dustSeed % 2 == 0 || limit == 0 ? 0 : 1 + (dustSeed >> 1) % limit;
+        address[] memory current = fund.members();
+        (bool created, uint256 id) = _createProposal(
+            current[who % current.length], SharedFund.Kind.Spend, payee, usd.balanceOf(address(fund)) - dust
+        );
+        if (!created) return;
+        for (uint256 i; i < current.length && fund.state(id) == SharedFund.State.Active; ++i) {
+            _castVote(id, current[i], true);
+        }
+        if (fund.state(id) != SharedFund.State.Timelocked) {
+            _fail("drain: every member approved but the spend is not Timelocked");
+            return;
+        }
+        Rules memory beforeWait = _rules();
+        vm.warp(fund.getProposal(id).executableAt);
+        _after(beforeWait, false, false, 0);
+        if (!_execute(id, payee)) return;
+        if (fund.memberCapital() != dust) _fail("drain: member capital is not the dust left");
+        if (!_contribute(_member(who >> 8), bound(dustSeed >> 8, 1, MAX_AMOUNT))) {
+            _fail("5.1: the contribution after the drain did not reset");
+            return;
+        }
+        ++done[dust == 0 ? bytes32("drain.empty") : bytes32("drain.dust")];
+    }
+
+    /// @dev Contributes `amount` as `member` and checks the result; returns whether the contribution reset the units.
+    function _contribute(address member, uint256 amount) internal returns (bool reset) {
         usd.mint(member, amount);
         vm.prank(member);
         usd.approve(address(fund), amount);
@@ -103,7 +142,7 @@ contract SharedFundHandler is Test {
         bool allowed = !before.closed && fund.isMember(member);
         uint256 preview = fund.previewContribute(amount);
         Value memory value = _value();
-        bool reset = value.supply != 0 && (value.capital == 0 || value.supply > value.capital * 1e12);
+        bool resets = value.supply != 0 && (value.capital == 0 || value.supply > value.capital * 1e12);
         uint256 inflow;
         vm.prank(member);
         try fund.contribute(amount) returns (uint256 shares) {
@@ -112,6 +151,7 @@ contract SharedFundHandler is Test {
             ghostContributed += amount;
             ++done["contribute"];
             if (shares == 0 || shares != preview) _fail("T-11: shares differ from preview or are zero");
+            reset = resets;
             if (reset) {
                 // §5.1: a reset sets MC to 0, so leftover member capital joins the common pool.
                 ++done["contribute.reset"];
@@ -184,11 +224,21 @@ contract SharedFundHandler is Test {
         address[] memory current = fund.members();
         (SharedFund.Kind kind, address target, uint256 value, bool ok) =
             _payload(kindSeed, targetSeed, valueSeed, current);
-        if (!ok) return;
-        uint256 expected = _expectedRequired(kind, value, current.length);
-        vm.prank(current[who % current.length]);
-        try fund.createProposal(kind, target, value, "handler") returns (uint256 id) {
-            tracks[id].membersAtCreation = uint32(current.length);
+        if (ok) _createProposal(current[who % current.length], kind, target, value);
+    }
+
+    /// @dev Creates a proposal the handler built to be valid; returns whether the fund accepted it, and its id.
+    function _createProposal(address proposer, SharedFund.Kind kind, address target, uint256 value)
+        internal
+        returns (bool created, uint256 id)
+    {
+        Rules memory before = _rules();
+        uint256 count = fund.memberCount();
+        uint256 expected = _expectedRequired(kind, value, count);
+        vm.prank(proposer);
+        try fund.createProposal(kind, target, value, "handler") returns (uint256 newId) {
+            (created, id) = (true, newId);
+            tracks[id].membersAtCreation = uint32(count);
             ++done[keccak256(abi.encode("propose", kind))];
             if (fund.requiredApprovals(id) != expected) _fail("INV-47: required differs from the formula");
         } catch {
@@ -219,12 +269,13 @@ contract SharedFundHandler is Test {
         }
     }
 
+    /// @dev On a `ReplaceMember` pick, half the calls come from the wallet being replaced (the owner path of T-50).
     function veto(uint256 who, uint256 idSeed) external {
         (who, idSeed) = (_mix(who), _mix(idSeed));
         if (fund.proposalCount() == 0) return;
         uint256 id = _pick(idSeed, _bit(SharedFund.State.Timelocked) | _bit(SharedFund.State.Active));
-        address caller = _anyone(who);
         SharedFund.Proposal memory p = fund.getProposal(id);
+        address caller = p.kind == SharedFund.Kind.ReplaceMember && who % 2 == 0 ? p.recipient : _anyone(who >> 1);
         SharedFund.State state = fund.state(id);
         (,,, uint32 vetoThreshold) = fund.policy();
         bool member = fund.isMember(caller);
@@ -248,8 +299,13 @@ contract SharedFundHandler is Test {
                 if (q.isVetoed != enough) _fail("T-49: isVetoed differs from vetoRequired");
             }
             if (q.vetoes != tracks[id].vetoes) _fail("INV-35: veto count differs");
-        } catch {
+        } catch (bytes memory reason) {
             if (allowed) _fail("veto rejected");
+            else if (!member) _expectError(reason, SharedFund.NotMember.selector);
+            else if (owner) _expectError(reason, SharedFund.NotVetoable.selector);
+            else if (vetoThreshold == 0) _expectError(reason, SharedFund.VetoDisabled.selector);
+            else if (state != SharedFund.State.Timelocked) _expectError(reason, SharedFund.NotVetoable.selector);
+            else _expectError(reason, SharedFund.AlreadyVetoed.selector);
         }
         _after(before, false, false, 0);
     }
@@ -269,8 +325,14 @@ contract SharedFundHandler is Test {
         try fund.cancel(id) {
             if (!allowed) _fail("T-36/T-37: cancel accepted");
             ++done["cancel"];
-        } catch {
-            if (allowed) _fail("cancel rejected");
+        } catch (bytes memory reason) {
+            if (allowed) {
+                _fail("cancel rejected");
+            } else {
+                _expectError(
+                    reason, caller != proposer ? SharedFund.NotProposer.selector : SharedFund.NotCancellable.selector
+                );
+            }
         }
         _after(before, false, false, 0);
     }
@@ -281,13 +343,17 @@ contract SharedFundHandler is Test {
         (who, idSeed) = (_mix(who), _mix(idSeed));
         if (fund.proposalCount() == 0) return;
         uint256 id = _pick(idSeed, _bit(SharedFund.State.Executable) | _bit(SharedFund.State.Timelocked));
-        address caller = _anyone(who);
-        SharedFund.Proposal memory p = fund.getProposal(id);
         if (fund.state(id) == SharedFund.State.Timelocked && (who >> 8) % 2 == 0) {
             Rules memory beforeWait = _rules();
-            vm.warp(p.executableAt + (who >> 9) % 300);
+            vm.warp(fund.getProposal(id).executableAt + (who >> 9) % 300);
             _after(beforeWait, false, false, 0);
         }
+        _execute(id, _anyone(who));
+    }
+
+    /// @dev Executes `id` as `caller` and checks the result; returns whether the fund executed it.
+    function _execute(uint256 id, address caller) internal returns (bool executed) {
+        SharedFund.Proposal memory p = fund.getProposal(id);
         SharedFund.State state = fund.state(id);
         Rules memory before = _rules();
         Value memory value = _value();
@@ -301,6 +367,7 @@ contract SharedFundHandler is Test {
         vm.prank(caller);
         try fund.execute(id) {
             if (!allowed) _fail("INV-04: execute accepted outside Executable or without funds");
+            executed = true;
             ++done[keccak256(abi.encode("execute", p.kind))];
             _afterExecute(id, p, value, before.balance, target);
         } catch (bytes memory reason) {
@@ -343,9 +410,10 @@ contract SharedFundHandler is Test {
         _after(before, false, true, 0);
     }
 
+    /// @dev Three times in four a current member claims; otherwise any actor (refused unless a member of a closed fund).
     function claim(uint256 who) external {
         who = _mix(who);
-        address member = actors[who % actors.length];
+        address member = who % 4 == 0 ? actors[(who >> 2) % actors.length] : _member(who >> 2);
         Rules memory before = _rules();
         bool allowed = before.closed && fund.isMember(member);
         bool last = before.count == 1;
@@ -390,8 +458,11 @@ contract SharedFundHandler is Test {
             if (fund.votes(id, voter) != (approve ? 1 : 2)) _fail("INV-09: vote not recorded");
             SharedFund.Proposal memory p = fund.getProposal(id);
             if (approve && p.approvals == p.required) _checkApproval(p);
-        } catch {
+        } catch (bytes memory reason) {
             if (allowed) _fail("vote rejected");
+            else if (!fund.isMember(voter)) _expectError(reason, SharedFund.NotMember.selector);
+            else if (fund.state(id) != SharedFund.State.Active) _expectError(reason, SharedFund.NotActive.selector);
+            else _expectError(reason, SharedFund.AlreadyVoted.selector);
         }
         _after(before, false, false, 0);
     }
