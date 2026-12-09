@@ -112,6 +112,15 @@ try {
   const draftName = `Study ${Date.now()}`;
   await page.click('a[href="/create"]');
   await wait("Create a fund");
+  // New funds use Friends rules unless the creator picks Club rules; only Club funds have the
+  // funding requests whose member recipients are checked after activation.
+  const clubRules = await page.waitForFunction(() =>
+    [...document.querySelectorAll('input[name="template"]')].find((input) =>
+      input.closest("label")?.textContent.includes("(Club rules)"),
+    ),
+  );
+  await clubRules.asElement().click();
+  assert.equal(await clubRules.evaluate((input) => input.checked), true);
   await page.type('input[placeholder="For example: Community learning fund"]', draftName);
   await page.type("textarea", "Shared study resources");
   await button("Create");
