@@ -133,6 +133,7 @@ contract SharedFundVectorsTest is SharedFundBase {
         vm.prank(C);
         assertEq(fund.leave(), 120 * u, "T-75 C leaves");
         assertEq(fund.memberCapital(), 480 * u);
+        assertEq(fund.commonPool(), 0, "T-75 common pool after C leaves");
     }
 
     /// T-76: a club board of five each gives 100; donations of 9,500 cover a 5,000 spend entirely.
@@ -146,7 +147,9 @@ contract SharedFundVectorsTest is SharedFundBase {
         _spend(fund, 5000 * u, _list(A, B, C));
         assertEq(fund.memberCapital(), 500 * u, "T-76 member capital");
         assertEq(fund.commonPool(), 4500 * u, "T-76 common pool");
-        assertEq(fund.previewExit(E), 100 * u);
+        for (uint256 i; i < 5; ++i) {
+            assertEq(fund.previewExit(board[i]), 100 * u, "T-76 preview exit");
+        }
     }
 
     /// T-77: friends each give 100, D treats the group to a 300 meal; nobody loses their contribution.
@@ -158,7 +161,9 @@ contract SharedFundVectorsTest is SharedFundBase {
         _donate(fund, D, 300 * u);
         _spend(fund, 300 * u, _list(A, B));
         assertEq(fund.memberCapital(), 300 * u, "T-77 member capital");
-        assertEq(fund.commonPool(), 0);
-        assertEq(fund.previewExit(C), 100 * u);
+        assertEq(fund.commonPool(), 0, "T-77 common pool");
+        assertEq(fund.previewExit(A), 100 * u, "T-77 A");
+        assertEq(fund.previewExit(B), 100 * u, "T-77 B");
+        assertEq(fund.previewExit(C), 100 * u, "T-77 C");
     }
 }
