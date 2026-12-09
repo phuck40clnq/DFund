@@ -251,7 +251,7 @@ try {
   await page.waitForSelector("#unlock-password");
   await page.type("#unlock-password", "incorrect password");
   await button("Unlock");
-  await wait("Incorrect username or password.");
+  await wait("Incorrect password. Try again.");
   await clearInput(await page.$("#unlock-password"));
   await page.type("#unlock-password", password);
   await button("Unlock");
