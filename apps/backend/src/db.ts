@@ -59,7 +59,20 @@ export async function initializeDatabase() {
     ALTER TABLE challenges ADD CONSTRAINT challenges_purpose_check
       CHECK (purpose IN ('test-wallet','register','login'));
     CREATE TABLE IF NOT EXISTS sessions (token_hash text PRIMARY KEY, address text NOT NULL REFERENCES users(address), expires_at timestamptz NOT NULL);
-    ALTER TABLE sessions ADD COLUMN IF NOT EXISTS auth_provider text NOT NULL DEFAULT 'wallet';
+    -- plan-1112 (04-wallet-auth.md §7.1 #5–6): a 'wallet' session comes only from a wallet sign-in that says so,
+    -- so the column has no default and every INSERT names its provider. Sessions of unknown origin are signed out
+    -- once: rows from before this column, and rows the old DEFAULT 'wallet' filled in (while that default exists).
+    BEGIN;
+    ALTER TABLE sessions ADD COLUMN IF NOT EXISTS auth_provider text;
+    DELETE FROM sessions
+     WHERE auth_provider IS NULL
+        OR (auth_provider = 'wallet' AND EXISTS (
+             SELECT 1 FROM information_schema.columns
+              WHERE table_schema = current_schema() AND table_name = 'sessions'
+                AND column_name = 'auth_provider' AND column_default IS NOT NULL));
+    ALTER TABLE sessions ALTER COLUMN auth_provider DROP DEFAULT;
+    ALTER TABLE sessions ALTER COLUMN auth_provider SET NOT NULL;
+    COMMIT;
     CREATE TABLE IF NOT EXISTS password_accounts (
       username text PRIMARY KEY, address text UNIQUE NOT NULL REFERENCES users(address),
       salt text NOT NULL, password_hash text NOT NULL, wallet_cipher text NOT NULL,

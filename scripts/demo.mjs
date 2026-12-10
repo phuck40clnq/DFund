@@ -1,5 +1,5 @@
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { relative, resolve } from "node:path";
 import { spawn } from "node:child_process";
 import { createServer } from "node:net";
 import { parseShareOrigin } from "./share-config.mjs";
@@ -75,6 +75,31 @@ async function run(command, args, options = {}) {
     child.once("exit", resolveCode);
   });
   if (code !== 0) throw new Error(`${command} exited with code ${code}`);
+}
+
+// R-74: the server never signs SharedFund transactions. Demo funds asked for with
+// `pnpm demo:funds` are created here, by a one-off process that exits before the server opens the
+// local database (PGlite takes one writer at a time). 08-demo.md §2 step 5.
+async function applyDemoFunds(env) {
+  const seed = env.DEMO_SEED_DIR ?? resolve(demoDir, "seed");
+  if (!existsSync(resolve(seed, "funds-request.json"))) return;
+  if (existsSync(resolve(seed, "request.json"))) {
+    console.log(
+      "Demo funds wait for the demo dataset import. Restart the demo once it reports complete.",
+    );
+    return;
+  }
+  console.log("Creating the requested demo funds before the server starts (about 3 minutes).");
+  try {
+    await run(process.execPath, [tsx, "apps/backend/scripts/apply-demo-funds.ts"], { env });
+  } catch (error) {
+    // Ctrl+C stopped the step: stop the demo too instead of starting the server.
+    if (stopping) throw error;
+    console.error(
+      `Demo funds failed: see ${relative(root, resolve(seed, "funds-status.json"))}. ` +
+        "The demo starts without them.",
+    );
+  }
 }
 
 async function waitFor(url, options, child) {
@@ -208,31 +233,33 @@ try {
   if (share) await run(process.execPath, [tsx, "apps/backend/scripts/deploy-local.ts"]);
   else await run(pnpm, ["--filter", "@dfund/backend", "deploy:local"]);
   const deployment = JSON.parse(readFileSync(resolve(root, "deployments/local.json"), "utf8"));
+  const backendEnv = {
+    ...process.env,
+    DEMO_LOCAL: "1",
+    NODE_ENV: share ? "production" : smoke ? "test" : "development",
+    RPC_URL: "http://127.0.0.1:8545",
+    FACTORY_ADDRESS: deployment.factoryAddress,
+    ...(deployment.sharedFactoryAddress
+      ? { SHARED_FACTORY_ADDRESS: deployment.sharedFactoryAddress }
+      : {}),
+    WEB_ORIGIN: share ? shareOrigin : "http://127.0.0.1:5173",
+    ...(share
+      ? {
+          SERVE_WEB: "1",
+          DEMO_SHARE: "1",
+          PORT: "3001",
+          HOST: "127.0.0.1",
+          RELAYER_PRIVATE_KEY: "",
+        }
+      : {}),
+  };
+  await applyDemoFunds(backendEnv);
   const backend = start(
     share ? process.execPath : pnpm,
     share ? [tsx, "src/bootstrap.ts"] : ["--filter", "@dfund/backend", "start"],
     {
       ...(share ? { cwd: resolve(root, "apps/backend") } : {}),
-      env: {
-        ...process.env,
-        DEMO_LOCAL: "1",
-        NODE_ENV: share ? "production" : smoke ? "test" : "development",
-        RPC_URL: "http://127.0.0.1:8545",
-        FACTORY_ADDRESS: deployment.factoryAddress,
-        ...(deployment.sharedFactoryAddress
-          ? { SHARED_FACTORY_ADDRESS: deployment.sharedFactoryAddress }
-          : {}),
-        WEB_ORIGIN: share ? shareOrigin : "http://127.0.0.1:5173",
-        ...(share
-          ? {
-              SERVE_WEB: "1",
-              DEMO_SHARE: "1",
-              PORT: "3001",
-              HOST: "127.0.0.1",
-              RELAYER_PRIVATE_KEY: "",
-            }
-          : {}),
-      },
+      env: backendEnv,
     },
   );
   await waitFor("http://127.0.0.1:3001/health", {}, backend);

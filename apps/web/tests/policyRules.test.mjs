@@ -1,0 +1,35 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { MAX_MEMBERS, NO_POLICY, policyError } from "@dfund/shared";
+import { policyPresetIds, policyRules } from "../src/policyRules.ts";
+
+// docs/plan-1112/03-contract.md §2.3: a SharedFund refuses timelock < 60, and its "Simple" waits 1 hour.
+const shared = policyRules(true);
+const old = policyRules(false);
+
+test("SharedFund rules reject a policy that does not wait", () => {
+  assert.notEqual(shared.problem(NO_POLICY), null);
+  assert.notEqual(shared.problem({ ...NO_POLICY, timelock: 59 }), null);
+});
+
+test("the SharedFund Simple button gives a policy the SharedFund accepts", () => {
+  assert.deepEqual(shared.preset("simple", 3), {
+    largeSpendBps: 0,
+    largeThreshold: 0,
+    timelock: 3600,
+    vetoThreshold: 0,
+  });
+  assert.equal(shared.problem(shared.preset("simple", 3)), null);
+});
+
+test("every SharedFund preset passes the SharedFund check for 2 to 20 members", () => {
+  for (const id of policyPresetIds)
+    for (let members = 2; members <= MAX_MEMBERS; members++)
+      assert.equal(shared.problem(shared.preset(id, members)), null, `${id} with ${members}`);
+});
+
+test("old funds keep their rules: Simple executes at once and passes the old check", () => {
+  assert.deepEqual(old.preset("simple", 3), NO_POLICY);
+  assert.equal(old.problem(NO_POLICY), null);
+  assert.equal(old.problem, policyError);
+});

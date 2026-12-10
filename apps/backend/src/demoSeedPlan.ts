@@ -356,6 +356,10 @@ export function validateDemoFundPlan(plan: DemoFundPlan) {
     [...fund.contributions, ...fund.donations].forEach((m) => seed(m.account));
     for (const m of fund.contributions)
       if (!fund.members.includes(m.account)) throw new Error("Only members contribute to a fund");
+    // Payments wait out the timelock in real time before `pnpm demo` starts the server, and
+    // "balanced" waits a whole day.
+    if (fund.spends.length > 0 && fund.policy !== "demo")
+      throw new Error(`${fund.key}: a fund with payments needs the 2-minute demo policy`);
     for (const spend of fund.spends) {
       seed(spend.recipient);
       if (Buffer.byteLength(spend.title, "utf8") > 80 || spend.details.length < 10)

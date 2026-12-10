@@ -32,6 +32,19 @@ test("demo funds match the prepared data of the demo script", () => {
   assert.deepEqual([...themes].sort(), [...fundThemeCodes].sort(), "one fund per theme");
 });
 
+test("only funds that wait 2 minutes may have payments, so starting the demo never waits a day", () => {
+  // The payments wait out the timelock in real time before `pnpm demo` starts the server.
+  const plan = demoFundPlan();
+  const slow = {
+    ...plan,
+    created: plan.created.map((fund) =>
+      fund.spends.length > 0 ? { ...fund, policy: "balanced" as const } : fund,
+    ),
+  };
+  assert.ok(plan.created.some((fund) => fund.spends.length > 0));
+  assert.throws(() => validateDemoFundPlan(slow), /2-minute/);
+});
+
 test("the fallback accounts and real names stay out of the plan", () => {
   const plan = demoFundPlan();
   const used = [

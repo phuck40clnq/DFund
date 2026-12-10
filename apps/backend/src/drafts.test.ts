@@ -23,7 +23,7 @@ const owner = "0x0000000000000000000000000000000000000001",
 for (const address of [owner, member, stranger]) {
   await db.query("INSERT INTO users(address,display_name) VALUES($1,$1)", [address]);
   await db.query(
-    "INSERT INTO sessions(token_hash,address,expires_at) VALUES($1,$2,now()+interval '1 hour')",
+    "INSERT INTO sessions(token_hash,address,expires_at,auth_provider) VALUES($1,$2,now()+interval '1 hour','password')",
     [hash(address), address],
   );
 }
