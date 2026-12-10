@@ -16,7 +16,8 @@ import {
   type FundPolicy,
   type PolicyPresetId,
 } from "@dfund/shared";
-import { api, ApiError, fetchMemberNames, json, type Draft } from "../api";
+import { api, ApiError, fetchConfig, fetchMemberNames, json, type Draft } from "../api";
+import { verifySharedFundOrigin } from "../sharedFundOrigin";
 import {
   amount,
   localDemo,
@@ -169,8 +170,18 @@ export function SharedFundPage({ address, wallet }: { address: Address; wallet: 
       setBusy(false);
     }
   }
-  /** R-26: ask for exactly `value`, only for this fund, and only when the allowance is short. */
+  /**
+   * R-26: ask for exactly `value`, only for this fund, and only when the allowance is short.
+   * First (verify-before-sign) the fund must come from the configured factory and use its token.
+   */
   async function approveExactly(info: SharedFundInfo, value: bigint, label: string) {
+    const config = await fetchConfig();
+    const factory = config.sharedFactoryAddress;
+    await verifySharedFundOrigin(publicClient, {
+      factory: factory && validAddress(factory) ? getAddress(factory) : null,
+      fund: address,
+      fundToken: info.token,
+    });
     const allowance = await publicClient.readContract({
       address: info.token,
       abi: tokenAbi,
