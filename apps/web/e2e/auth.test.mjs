@@ -112,15 +112,24 @@ try {
   const draftName = `Study ${Date.now()}`;
   await page.click('a[href="/create"]');
   await wait("Create a fund");
-  // New funds use Friends rules unless the creator picks Club rules; only Club funds have the
-  // funding requests whose member recipients are checked after activation.
+  // The rules answer starts at the template the chosen fund type suggests (plan 05-app SC-02 step 2;
+  // §4.2: the Friends type suggests Friends rules). Only Club funds have the funding requests whose
+  // member recipients are checked after activation, so the creator switches to Club rules.
   const clubRules = await page.waitForFunction(() =>
     [...document.querySelectorAll('input[name="template"]')].find((input) =>
       input.closest("label")?.textContent.includes("(Club rules)"),
     ),
   );
+  assert.equal(
+    await page.$eval('.theme-choice[aria-pressed="true"]', (choice) => choice.dataset.theme),
+    "friends",
+  );
+  const checkedRules = () =>
+    page.$eval('input[name="template"]:checked', (input) => input.closest("label").textContent);
+  assert.match(await checkedRules(), /\(Friends rules\)/);
   await clubRules.asElement().click();
   assert.equal(await clubRules.evaluate((input) => input.checked), true);
+  assert.match(await checkedRules(), /\(Club rules\)/);
   await page.type('input[placeholder="For example: Community learning fund"]', draftName);
   await page.type("textarea", "Shared study resources");
   await button("Create");
