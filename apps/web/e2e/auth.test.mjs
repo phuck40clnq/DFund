@@ -275,6 +275,10 @@ try {
   await button("Unlock");
   await page.waitForFunction(() => location.pathname.startsWith("/fund/"), { timeout: 60000 });
   assert.equal(await page.$("#unlock-password"), null);
+  // Until the fund's saved profile loads, the page shows the "community" theme and treats the fund
+  // as Club (SharedFund.tsx:191-192). The Friends theme proves the profile is in, so the Requests
+  // tab below comes from the saved Club rules.
+  await page.waitForSelector('.fund-page[data-theme="friends"]');
   await button("Requests");
   await button("New request");
   await page.waitForFunction(
