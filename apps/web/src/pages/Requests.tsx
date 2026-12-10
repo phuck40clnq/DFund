@@ -339,12 +339,14 @@ export function RequestPage({ wallet }: { wallet: EvmWallet }) {
       method: "POST",
       body: json({ proposalId: proposalId.toString() }),
     });
-    navigate(`/fund/${row.fund_address}/proposal/${proposalId}`);
+    navigate(`/fund/${getAddress(row.fund_address)}/proposal/${proposalId}`);
   }
   return (
     <>
       <Breadcrumbs
-        items={[{ label: "Fund requests", to: `/fund/${row.fund_address}?tab=requests` }]}
+        items={[
+          { label: "Fund requests", to: `/fund/${getAddress(row.fund_address)}?tab=requests` },
+        ]}
       />
       <header className="page-heading">
         <div>
@@ -416,7 +418,7 @@ export function RequestPage({ wallet }: { wallet: EvmWallet }) {
             <>
               <Link
                 className="primary"
-                to={`/fund/${row.fund_address}/proposal/${row.proposal_id}`}
+                to={`/fund/${getAddress(row.fund_address)}/proposal/${row.proposal_id}`}
               >
                 Open on-chain proposal
               </Link>

@@ -97,10 +97,17 @@ export function goalOf(row: GoalRow) {
   };
 }
 
-/** Adds the API's derived fields to a `drafts` row. */
+const addressFields = ["fund_address", "owner_address", "factory_address"] as const;
+
+/** Adds the API's derived fields to a `drafts` row; addresses leave the API in EIP-55 form. */
 export function fundFields<T extends object>(row: T) {
   const fields = row as GoalRow & { fund_kind?: string | null };
-  return { ...row, kind: fields.fund_kind ?? null, goal: goalOf(fields) };
+  const addresses: Record<string, string> = {};
+  for (const key of addressFields) {
+    const value = (row as Record<string, unknown>)[key];
+    if (typeof value === "string") addresses[key] = getAddress(value);
+  }
+  return { ...row, ...addresses, kind: fields.fund_kind ?? null, goal: goalOf(fields) };
 }
 
 type ActivationDraft = {
