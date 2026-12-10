@@ -51,6 +51,8 @@ import {
 import { sharedProposalSummary } from "../sharedText";
 import {
   accessAfterFailure,
+  profileAfterRefresh,
+  requestsAccessOnLoad,
   requestsOnChainOnly,
   sharedFundTabs,
   toggledRequestsView,
@@ -128,9 +130,15 @@ export function SharedFundPage({ address, wallet }: { address: Address; wallet: 
   const now = useNow();
 
   const refresh = useCallback(async () => {
-    const info = await readSharedFund(address, me);
+    // The profile (template) comes with the first paint, so the tabs do not change after it.
+    const [info, profileData] = await Promise.all([
+      readSharedFund(address, me),
+      api<Profile>(`/funds/${address}/profile`).catch(() => null),
+    ]);
     setFund(info);
-    const [balance, list, memberNames, profileData, mine] = await Promise.all([
+    setProfile((previous) => profileAfterRefresh(profileData, previous));
+    setCanSeeRequests((previous) => requestsAccessOnLoad(info.isMember, previous));
+    const [balance, list, memberNames, mine] = await Promise.all([
       publicClient.readContract({
         address: info.token,
         abi: tokenAbi,
@@ -142,7 +150,6 @@ export function SharedFundPage({ address, wallet }: { address: Address; wallet: 
         (map) => ({ map, failure: undefined as unknown }),
         (failure: unknown) => ({ map: new Map<string, string>(), failure: failure ?? "failed" }),
       ),
-      api<Profile>(`/funds/${address}/profile`).catch(() => null),
       info.isMember
         ? api<{ reminders: { member: string; nextAllowedAt: string }[] }>(
             `/funds/${address}/reminders/mine`,
@@ -155,7 +162,6 @@ export function SharedFundPage({ address, wallet }: { address: Address; wallet: 
     setCanSeeRequests((previous) =>
       memberNames.failure === undefined ? true : accessAfterFailure(memberNames.failure, previous),
     );
-    setProfile(profileData);
     setReminders(
       new Map(mine.reminders.map((item) => [item.member.toLowerCase(), item.nextAllowedAt])),
     );

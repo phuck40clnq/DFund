@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   accessAfterFailure,
+  profileAfterRefresh,
+  requestsAccessOnLoad,
   requestsOnChainOnly,
   sharedFundTabs,
   toggledRequestsView,
@@ -60,4 +62,32 @@ test("the On-chain button switches the view, and pressing it again switches back
   const all = toggledRequestsView(true);
   assert.deepEqual(all, { tab: "requests" });
   assert.equal(requestsOnChainOnly(new URLSearchParams(all)), false);
+});
+
+// Flicker: the tab must not appear late for a member, nor vanish when one refresh fails.
+test("an on-chain member sees Requests as soon as the fund loads, before the API answers", () => {
+  assert.equal(requestsAccessOnLoad(true, false), true);
+  assert.deepEqual(ids("club", requestsAccessOnLoad(true, false)), [
+    "overview",
+    "requests",
+    "history",
+  ]);
+});
+
+test("anyone else keeps the last answer until the API replies", () => {
+  assert.equal(requestsAccessOnLoad(false, false), false);
+  assert.equal(requestsAccessOnLoad(false, true), true);
+});
+
+test("a failed profile read keeps the last profile, so the club tab stays", () => {
+  const club = { template: "club" };
+  assert.equal(profileAfterRefresh(null, club), club);
+  assert.deepEqual(ids(profileAfterRefresh(null, club)?.template, true), [
+    "overview",
+    "requests",
+    "history",
+  ]);
+  const fresh = { template: "club", name: "new" };
+  assert.equal(profileAfterRefresh(fresh, club), fresh);
+  assert.equal(profileAfterRefresh(null, null), null);
 });

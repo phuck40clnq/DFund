@@ -30,6 +30,16 @@ export function accessAfterFailure(error: unknown, previous: boolean): boolean {
   return status === 401 || status === 403 ? false : previous;
 }
 
+/** Access as soon as the fund loads: an on-chain member always has it; others keep the last answer. */
+export function requestsAccessOnLoad(isMember: boolean, previous: boolean): boolean {
+  return isMember || previous;
+}
+
+/** The fund profile after a refresh: a failed read (`null`) keeps the last one, so the tabs stay. */
+export function profileAfterRefresh<T>(next: T | null, previous: T | null): T | null {
+  return next ?? previous;
+}
+
 /**
  * Whether the Requests tab shows only requests with an on-chain proposal. The view lives in the URL
  * (`view=onchain`), as the old fund page keeps `tab=proposals`, so a reload or a link keeps it.
