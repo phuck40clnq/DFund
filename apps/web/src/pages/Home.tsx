@@ -4,13 +4,8 @@ import { createSearchParams, Link, useNavigate, useSearchParams } from "react-ro
 import { Notice } from "../ui";
 import { api, fetchConfig, json, type Draft } from "../api";
 import { getAddress } from "viem";
-import {
-  fundThemes,
-  ProposalState,
-  sharedPolicyPreset,
-  type FundTemplate,
-  type FundTheme,
-} from "@dfund/shared";
+import { fundThemes, ProposalState, type FundTemplate, type FundTheme } from "@dfund/shared";
+import { startingPolicy } from "../startingPolicy";
 import { proposalStates } from "../proposalData";
 import { MemberCount } from "../components/MemberCount";
 import { FundArt } from "../components/FundArt";
@@ -322,8 +317,7 @@ export function CreateDraft() {
           organizationId: organization || undefined,
           theme,
           template: fallback ? "club" : template,
-          // O14: both templates start on "Balanced"; the draft page can change it.
-          ...(fallback ? {} : { policy: sharedPolicyPreset("balanced", 2) }),
+          ...(fallback ? {} : { policy: startingPolicy(template) }),
         }),
       });
       const params = createSearchParams({ created: result.id });
