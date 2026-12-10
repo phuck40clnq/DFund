@@ -192,6 +192,26 @@ test("a draft remembers the suggested level of its rules; rules set by hand have
     null,
   );
 });
+test("the policy_preset schema step runs again on start, keeps saved levels and rejects others", async (t) => {
+  const created = await call(owner, "POST", "/drafts", {
+    name: "Rerun fund",
+    description: "Schema rerun",
+    votingDuration: 86400,
+    policyPreset: "simple",
+  });
+  assert.equal(created.statusCode, 200, created.body);
+  const draftId = created.json().id;
+  t.after(() => db.query("DELETE FROM drafts WHERE id=$1", [draftId]));
+  // A draft without a level (NULL) is covered by the test above.
+  await initializeDatabase();
+  const after = await call(owner, "GET", `/drafts/${draftId}`);
+  assert.equal(after.statusCode, 200, after.body);
+  assert.equal(after.json().draft.policy_preset, "simple");
+  await assert.rejects(
+    db.query("UPDATE drafts SET policy_preset='fast' WHERE id=$1", [draftId]),
+    /drafts_policy_preset_check/,
+  );
+});
 test("fund and draft routes return EIP-55 addresses although the database stores lowercase", async (t) => {
   // Lowercase with hex letters, so the checksummed form differs.
   const fundAddress = "0xabcdef0000000000000000000000000000000044",

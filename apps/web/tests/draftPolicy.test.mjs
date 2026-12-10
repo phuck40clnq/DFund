@@ -1,6 +1,15 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { SHARED_SIMPLE_POLICY, policyPreset, sharedPolicyPreset } from "@dfund/shared";
+import {
+  MAX_MEMBERS,
+  SHARED_SIMPLE_POLICY,
+  fitPolicy,
+  minThreshold,
+  policyError,
+  policyPreset,
+  sharedPolicyError,
+  sharedPolicyPreset,
+} from "@dfund/shared";
 import { presetAt, presetPolicy } from "../src/draftPolicy.ts";
 
 // 05-app SC-02: every suggested level is sized to the real number of members N, never to a fixed
@@ -67,4 +76,32 @@ test("the demo level is recognised only where it is offered", () => {
   const demo = { ...SHARED_SIMPLE_POLICY, timelock: 120 };
   assert.equal(presetAt(demo, "friends", 3, sharedPolicyPreset, all), "demo");
   assert.equal(presetAt(demo, "friends", 3, sharedPolicyPreset, all.slice(0, 3)), null);
+});
+
+// What the page activates is fitPolicy(rules, N, M); the contract checks the same limits as
+// sharedPolicyError, none of which depend on the member count.
+test("every level stays valid for every member count and approval threshold", () => {
+  for (const [preset, problem] of [
+    [sharedPolicyPreset, sharedPolicyError],
+    [policyPreset, policyError],
+  ])
+    for (const template of ["friends", "club"])
+      for (const id of all)
+        for (let members = 2; members <= MAX_MEMBERS; members++)
+          for (let threshold = minThreshold(members); threshold <= members; threshold++) {
+            const rules = fitPolicy(presetPolicy(id, template, members, preset), members, threshold);
+            assert.equal(problem(rules), null, `${id} ${template} ${members}/${threshold}`);
+          }
+});
+
+test("rules set by hand stay valid when members join or leave", () => {
+  const custom = [
+    { largeSpendBps: 2500, largeThreshold: 3, timelock: 7200, vetoThreshold: 1 },
+    { largeSpendBps: 0, largeThreshold: 0, timelock: 60, vetoThreshold: 0 },
+    { largeSpendBps: 10_000, largeThreshold: 20, timelock: 14 * 86400, vetoThreshold: 20 },
+  ];
+  for (const rules of custom)
+    for (let members = 2; members <= MAX_MEMBERS; members++)
+      for (let threshold = minThreshold(members); threshold <= members; threshold++)
+        assert.equal(sharedPolicyError(fitPolicy(rules, members, threshold)), null);
 });
