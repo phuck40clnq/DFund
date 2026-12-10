@@ -16,6 +16,7 @@ import { api } from "../api";
 import { isSharedFund } from "../sharedChain";
 import { AuditFundPicker, type AuditFundOption } from "../components/AuditFundPicker";
 import { statePills } from "../proposalText";
+import { SHARED_VERIFICATION_UNSUPPORTED as SHARED_UNSUPPORTED } from "../verificationText";
 
 function describe(event: FundEvent) {
   switch (event.name) {
@@ -54,8 +55,6 @@ function describe(event: FundEvent) {
  * Verification replays blockchain events independently. An optional authenticated
  * server list helps select a fund; it never supplies verification results.
  */
-const SHARED_UNSUPPORTED = "Automatic verification is not yet supported for this kind of fund.";
-
 export function AuditPage({ signedIn = false }: { signedIn?: boolean }) {
   const { address: raw } = useParams();
   const navigate = useNavigate();
