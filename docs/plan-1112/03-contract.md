@@ -821,7 +821,12 @@ Anvil có cờ tắt giới hạn kích thước. Dùng cờ đó chỉ che lỗ
 | `leave` | 20 thành viên | < 200.000 |
 | `claim` | | đo |
 
-Kết quả ghi vào bảng B2 (giao diện hoặc slide demo, xem [08](08-demo.md)), kèm ngày đo và phiên bản công cụ. Vượt mục tiêu là cảnh báo cần xem lại, không phải lỗi. Đo ngày 10/12/2026: `createFund` vượt mục tiêu; số đo và quyết định ở §14.4.
+**Luật so sánh** (quyết định của người điều phối ngày 10/12/2026):
+- So với mục tiêu bằng số gas **sau khi trừ phần hoàn**. EVM hoàn lại một phần gas, ví dụ khi đưa một ô nhớ về 0; phần hoàn tối đa bằng 1/5 số gas trước khi hoàn (EIP-3529).
+- Bảng B2 và tài liệu PHẢI ghi cả số **trước khi hoàn** bên cạnh số sau hoàn.
+- Vượt mục tiêu là cảnh báo cần xem lại, không phải lỗi.
+
+Kết quả ghi vào bảng B2 (giao diện hoặc slide demo, xem [08](08-demo.md)), kèm ngày đo và phiên bản công cụ. Cách đo từng con số: xem PR #8. Đo ngày 10/12/2026: `createFund` vượt mục tiêu; số đo và quyết định ở §14.4.
 
 ---
 
