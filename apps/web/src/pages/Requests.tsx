@@ -5,12 +5,13 @@ import {
   treasuryAbi,
   fundEventAbi,
   formatToken,
-  ProposalState,
   TOKEN_SYMBOL,
   fundingRequestDigest,
 } from "@dfund/shared";
 import { api, fetchFundRecipients, json, type FundRecipient } from "../api";
+import { proposalExecuted, requestsInView } from "../requestState";
 import { send, type EvmWallet, type TxStage } from "../chain";
+import { isSharedFund, sharedFundAbi } from "../sharedChain";
 import { Breadcrumbs } from "../components/Breadcrumbs";
 import { askConfirm } from "../confirm";
 import { Notice, TxProgress, CopyButton, AddressDetails } from "../ui";
@@ -119,7 +120,7 @@ export function Requests({
     }
   }
   const linked = new Set(items?.flatMap(({ proposal_id }) => proposal_id ?? []));
-  const visibleRequests = items?.filter((item) => !onChainOnly || item.proposal_id !== null);
+  const visibleRequests = items && requestsInView(items, onChainOnly);
   const proposalRows = items && renderProposals(linked);
   return (
     <section className="card form-card">
@@ -253,6 +254,8 @@ export function Requests({
 type RequestData = {
   request: FundingRequest;
   canReview: boolean;
+  /** Which contract numbering `proposalState` uses (SharedFund and old funds differ). */
+  fundKind: "shared" | "legacy";
   proposalState: number | null;
   comments: { id: string; body: string; display_name: string; created_at: string }[];
 };
@@ -310,10 +313,12 @@ export function RequestPage({ wallet }: { wallet: EvmWallet }) {
       }))
     )
       return;
+    // 05-app.md SC-12: same function and event on both contracts; call each with its own ABI.
+    const shared = await isSharedFund(row.fund_address);
     const { receipt } = await send(
       wallet,
       getAddress(row.fund_address),
-      treasuryAbi,
+      shared ? sharedFundAbi : treasuryAbi,
       "createRequestProposal",
       [getAddress(row.recipient), BigInt(row.amount), row.title, row.digest],
       setStage,
@@ -336,12 +341,14 @@ export function RequestPage({ wallet }: { wallet: EvmWallet }) {
       method: "POST",
       body: json({ proposalId: proposalId.toString() }),
     });
-    navigate(`/fund/${row.fund_address}/proposal/${proposalId}`);
+    navigate(`/fund/${getAddress(row.fund_address)}/proposal/${proposalId}`);
   }
   return (
     <>
       <Breadcrumbs
-        items={[{ label: "Fund requests", to: `/fund/${row.fund_address}?tab=requests` }]}
+        items={[
+          { label: "Fund requests", to: `/fund/${getAddress(row.fund_address)}?tab=requests` },
+        ]}
       />
       <header className="page-heading">
         <div>
@@ -413,7 +420,7 @@ export function RequestPage({ wallet }: { wallet: EvmWallet }) {
             <>
               <Link
                 className="primary"
-                to={`/fund/${row.fund_address}/proposal/${row.proposal_id}`}
+                to={`/fund/${getAddress(row.fund_address)}/proposal/${row.proposal_id}`}
               >
                 Open on-chain proposal
               </Link>
@@ -551,7 +558,7 @@ export function RequestPage({ wallet }: { wallet: EvmWallet }) {
               </button>
             </form>
           )}
-          {isAuthor && data.proposalState === ProposalState.Executed && (
+          {isAuthor && proposalExecuted(data.fundKind, data.proposalState) && (
             <form
               onSubmit={(e) => {
                 e.preventDefault();

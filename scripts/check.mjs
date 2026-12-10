@@ -49,7 +49,11 @@ try {
     );
   }
   await run("Web tests", ["--test", "tests/*.test.mjs"], tool("apps/web"));
-  await run("Demo persistence tests", ["--test", "scripts/anvil-state.test.mjs"]);
+  await run("Demo persistence tests", [
+    "--test",
+    "scripts/anvil-state.test.mjs",
+    "scripts/demo-reset.test.mjs",
+  ]);
   await run("Contract tests", [tool("scripts/forge.mjs"), "test"]);
   await run("Backend build", [tsc, "-p", "apps/backend/tsconfig.build.json"]);
   // Do not replace the bundle that an existing share.cmd process is serving.

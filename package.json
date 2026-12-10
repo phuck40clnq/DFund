@@ -20,6 +20,8 @@
     "demo:share": "node scripts/share.mjs",
     "demo:reset": "node scripts/demo-reset.mjs",
     "demo:stop": "node scripts/demo-stop.mjs",
+    "demo:seed": "pnpm --filter @dfund/backend exec tsx scripts/prepare-demo-seed.ts",
+    "demo:funds": "pnpm --filter @dfund/backend exec tsx scripts/prepare-demo-funds.ts",
     "test:local": "node scripts/demo.mjs --smoke",
     "test:ui": "node scripts/ui-test.mjs",
     "verify:fund": "pnpm --filter @dfund/backend verify:fund",

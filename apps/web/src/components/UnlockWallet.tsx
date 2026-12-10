@@ -1,13 +1,16 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { Hex } from "viem";
-import { api, ApiError, json } from "../api";
+import { ApiError, type User } from "../api";
+import { unlockKey } from "../accountKeys";
 import { passwordIssue } from "../credentialValidation";
 import { PasswordInput } from "./PasswordInput";
 
 export function UnlockWallet({
+  user,
   onUnlock,
   onCancel,
 }: {
+  user: User;
   onUnlock: (key: Hex) => void;
   onCancel: () => void;
 }) {
@@ -35,12 +38,9 @@ export function UnlockWallet({
     setBusy(true);
     setError("");
     try {
-      const result = await api<{ privateKey: Hex }>("/auth/unlock", {
-        method: "POST",
-        body: json({ password }),
-      });
+      const key = await unlockKey(user, password);
       setPassword("");
-      onUnlock(result.privateKey);
+      onUnlock(key);
     } catch (cause) {
       if (cause instanceof ApiError && cause.status === 401)
         setIncorrectPassword("Incorrect password. Try again.");
@@ -92,7 +92,7 @@ export function UnlockWallet({
             Cancel
           </button>
           <button className="primary" disabled={busy}>
-            {busy ? "Unlocking..." : "Unlock"}
+            {busy ? "Unlocking wallet..." : "Unlock"}
           </button>
         </div>
       </form>

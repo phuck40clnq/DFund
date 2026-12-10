@@ -13,8 +13,10 @@ import {
   validAddress,
 } from "../chain";
 import { api } from "../api";
+import { isSharedFund } from "../sharedChain";
 import { AuditFundPicker, type AuditFundOption } from "../components/AuditFundPicker";
 import { statePills } from "../proposalText";
+import { SHARED_VERIFICATION_UNSUPPORTED as SHARED_UNSUPPORTED } from "../verificationText";
 
 function describe(event: FundEvent) {
   switch (event.name) {
@@ -98,6 +100,27 @@ export function AuditPage({ signedIn = false }: { signedIn?: boolean }) {
     queueMicrotask(() => {
       if (cancelled) return;
       setVerification({ address, progress: "" });
+      // R-75: the 17 checks are for the old contracts. Ask sharedFundVersion() first and stop there.
+      // A failed read says nothing about the kind, so never run the old checks on it.
+      void isSharedFund(address).then(
+        (shared) => {
+          if (cancelled) return;
+          if (shared) {
+            setVerification({ address, error: SHARED_UNSUPPORTED });
+            return;
+          }
+          runAudit();
+        },
+        () => {
+          if (!cancelled)
+            setVerification({
+              address,
+              error: "Could not read this fund from the blockchain. Try again.",
+            });
+        },
+      );
+    });
+    const runAudit = () =>
       auditFund(publicClient as unknown as PublicClient, address, {
         chunk: localDemo ? 100_000n : 2_000n,
         onProgress: (progress) => {
@@ -114,7 +137,6 @@ export function AuditPage({ signedIn = false }: { signedIn?: boolean }) {
               error: cause instanceof Error ? cause.message : "Verification failed. Try again.",
             });
         });
-    });
     return () => {
       cancelled = true;
     };
@@ -146,7 +168,9 @@ export function AuditPage({ signedIn = false }: { signedIn?: boolean }) {
         onVerify={verify}
         onRetry={() => setListAttempt((value) => value + 1)}
       />
-      {error && <Notice message={error} kind="error" />}
+      {error && (
+        <Notice message={error} kind={error === SHARED_UNSUPPORTED ? undefined : "error"} />
+      )}
       {address && !report && !error && <Notice message={`Verifying… ${progress}`} />}
       {report && (
         <>

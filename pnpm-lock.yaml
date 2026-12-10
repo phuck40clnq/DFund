@@ -280,6 +280,12 @@ importers:
       '@dfund/shared':
         specifier: workspace:*
         version: link:../../packages/shared
+      '@noble/ciphers':
+        specifier: 1.3.0
+        version: 1.3.0
+      '@noble/hashes':
+        specifier: 1.8.0
+        version: 1.8.0
       react:
         specifier: ^19.2.8
         version: 19.3.0

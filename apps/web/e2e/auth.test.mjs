@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { BASE, launchBrowser, assertLayout } from "./helpers.mjs";
+import { BASE, launchBrowser, assertLayout, clearInput } from "./helpers.mjs";
 const browser = await launchBrowser();
 try {
   const page = await browser.newPage();
@@ -58,8 +58,7 @@ try {
     await page.$eval("#password-error", (element) => element.getAttribute("role")),
     "alert",
   );
-  await page.click("#password", { clickCount: 3 });
-  await page.keyboard.press("Backspace");
+  await clearInput(await page.$("#password"));
   await page.type("#password", password);
   assert.equal(await page.$("#password-error"), null);
   await page.type("#confirmation", "different password");
@@ -69,12 +68,7 @@ try {
     await page.$eval("#confirmation", (element) => element.getAttribute("aria-invalid")),
     "true",
   );
-  await page.$eval("#confirmation", (e) => {
-    e.value = "";
-    e.dispatchEvent(new Event("input", { bubbles: true }));
-  });
-  await page.click("#confirmation", { clickCount: 3 });
-  await page.keyboard.press("Backspace");
+  await clearInput(await page.$("#confirmation"));
   await page.type("#confirmation", password);
   await button("Create account");
   await wait("Workspace");
@@ -83,7 +77,7 @@ try {
     await page.$$eval(".workspace-sidebar nav a", (links) =>
       links.map((link) => link.textContent.trim()),
     ),
-    ["Workspace", "Organizations", "Friends", "My tasks", "Verify"],
+    ["Workspace", "Organizations", "Friends", "My tasks", "Verify", "Notifications"],
   );
   assert.equal(await page.$eval(".account-menu", (menu) => menu.open), false);
   await page.click(".account-menu > summary");
@@ -97,6 +91,7 @@ try {
   await page.goto(new URL("/?view=tasks", BASE).href);
   await page.waitForFunction(() => location.pathname === "/tasks");
   await page.click('.workspace-sidebar nav a[href="/"]');
+  await page.waitForFunction(() => document.querySelector("main h1")?.textContent === "Workspace");
   await page.click('a[href="/create"]');
   await page.waitForFunction(
     () => document.querySelector("main h1")?.textContent === "Create a fund",
@@ -117,6 +112,24 @@ try {
   const draftName = `Study ${Date.now()}`;
   await page.click('a[href="/create"]');
   await wait("Create a fund");
+  // The rules answer starts at the template the chosen fund type suggests (plan 05-app SC-02 step 2;
+  // §4.2: the Friends type suggests Friends rules). Only Club funds have the funding requests whose
+  // member recipients are checked after activation, so the creator switches to Club rules.
+  const clubRules = await page.waitForFunction(() =>
+    [...document.querySelectorAll('input[name="template"]')].find((input) =>
+      input.closest("label")?.textContent.includes("(Club rules)"),
+    ),
+  );
+  assert.equal(
+    await page.$eval('.theme-choice[aria-pressed="true"]', (choice) => choice.dataset.theme),
+    "friends",
+  );
+  const checkedRules = () =>
+    page.$eval('input[name="template"]:checked', (input) => input.closest("label").textContent);
+  assert.match(await checkedRules(), /\(Friends rules\)/);
+  await clubRules.asElement().click();
+  assert.equal(await clubRules.evaluate((input) => input.checked), true);
+  assert.match(await checkedRules(), /\(Club rules\)/);
   await page.type('input[placeholder="For example: Community learning fund"]', draftName);
   await page.type("textarea", "Shared study resources");
   await button("Create");
@@ -197,11 +210,14 @@ try {
   assert.equal(await page.$("#password"), null);
   await button("Sign out");
   await wait("Sign in");
+  // The spec does not ask the sign-in form to remember the username across the reloads above
+  // (today it starts empty), so enter it again whatever the box holds.
+  await clearInput(await page.$("#username"));
+  await page.type("#username", username);
   await page.type("#password", "incorrect password");
   await button("Sign in");
   await wait("Incorrect username or password.");
-  await page.click("#password", { clickCount: 3 });
-  await page.keyboard.press("Backspace");
+  await clearInput(await page.$("#password"));
   await page.type("#password", password);
   await button("Sign in");
   await wait("Workspace");
@@ -254,13 +270,16 @@ try {
   await page.waitForSelector("#unlock-password");
   await page.type("#unlock-password", "incorrect password");
   await button("Unlock");
-  await wait("Incorrect username or password.");
-  await page.click("#unlock-password", { clickCount: 3 });
-  await page.keyboard.press("Backspace");
+  await wait("Incorrect password. Try again.");
+  await clearInput(await page.$("#unlock-password"));
   await page.type("#unlock-password", password);
   await button("Unlock");
   await page.waitForFunction(() => location.pathname.startsWith("/fund/"), { timeout: 60000 });
   assert.equal(await page.$("#unlock-password"), null);
+  // Until the fund's saved profile loads, the page shows the "community" theme and treats the fund
+  // as Club (SharedFund.tsx:191-192). The Friends theme proves the profile is in, so the Requests
+  // tab below comes from the saved Club rules.
+  await page.waitForSelector('.fund-page[data-theme="friends"]');
   await button("Requests");
   await button("New request");
   await page.waitForFunction(

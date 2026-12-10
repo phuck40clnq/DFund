@@ -11,6 +11,8 @@ import { RequestPage } from "./pages/Requests";
 import { DraftPage, InvitePage } from "./pages/Draft";
 import { FundPage, ProposalPage } from "./pages/Fund";
 import { AuditPage } from "./pages/Audit";
+import { NotificationsPage } from "./pages/Notifications";
+import { AccountPage } from "./pages/Account";
 
 export function Workspace({
   user,
@@ -47,6 +49,8 @@ export function Workspace({
         <Route path="/invite/:token" element={<InvitePage />} />
         <Route path="/fund/:address" element={<FundPage wallet={wallet} />} />
         <Route path="/fund/:address/proposal/:id" element={<ProposalPage wallet={wallet} />} />
+        <Route path="/notifications" element={<NotificationsPage />} />
+        <Route path="/account" element={<AccountPage user={user} />} />
         <Route
           path="*"
           element={

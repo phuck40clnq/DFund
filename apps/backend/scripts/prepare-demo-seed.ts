@@ -5,13 +5,14 @@ import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { protectWallet } from "../src/passwords.js";
 import {
   fundSpecs,
+  seedDirectory,
   totalSeedDonations,
   validateSeedManifest,
   type DemoSeedManifest,
 } from "../src/demoSeedPlan.js";
 import { writeSeedAccounts } from "../src/demoSeedExport.js";
 
-const directory = resolve(import.meta.dirname, "../../../.demo/seed");
+const directory = seedDirectory();
 mkdirSync(directory, { recursive: true });
 const file = resolve(directory, "manifest.json");
 let manifest: DemoSeedManifest;

@@ -22,7 +22,9 @@ import { ReportTab } from "../components/Report";
 import { CopyButton, ExplorerLink, Notice, TxProgress } from "../ui";
 import { askConfirm } from "../confirm";
 import { useAutoRefresh } from "../hooks";
-import { api, fetchMemberNames, type Draft } from "../api";
+import { api, fetchConfig, fetchMemberNames, type Draft } from "../api";
+import { legacyContributionNeedsApproval } from "../fundOrigin";
+import { walletCovers } from "../walletBalance";
 import {
   amount,
   explorer,
@@ -52,6 +54,8 @@ import { FundMemberList } from "../components/FundMemberList";
 import { FundFriendInvites } from "../components/FundFriendInvites";
 import { FundArt } from "../components/FundArt";
 import { Requests } from "./Requests";
+import { SharedFundPage } from "./SharedFund";
+import { useFundKind } from "../hooks";
 
 type FundInfo = Awaited<ReturnType<typeof readFund>>;
 type ProposalInfo = Awaited<ReturnType<typeof readProposal>>;
@@ -142,7 +146,17 @@ function FundDetails({
   );
 }
 
+/** Opens the page for the fund's contract kind (05-app.md §2.6); old funds keep their page. */
 export function FundPage({ wallet }: { wallet: EvmWallet }) {
+  const { address: rawAddress } = useParams();
+  const address = rawAddress && validAddress(rawAddress) ? getAddress(rawAddress) : null;
+  const shared = useFundKind(address);
+  if (address && shared === null) return <div>Loading fund data…</div>;
+  if (address && shared) return <SharedFundPage key={address} address={address} wallet={wallet} />;
+  return <LegacyFundPage wallet={wallet} />;
+}
+
+function LegacyFundPage({ wallet }: { wallet: EvmWallet }) {
   const { address: rawAddress } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
   const address = rawAddress && validAddress(rawAddress) ? getAddress(rawAddress) : null;
@@ -520,23 +534,27 @@ export function FundPage({ wallet }: { wallet: EvmWallet }) {
               onClick={() =>
                 action(async () => {
                   const value = amount(deposit);
-                  if (value > walletBalance)
-                    throw new Error(
-                      `Your wallet has ${money(walletBalance)}. Get test tokens first.`,
-                    );
-                  const allowance = await publicClient.readContract({
-                    address: currentFund.token,
-                    abi: tokenAbi,
-                    functionName: "allowance",
-                    args: [getAddress(wallet.address), address],
+                  const balance = await walletCovers(publicClient, {
+                    token: currentFund.token,
+                    owner: getAddress(wallet.address),
+                    value,
+                    money,
                   });
-                  const needsApproval = allowance < value;
+                  setWalletBalance(balance);
+                  // Verify-before-sign: only a fund of the old-fund factory, with its token, is approved.
+                  const needsApproval = await legacyContributionNeedsApproval(publicClient, {
+                    legacyFactory: (await fetchConfig()).legacyFactoryAddress,
+                    fund: address,
+                    fundToken: currentFund.token,
+                    owner: getAddress(wallet.address),
+                    value,
+                  });
                   const ok = await askConfirm({
                     title: `Contribute ${money(value)} to the fund`,
                     rows: [
                       ["Fund", fundDisplayName(currentFund.name)],
                       ["Amount", money(value)],
-                      ["Remaining wallet balance", money(walletBalance - value)],
+                      ["Remaining wallet balance", money(balance - value)],
                       ["Transactions", needsApproval ? "2 (token approval + contribution)" : "1"],
                     ],
                     message: currentFund.treasury
@@ -1115,11 +1133,17 @@ const historyLabels: Record<string, string> = {
   MemberRemoved: "Member left",
   ThresholdChanged: "Threshold changed",
   ProposalQueued: "Queued",
-  VetoCast: "Your withdrawable share",
+  VetoCast: "Veto",
   ProposalCancelled: "Cancelled",
   PolicyChanged: "Policy changed",
   MemberReplaced: "Wallet replaced",
   EvidenceAttached: "Attachment",
+  Contributed: "Contribution",
+  Donated: "Donation",
+  MemberExited: "Member left",
+  ProposalApproved: "Approved",
+  ProposalVetoed: "Vetoed",
+  FundClosed: "Fund dissolved",
 };
 
 function historyPage(address: Address, cursor?: string) {
@@ -1179,12 +1203,45 @@ function describe(item: HistoryEvent, nameOf: (address: string) => string) {
       }, ${Number(args.timelock) ? `wait ${formatDuration(Number(args.timelock))}` : "no waiting period"}, ${
         Number(args.vetoThreshold) ? `${String(args.vetoThreshold)} vetoes` : "vetoes disabled"
       }`;
+    case "Contributed":
+      return `${nameOf(String(args.member))} contributed ${value}`;
+    case "Donated":
+      return `${nameOf(String(args.donor))} donated ${value} to the common pool`;
+    case "MemberExited": {
+      const payout = typeof args.payout === "string" ? money(BigInt(args.payout)) : "their share";
+      return Number(args.reason) === 2
+        ? `${nameOf(String(args.member))} claimed ${payout}`
+        : `${nameOf(String(args.member))} ${Number(args.reason) === 1 ? "was removed" : "left the fund"} and received ${payout}`;
+    }
+    case "ProposalApproved":
+      return `Proposal ${id} has enough approvals; it can be executed after ${new Date(
+        Number(args.executableAt) * 1000,
+      ).toLocaleString("en-GB")}`;
+    case "ProposalRejected":
+      return `Proposal ${id} was rejected`;
+    case "ProposalVetoed":
+      return `Proposal ${id} was vetoed`;
+    case "FundClosed":
+      return `The fund was dissolved; ${
+        typeof args.commonPoolPaid === "string"
+          ? money(BigInt(args.commonPoolPaid))
+          : "the common pool"
+      } of donations went to ${nameOf(String(args.commonPoolRecipient))}`;
     default:
       return item.event_name;
   }
 }
 
-function History({ address, nameOf }: { address: Address; nameOf: (address: string) => string }) {
+export function History({
+  address,
+  nameOf,
+  reportsLink = true,
+}: {
+  address: Address;
+  nameOf: (address: string) => string;
+  /** Links to the page's "report" tab, which only the old fund page has. */
+  reportsLink?: boolean;
+}) {
   const [items, setItems] = useState<HistoryEvent[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -1238,15 +1295,20 @@ function History({ address, nameOf }: { address: Address; nameOf: (address: stri
       refresh().catch((cause: Error) => setError(cause.message));
     });
   }, [refresh]);
-  const visible = filter === "all" ? items : items.filter((item) => item.event_name === filter);
+  const labelOf = (item: HistoryEvent) => historyLabels[item.event_name] ?? item.event_name;
+  // One chip per kind of activity the fund actually has; the old and new contracts share labels.
+  const kinds = [...new Set(items.map(labelOf))];
+  const visible = filter === "all" ? items : items.filter((item) => labelOf(item) === filter);
   return (
     <section className="card form-card">
       <div className="section-title">
         <h2>Blockchain activity</h2>
         <div className="button-row">
-          <Link className="secondary-link" to="?tab=report">
-            View reports
-          </Link>
+          {reportsLink && (
+            <Link className="secondary-link" to="?tab=report">
+              View reports
+            </Link>
+          )}
           <RefreshButton
             label="Refresh activity"
             onClick={() => refresh().catch((cause: Error) => setError(cause.message))}
@@ -1258,7 +1320,7 @@ function History({ address, nameOf }: { address: Address; nameOf: (address: stri
         {stale && " · Activity may be out of date"}
       </p>
       <div className="filter-row" role="group" aria-label="Filter activity">
-        {[["all", "All"], ...Object.entries(historyLabels)].map(([value, label]) => (
+        {[["all", "All"], ...kinds.map((kind) => [kind, kind])].map(([value, label]) => (
           <button
             key={value}
             className={`chip ${filter === value ? "selected" : ""}`}
@@ -1275,7 +1337,7 @@ function History({ address, nameOf }: { address: Address; nameOf: (address: stri
           <div className="history-row" key={`${item.transaction_hash}-${item.log_index}`}>
             <span className="history-dot" />
             <div>
-              <strong>{historyLabels[item.event_name] ?? item.event_name}</strong>
+              <strong>{labelOf(item)}</strong>
               <span className="history-text">{describe(item, nameOf)}</span>
               <small>
                 {item.block_time

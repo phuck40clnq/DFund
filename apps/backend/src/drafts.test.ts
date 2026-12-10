@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import Fastify from "fastify";
 import cookie from "@fastify/cookie";
+import { getAddress } from "viem";
 import { ClientError, hash } from "./validation.js";
 import type { verifyFundDeployment } from "./chain.js";
 process.env.NODE_ENV = "test";
@@ -23,7 +24,7 @@ const owner = "0x0000000000000000000000000000000000000001",
 for (const address of [owner, member, stranger]) {
   await db.query("INSERT INTO users(address,display_name) VALUES($1,$1)", [address]);
   await db.query(
-    "INSERT INTO sessions(token_hash,address,expires_at) VALUES($1,$2,now()+interval '1 hour')",
+    "INSERT INTO sessions(token_hash,address,expires_at,auth_provider) VALUES($1,$2,now()+interval '1 hour','password')",
     [hash(address), address],
   );
 }
@@ -42,7 +43,9 @@ registerDraftRoutes(app, async (input) => {
   verifyCalls++;
   verified = input;
   await verificationGate?.();
-  return chainMatches;
+  return chainMatches
+    ? { ok: true as const, factory: input.fundAddress, kind: "shared" as const }
+    : { ok: false as const, factory: null, kind: null };
 });
 registerRequestRoutes(app);
 registerOrganizationRoutes(app);
@@ -152,6 +155,96 @@ test("fund member counts include the community once, exclude pending invites and
       .funds.some((row: { id: string }) => row.id === draftId),
     false,
   );
+});
+// 05-app SC-02: a suggested level is sized to the real member count, so the draft remembers which
+// level its rules came from (null: the creator set them by hand) and the page can resize them.
+test("a draft remembers the suggested level of its rules; rules set by hand have none", async (t) => {
+  const balanced = { largeSpendBps: 3000, largeThreshold: 2, timelock: 86400, vetoThreshold: 1 };
+  const create = (policyPreset: unknown) =>
+    call(owner, "POST", "/drafts", {
+      name: "Level fund",
+      description: "Suggested level",
+      votingDuration: 86400,
+      template: "club",
+      policy: balanced,
+      policyPreset,
+    });
+  assert.equal((await create("fast")).statusCode, 400);
+  const created = await create("balanced");
+  assert.equal(created.statusCode, 200, created.body);
+  const draftId = created.json().id;
+  t.after(() => db.query("DELETE FROM drafts WHERE id=$1", [draftId]));
+  const level = async () =>
+    (await call(owner, "GET", `/drafts/${draftId}`)).json().draft.policy_preset;
+  assert.equal(await level(), "balanced");
+  const patch = (body: Record<string, unknown>) =>
+    call(owner, "PATCH", `/drafts/${draftId}/policy`, body);
+  assert.equal((await patch({ ...balanced, timelock: 120, policyPreset: "demo" })).statusCode, 200);
+  assert.equal(await level(), "demo");
+  assert.equal((await patch({ ...balanced, policyPreset: "fast" })).statusCode, 400);
+  assert.equal(await level(), "demo");
+  assert.equal((await patch({ ...balanced, vetoThreshold: 2 })).statusCode, 200);
+  assert.equal(await level(), null);
+  const older = await create(undefined);
+  t.after(() => db.query("DELETE FROM drafts WHERE id=$1", [older.json().id]));
+  assert.equal(
+    (await call(owner, "GET", `/drafts/${older.json().id}`)).json().draft.policy_preset,
+    null,
+  );
+});
+test("the policy_preset schema step runs again on start, keeps saved levels and rejects others", async (t) => {
+  const created = await call(owner, "POST", "/drafts", {
+    name: "Rerun fund",
+    description: "Schema rerun",
+    votingDuration: 86400,
+    policyPreset: "simple",
+  });
+  assert.equal(created.statusCode, 200, created.body);
+  const draftId = created.json().id;
+  t.after(() => db.query("DELETE FROM drafts WHERE id=$1", [draftId]));
+  // A draft without a level (NULL) is covered by the test above.
+  await initializeDatabase();
+  const after = await call(owner, "GET", `/drafts/${draftId}`);
+  assert.equal(after.statusCode, 200, after.body);
+  assert.equal(after.json().draft.policy_preset, "simple");
+  await assert.rejects(
+    db.query("UPDATE drafts SET policy_preset='fast' WHERE id=$1", [draftId]),
+    /drafts_policy_preset_check/,
+  );
+});
+test("fund and draft routes return EIP-55 addresses although the database stores lowercase", async (t) => {
+  // Lowercase with hex letters, so the checksummed form differs.
+  const fundAddress = "0xabcdef0000000000000000000000000000000044",
+    factoryAddress = "0xfedcba0000000000000000000000000000000045";
+  const created = await call(owner, "POST", "/drafts", {
+    name: "Checksum fund",
+    description: "Address format",
+    votingDuration: 86400,
+  });
+  assert.equal(created.statusCode, 200, created.body);
+  const draftId = created.json().id;
+  t.after(() => db.query("DELETE FROM drafts WHERE id=$1", [draftId]));
+  await db.query("UPDATE drafts SET fund_address=$1, factory_address=$2 WHERE id=$3", [
+    fundAddress,
+    factoryAddress,
+    draftId,
+  ]);
+  type Row = { id: string; fund_address: string; factory_address: string; owner_address: string };
+  const expected = {
+    fund_address: getAddress(fundAddress),
+    factory_address: getAddress(factoryAddress),
+    owner_address: getAddress(owner),
+  };
+  const pick = (row: Row | undefined) => ({
+    fund_address: row?.fund_address,
+    factory_address: row?.factory_address,
+    owner_address: row?.owner_address,
+  });
+  const funds = (await call(owner, "GET", "/funds")).json().funds as Row[];
+  assert.deepEqual(pick(funds.find((row) => row.id === draftId)), expected);
+  const drafts = (await call(owner, "GET", "/drafts")).json().drafts as Row[];
+  assert.deepEqual(pick(drafts.find((row) => row.id === draftId)), expected);
+  assert.deepEqual(pick((await call(owner, "GET", `/drafts/${draftId}`)).json().draft), expected);
 });
 test("inactive funds cannot activate or accept funding requests", async () => {
   assert.equal((await call(owner, "POST", `/drafts/${id}/deployed`, deployment)).statusCode, 400);

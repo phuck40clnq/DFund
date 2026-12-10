@@ -187,6 +187,28 @@ export function policyPreset(id: PolicyPresetId, members: number): FundPolicy {
   return NO_POLICY;
 }
 
+/** SharedFund always waits: its policy is the old one with a waiting period of at least 1 minute. */
+export function sharedPolicyError(policy: FundPolicy): string | null {
+  const problem = policyError(policy);
+  if (problem) return problem;
+  if (policy.timelock < MIN_TIMELOCK)
+    return "The waiting period must be between 1 minute and 14 days";
+  return null;
+}
+
+/** Default policy of a new SharedFund draft: the "simple" tier (03-contract.md §2.3). */
+export const SHARED_SIMPLE_POLICY: FundPolicy = {
+  largeSpendBps: 0,
+  largeThreshold: 0,
+  timelock: 3600,
+  vetoThreshold: 0,
+};
+
+/** Suggested SharedFund policies (03-contract.md §2.3): like `policyPreset`, but "simple" waits 1 hour. */
+export function sharedPolicyPreset(id: PolicyPresetId, members: number): FundPolicy {
+  return id === "simple" ? SHARED_SIMPLE_POLICY : policyPreset(id, members);
+}
+
 export const policyPresetLabels: Record<PolicyPresetId, { title: string; hint: string }> = {
   simple: {
     title: "Simple",
@@ -199,6 +221,15 @@ export const policyPresetLabels: Record<PolicyPresetId, { title: string; hint: s
   strict: {
     title: "Strict",
     hint: "Payments over 10% of the balance need unanimous approval and wait 3 days.",
+  },
+};
+
+/** Labels for SharedFund levels: like `policyPresetLabels`, but its "simple" waits (03-contract §2.3). */
+export const sharedPolicyPresetLabels: Record<PolicyPresetId, { title: string; hint: string }> = {
+  ...policyPresetLabels,
+  simple: {
+    title: "Simple",
+    hint: `Payments wait ${formatDuration(SHARED_SIMPLE_POLICY.timelock)} after enough approvals. Best for small, trusted groups.`,
   },
 };
 

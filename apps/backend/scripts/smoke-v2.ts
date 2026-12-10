@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import {
+  createTestClient,
   createWalletClient,
   createPublicClient,
   http,
@@ -11,16 +12,29 @@ import {
 } from "viem";
 import { mnemonicToAccount } from "viem/accounts";
 import { foundry } from "viem/chains";
-import { factoryAbi, fundAbi, treasuryAbi, tokenAbi, auditFund } from "@dfund/shared";
+import {
+  factoryAbi,
+  fundAbi,
+  sharedFundAbi,
+  treasuryAbi,
+  tokenAbi,
+  auditFund,
+} from "@dfund/shared";
 const deployment = JSON.parse(
-  readFileSync(resolve(import.meta.dirname, "../../../deployments/local.json"), "utf8"),
+  readFileSync(
+    process.env.LOCAL_DEPLOYMENT_FILE ??
+      resolve(import.meta.dirname, "../../../deployments/local.json"),
+    "utf8",
+  ),
 ) as { tokenAddress: Address; factoryAddress: Address };
 const accounts = [0, 1, 2].map((addressIndex) =>
   mnemonicToAccount("test test test test test test test test test test test junk", {
     addressIndex,
   }),
 );
-const transport = http("http://127.0.0.1:8545"),
+// Overrides exist only to rehearse against a second, throwaway chain; `pnpm test:local` never sets them.
+const apiUrl = process.env.SMOKE_API_URL ?? "http://127.0.0.1:3001";
+const transport = http(process.env.LOCAL_RPC_URL ?? "http://127.0.0.1:8545"),
   client = createPublicClient({ chain: foundry, transport, pollingInterval: 100 });
 const wallets = accounts.map((account) =>
   createWalletClient({ account, chain: foundry, transport }),
@@ -42,10 +56,11 @@ async function api<T = Record<string, unknown>>(
   method = "GET",
   body?: unknown,
 ): Promise<T> {
-  const response = await fetch(`http://127.0.0.1:3001${path}`, {
+  const response = await fetch(`${apiUrl}${path}`, {
     method,
     headers: {
-      "Content-Type": "application/json",
+      // Fastify rejects an empty body sent as JSON, so only label requests that carry one.
+      ...(body === undefined ? {} : { "Content-Type": "application/json" }),
       Cookie: cookies[role] ?? "",
       Origin: "http://127.0.0.1:5173",
     },
@@ -57,6 +72,10 @@ async function api<T = Record<string, unknown>>(
   if (!response.ok) throw new Error(`${path}: ${response.status} ${JSON.stringify(data)}`);
   return data as T;
 }
+// New funds are SharedFunds unless the server runs in fallback mode (plan-1112, 05-app.md §2.3).
+const config = await api<{ factoryAddress: Address; fallbackMode: boolean }>(0, "/config");
+const shared = !config.fallbackMode;
+const policy = { largeSpendBps: 0, largeThreshold: 0, timelock: shared ? 60 : 0, vetoThreshold: 0 };
 async function send(
   role: number,
   address: Address,
@@ -90,15 +109,16 @@ const draft = await api<{ id: string }>(0, "/drafts", "POST", {
   description: "A council-controlled community fund",
   votingDuration: 86400,
   organizationId: org.id,
+  policy,
 });
 const councilInvite = await api<{ inviteToken: string }>(0, `/drafts/${draft.id}/invites`, "POST");
 await api(1, `/invites/${councilInvite.inviteToken}/accept`, "POST");
-const created = await send(0, deployment.factoryAddress, factoryAbi, "createFund", [
+const created = await send(0, config.factoryAddress, factoryAbi, "createFund", [
   "V2 smoke fund",
   accounts.slice(0, 2).map((a) => a.address),
   2n,
   86400n,
-  { largeSpendBps: 0, largeThreshold: 0, timelock: 0, vetoThreshold: 0 },
+  policy,
 ]);
 let fund: Address | undefined;
 for (const log of created.logs) {
@@ -133,7 +153,9 @@ if (
 )
   throw new Error("Repeated payment credited twice");
 await send(2, deployment.tokenAddress, tokenAbi, "approve", [fund, 100000000n]);
-await send(2, fund, fundAbi, "contribute", [100000000n]);
+// A non-member gives to a SharedFund by donating; the old club treasury called this contributing.
+if (shared) await send(2, fund, sharedFundAbi, "donate", [100000000n]);
+else await send(2, fund, fundAbi, "contribute", [100000000n]);
 if (
   await client.readContract({
     address: fund,
@@ -158,7 +180,7 @@ await api(2, `/requests/${request.id}`, "PATCH", {
 });
 await api(0, `/requests/${request.id}/review`, "POST", { status: "ready" });
 const details = await api<{ request: { digest: `0x${string}` } }>(2, `/requests/${request.id}`);
-await send(0, fund, treasuryAbi, "createRequestProposal", [
+await send(0, fund, shared ? sharedFundAbi : treasuryAbi, "createRequestProposal", [
   accountAt(2).address,
   25000000n,
   "Learning materials",
@@ -167,13 +189,33 @@ await send(0, fund, treasuryAbi, "createRequestProposal", [
 await api(0, `/requests/${request.id}/link`, "POST", { proposalId: "0" });
 await send(0, fund, fundAbi, "vote", [0n, true]);
 await send(1, fund, fundAbi, "vote", [0n, true]);
-await send(0, fund, fundAbi, "execute", [0n]);
+if (shared) {
+  // SharedFund always waits after the deciding vote; then anyone can execute, here a non-member.
+  const testClient = createTestClient({ chain: foundry, mode: "anvil", transport });
+  await testClient.increaseTime({ seconds: 60 });
+  await testClient.mine({ blocks: 1 });
+  await send(2, fund, sharedFundAbi, "execute", [0n]);
+} else await send(0, fund, fundAbi, "execute", [0n]);
 await api(2, `/requests/${request.id}/result`, "POST", {
   result: "Materials delivered and shared with workshop participants.",
 });
-const report = await auditFund(client as unknown as Parameters<typeof auditFund>[0], fund);
-const failures = report.checks.filter((check) => !check.ok);
-if (failures.length) throw new Error(JSON.stringify(failures));
-console.log(
-  "V2 smoke test passed: organization, invitation, test payment retry, donation, request revision, approval, execution, outcome and independent audit.",
-);
+if (shared) {
+  // The independent audit does not cover SharedFund yet (plan-1112 B6), so check the outcome directly.
+  const [executed, history] = await Promise.all([
+    client.readContract({ address: fund, abi: sharedFundAbi, functionName: "state", args: [0n] }),
+    api<{ events: { event_name: string }[] }>(1, `/funds/${fund}/history`),
+  ]);
+  if (executed !== 5) throw new Error("The SharedFund proposal was not executed");
+  if (!history.events.some((event) => event.event_name === "ProposalApproved"))
+    throw new Error("The indexer did not record SharedFund events");
+  console.log(
+    "SharedFund smoke test passed: organization, invitation, test payment retry, donation, request revision, approval, waiting period, execution by a non-member, outcome and indexed history.",
+  );
+} else {
+  const report = await auditFund(client as unknown as Parameters<typeof auditFund>[0], fund);
+  const failures = report.checks.filter((check) => !check.ok);
+  if (failures.length) throw new Error(JSON.stringify(failures));
+  console.log(
+    "V2 smoke test passed: organization, invitation, test payment retry, donation, request revision, approval, execution, outcome and independent audit.",
+  );
+}

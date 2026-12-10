@@ -4,11 +4,18 @@ import { getAddress } from "viem";
 import {
   MAX_MEMBERS,
   NO_POLICY,
+  SHARED_SIMPLE_POLICY,
+  fundThemes,
+  isFundTemplate,
+  isFundTheme,
   isValidThreshold,
   policyError,
+  sharedPolicyError,
   type FundPolicy,
+  type FundTemplate,
+  type FundTheme,
 } from "@dfund/shared";
-import { verifyFundDeployment } from "./chain.js";
+import { fallbackMode, verifyFundDeployment } from "./chain.js";
 import {
   reconcileMembers,
   fundMemberCountSql,
@@ -40,20 +47,77 @@ async function pendingApproverFriendInviteCount(client: QueryClient, draftId: st
   return Number(result.rows[0]?.count ?? 0);
 }
 
-/** Reads a policy from a request body; an absent body means "no extra rules". */
+/** New funds are SharedFunds, which always wait; fallback mode creates old funds (05-app.md §2.7). */
+const checkPolicy = (policy: FundPolicy) =>
+  fallbackMode() ? policyError(policy) : sharedPolicyError(policy);
+
+/** Reads a policy from a request body; an absent body means the simplest rules for the current mode. */
 function policyOf(value: unknown): FundPolicy {
-  if (value === undefined || value === null) return NO_POLICY;
+  const defaults = fallbackMode() ? NO_POLICY : SHARED_SIMPLE_POLICY;
+  if (value === undefined || value === null) return defaults;
   if (typeof value !== "object") throw new ClientError("Invalid approval policy");
   const body = value as Record<string, unknown>;
   const policy: FundPolicy = {
-    largeSpendBps: Number(body.largeSpendBps ?? 0),
-    largeThreshold: Number(body.largeThreshold ?? 0),
-    timelock: Number(body.timelock ?? 0),
-    vetoThreshold: Number(body.vetoThreshold ?? 0),
+    largeSpendBps: Number(body.largeSpendBps ?? defaults.largeSpendBps),
+    largeThreshold: Number(body.largeThreshold ?? defaults.largeThreshold),
+    timelock: Number(body.timelock ?? defaults.timelock),
+    vetoThreshold: Number(body.vetoThreshold ?? defaults.vetoThreshold),
   };
-  const problem = policyError(policy);
+  const problem = checkPolicy(policy);
   if (problem) throw new ClientError(problem);
   return policy;
+}
+
+const policyPresets = ["simple", "balanced", "strict", "demo"] as const;
+
+/** The suggested level the rules came from (05-app SC-02); absent means the rules were set by hand. */
+function presetOf(value: unknown): (typeof policyPresets)[number] | null {
+  if (value === undefined || value === null) return null;
+  const preset = policyPresets.find((id) => id === value);
+  if (!preset) throw new ClientError("Unknown suggested rules");
+  return preset;
+}
+
+/** Template and theme of a new draft (05-app.md §3.1, §7). Absent values keep the old defaults. */
+function setupOf(body: Record<string, unknown>): { template: FundTemplate; theme: FundTheme } {
+  const theme = body.theme ?? "community";
+  if (!isFundTheme(theme)) throw new ClientError("Unknown fund theme");
+  const template =
+    body.template ?? fundThemes.find((candidate) => candidate.code === theme)?.template ?? "club";
+  if (!isFundTemplate(template)) throw new ClientError("Unknown fund template");
+  if (fallbackMode() && template !== "club")
+    throw new ClientError("Only club funds can be created in fallback mode");
+  return { template, theme };
+}
+
+type GoalRow = {
+  goal_amount?: string | null;
+  goal_deadline?: Date | string | null;
+  goal_updated_by?: string | null;
+  goal_updated_at?: Date | string | null;
+};
+const iso = (value: Date | string) => new Date(value).toISOString();
+export function goalOf(row: GoalRow) {
+  if (!row.goal_amount || !row.goal_deadline) return null;
+  return {
+    amount: String(row.goal_amount),
+    deadline: iso(row.goal_deadline),
+    updatedBy: row.goal_updated_by ? getAddress(row.goal_updated_by) : null,
+    updatedAt: row.goal_updated_at ? iso(row.goal_updated_at) : null,
+  };
+}
+
+const addressFields = ["fund_address", "owner_address", "factory_address"] as const;
+
+/** Adds the API's derived fields to a `drafts` row; addresses leave the API in EIP-55 form. */
+export function fundFields<T extends object>(row: T) {
+  const fields = row as GoalRow & { fund_kind?: string | null };
+  const addresses: Record<string, string> = {};
+  for (const key of addressFields) {
+    const value = (row as Record<string, unknown>)[key];
+    if (typeof value === "string") addresses[key] = getAddress(value);
+  }
+  return { ...row, ...addresses, kind: fields.fund_kind ?? null, goal: goalOf(fields) };
 }
 
 type ActivationDraft = {
@@ -83,7 +147,7 @@ function activation(
   else if (members.length > MAX_MEMBERS || !isValidThreshold(draft.threshold, members.length))
     reason = "Choose a valid approval threshold before activation.";
   else
-    reason = policyError({
+    reason = checkPolicy({
       largeSpendBps: draft.large_spend_bps,
       largeThreshold: draft.large_threshold,
       timelock: draft.timelock,
@@ -130,6 +194,8 @@ export function registerDraftRoutes(app: FastifyInstance, verifyDeployment = ver
     const description = textOf(body.description, 2, 500, "Description");
     const duration = numberOf(body.votingDuration, 3600, 30 * 86400, "Voting period");
     const policy = policyOf(body.policy);
+    const policyPreset = presetOf(body.policyPreset);
+    const { template, theme } = setupOf(body);
     const organizationId = body.organizationId
       ? uuidOf(body.organizationId, "Organization not found")
       : null;
@@ -148,7 +214,7 @@ export function registerDraftRoutes(app: FastifyInstance, verifyDeployment = ver
     );
     await transaction(async (client) => {
       await client.query(
-        "INSERT INTO drafts(id, owner_address, name, description, threshold, voting_duration, large_spend_bps, large_threshold, timelock, veto_threshold, organization_id) VALUES($1,$2,$3,$4,2,$5,$6,$7,$8,$9,$10)",
+        "INSERT INTO drafts(id, owner_address, name, description, threshold, voting_duration, large_spend_bps, large_threshold, timelock, veto_threshold, organization_id, template, theme, policy_preset) VALUES($1,$2,$3,$4,2,$5,$6,$7,$8,$9,$10,$11,$12,$13)",
         [
           id,
           owner.toLowerCase(),
@@ -160,6 +226,9 @@ export function registerDraftRoutes(app: FastifyInstance, verifyDeployment = ver
           policy.timelock,
           policy.vetoThreshold,
           organizationId,
+          template,
+          theme,
+          policyPreset,
         ],
       );
       await client.query(
@@ -167,7 +236,7 @@ export function registerDraftRoutes(app: FastifyInstance, verifyDeployment = ver
         [randomUUID(), id, owner.toLowerCase(), user.rows[0]?.display_name ?? "Creator"],
       );
     });
-    return { id, status: "draft" };
+    return { id, status: "draft", template, theme };
   });
 
   app.get("/drafts", async (request) => {
@@ -176,7 +245,7 @@ export function registerDraftRoutes(app: FastifyInstance, verifyDeployment = ver
       `SELECT d.*, ${fundMemberCountSql} FROM drafts d WHERE d.owner_address=$1 ORDER BY d.created_at DESC`,
       [owner.toLowerCase()],
     );
-    return { drafts: result.rows.map(publicDraft) };
+    return { drafts: result.rows.map((row) => fundFields(publicDraft(row))) };
   });
 
   app.get<{ Params: { id: string } }>("/drafts/:id", async (request) => {
@@ -207,7 +276,7 @@ export function registerDraftRoutes(app: FastifyInstance, verifyDeployment = ver
       [id],
     );
     return {
-      draft: publicDraft(result.rows[0]),
+      draft: fundFields(publicDraft(result.rows[0])),
       members: members.rows,
       friendInvites: friendInvites.rows,
       activation: activation(result.rows[0], members.rows, friendInvites.rows.length),
@@ -316,12 +385,21 @@ export function registerDraftRoutes(app: FastifyInstance, verifyDeployment = ver
   app.patch<{ Params: { id: string } }>("/drafts/:id/policy", async (request) => {
     const owner = await requireAddress(request),
       id = uuidOf(request.params.id, draftNotFound),
-      policy = policyOf(bodyOf(request));
+      body = bodyOf(request),
+      policy = policyOf(body),
+      policyPreset = presetOf(body.policyPreset);
     return transaction(async (client) => {
       await lockDraft(client, id, owner);
       await client.query(
-        "UPDATE drafts SET large_spend_bps=$1,large_threshold=$2,timelock=$3,veto_threshold=$4 WHERE id=$5",
-        [policy.largeSpendBps, policy.largeThreshold, policy.timelock, policy.vetoThreshold, id],
+        "UPDATE drafts SET large_spend_bps=$1,large_threshold=$2,timelock=$3,veto_threshold=$4,policy_preset=$5 WHERE id=$6",
+        [
+          policy.largeSpendBps,
+          policy.largeThreshold,
+          policy.timelock,
+          policy.vetoThreshold,
+          policyPreset,
+          id,
+        ],
       );
       return { ok: true };
     });
@@ -392,7 +470,7 @@ export function registerDraftRoutes(app: FastifyInstance, verifyDeployment = ver
       if (!ready.ready) throw new ClientError(ready.reason ?? "Fund setup is incomplete.");
       const fundAddress = addressOf(body.fundAddress),
         transactionHash = hexOf(body.transactionHash, 32, "Transaction hash");
-      const valid = await verifyDeployment({
+      const checked = await verifyDeployment({
         fundAddress,
         transactionHash,
         owner,
@@ -407,15 +485,21 @@ export function registerDraftRoutes(app: FastifyInstance, verifyDeployment = ver
           vetoThreshold: draft.veto_threshold,
         },
       });
-      if (!valid) throw new ClientError("The deployment transaction does not match the draft");
+      if (!checked.ok) throw new ClientError("The deployment transaction does not match the draft");
       await client.query(
-        "UPDATE drafts SET fund_address=$1,transaction_hash=$2,activation_token_hash=NULL WHERE id=$3",
-        [fundAddress.toLowerCase(), transactionHash, id],
+        "UPDATE drafts SET fund_address=$1,transaction_hash=$2,activation_token_hash=NULL,factory_address=$3,fund_kind=$4 WHERE id=$5",
+        [
+          fundAddress.toLowerCase(),
+          transactionHash,
+          checked.factory.toLowerCase(),
+          checked.kind,
+          id,
+        ],
       );
       await client.query("DELETE FROM fund_friend_invites WHERE draft_id=$1 AND role='approver'", [
         id,
       ]);
-      return { fundAddress, status: "active" };
+      return { fundAddress, status: "active", kind: checked.kind };
     });
   });
 
@@ -427,7 +511,7 @@ export function registerDraftRoutes(app: FastifyInstance, verifyDeployment = ver
        ORDER BY d.created_at DESC`,
       [address.toLowerCase()],
     );
-    return { funds: result.rows };
+    return { funds: result.rows.map(fundFields) };
   });
 
   app.get<{ Params: { address: string } }>("/funds/:address/members", async (request) => {

@@ -1,5 +1,6 @@
-import { useEffect, useLayoutEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
+import { isSharedFund } from "./sharedChain";
 
 export function usePageTransition() {
   const { pathname } = useLocation();
@@ -39,4 +40,39 @@ export function useAutoRefresh(refresh: () => Promise<void>, paused: boolean, in
     }, intervalMs);
     return () => clearInterval(timer);
   }, [refresh, paused, intervalMs]);
+}
+
+/** The wall clock in whole seconds, ticking every second: countdowns follow it, not block time (R-81). */
+export function useNow() {
+  const [now, setNow] = useState(() => Math.floor(Date.now() / 1000));
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Math.floor(Date.now() / 1000)), 1000);
+    return () => clearInterval(timer);
+  }, []);
+  return now;
+}
+
+/** Whether `address` is a SharedFund; null while unknown. A failed read is tried again every 3 seconds. */
+export function useFundKind(address: string | null) {
+  const [known, setKnown] = useState<{ address: string; shared: boolean } | null>(null);
+  useEffect(() => {
+    if (!address) return;
+    let cancelled = false;
+    let retry: ReturnType<typeof setTimeout> | undefined;
+    const ask = () =>
+      isSharedFund(address).then(
+        (shared) => {
+          if (!cancelled) setKnown({ address, shared });
+        },
+        () => {
+          if (!cancelled) retry = setTimeout(ask, 3000);
+        },
+      );
+    void ask();
+    return () => {
+      cancelled = true;
+      clearTimeout(retry);
+    };
+  }, [address]);
+  return known && known.address === address ? known.shared : null;
 }

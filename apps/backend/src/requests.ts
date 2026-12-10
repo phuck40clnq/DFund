@@ -2,13 +2,16 @@ import { randomUUID } from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import { getAddress } from "viem";
 import {
+  ProposalState,
   fundAbi,
+  sharedFundAbi,
+  sharedProposalStates,
   treasuryAbi,
   parseTokenAmount,
   fundingRequestDigest as digestOf,
 } from "@dfund/shared";
 import { db, transaction } from "./db.js";
-import { publicClient } from "./chain.js";
+import { detectContractKind, isSharedFund, publicClient } from "./chain.js";
 import { reconcileMembers, fundParticipantsSql } from "./membership.js";
 import {
   ClientError,
@@ -81,10 +84,8 @@ export function registerRequestRoutes(app: FastifyInstance) {
   app.post<{ Params: { address: string } }>("/funds/:address/requests", async (request) => {
     const { fund, user } = await requireFundMember(request, request.params.address),
       body = bodyOf(request);
-    const version = await publicClient
-      .readContract({ address: fund, abi: treasuryAbi, functionName: "treasuryVersion" })
-      .catch(() => 0n);
-    if (version !== 2n)
+    // R-76: requests work for SharedFund (checked first, 05-app.md §2.6) and for the old club treasury.
+    if ((await detectContractKind(fund)) === "legacy-plain")
       throw new ClientError(
         "Requests require an organization treasury. Create a new V2 fund to use this workflow.",
       );
@@ -131,6 +132,8 @@ export function registerRequestRoutes(app: FastifyInstance) {
       request: row,
       comments: comments.rows,
       canReview: await approver(row.fund_address, user),
+      // Tells the web which state numbering `proposalState` uses.
+      fundKind: (await isSharedFund(getAddress(row.fund_address))) ? "shared" : "legacy",
       proposalState:
         row.proposal_id === null
           ? null
@@ -228,7 +231,7 @@ export function registerRequestRoutes(app: FastifyInstance) {
       }),
       publicClient.readContract({
         address,
-        abi: treasuryAbi,
+        abi: (await isSharedFund(address)) ? sharedFundAbi : treasuryAbi,
         functionName: "requestHash",
         args: [proposalId],
       }),
@@ -262,7 +265,11 @@ export function registerRequestRoutes(app: FastifyInstance) {
       functionName: "state",
       args: [BigInt(row.proposal_id)],
     });
-    if (Number(state) !== 4)
+    // The two contracts number their states differently (SharedFund.State vs CommunityFund.State).
+    const executed = (await isSharedFund(getAddress(row.fund_address)))
+      ? sharedProposalStates.indexOf("Executed")
+      : ProposalState.Executed;
+    if (Number(state) !== executed)
       throw new ClientError("The payment must be executed before reporting its outcome");
     await db.query("UPDATE funding_requests SET result=$2,updated_at=now() WHERE id=$1", [
       id,

@@ -325,6 +325,9 @@
 .proposal-sidebar {
   min-width: 0;
 }
+.proposal-heading .eyebrow {
+  margin-left: 8px;
+}
 .proposal-heading h1 {
   max-width: 900px;
   overflow-wrap: anywhere;
@@ -671,7 +674,7 @@
   background: #e6f6ec;
 }
 .pill.amber {
-  color: #986714;
+  color: #8a5c10;
   background: #fff5da;
 }
 .pill.red {
@@ -679,7 +682,7 @@
   background: #fdeeea;
 }
 .pill.gray {
-  color: #657060;
+  color: #5c6657;
   background: #edf0e5;
 }
 .mismatch {
@@ -693,7 +696,11 @@
   color: var(--muted);
   font-size: 14px;
   line-height: 1.5;
-  margin: -8px 0 14px;
+  margin: 6px 0 14px;
+}
+/* Tucked under the field it explains; anywhere else a negative margin lays it over the box above. */
+:is(input, select, textarea) + .field-help {
+  margin-top: -8px;
 }
 .filter-row {
   display: flex;
@@ -3461,4 +3468,258 @@ h2 {
   .workspace-heading {
     flex-wrap: wrap;
   }
+}
+
+/* Fund themes (docs/plan-1112/05-app.md §4.3). A theme only changes colours; light-dark() keeps the dark
+   column ready, and color-scheme stays light until dark mode is built (tier 2). */
+:root {
+  color-scheme: light;
+}
+[data-theme] {
+  --t-text: light-dark(#24382a, #eef1e7);
+  --t-muted: light-dark(#5f6a5c, #b1bcae);
+}
+[data-theme="environment"] {
+  --t-muted: light-dark(#626c5f, #b1bcae);
+}
+[data-theme="friends"] {
+  --t-bg: light-dark(#f7f4ea, #23211b);
+  --t-card: light-dark(#fffdf6, #2e2b23);
+  --t-accent: light-dark(#6e5214, #f0d891);
+  --t-accent-hover: light-dark(#574010, #f7e6b4);
+  --t-on-accent: light-dark(#fffdf6, #2a2412);
+  --t-tint: light-dark(#f3eacb, #514832);
+  --t-border: light-dark(#e2dcc6, #554d3b);
+}
+[data-theme="travel"] {
+  --t-bg: light-dark(#f1f5f2, #1b2324);
+  --t-card: light-dark(#fcfefc, #252f30);
+  --t-accent: light-dark(#1d5560, #a9dcd6);
+  --t-accent-hover: light-dark(#15434c, #c6eae5);
+  --t-on-accent: light-dark(#fcfefc, #14302f);
+  --t-tint: light-dark(#d9ebe8, #2c4644);
+  --t-border: light-dark(#d3e0dc, #43524f);
+}
+[data-theme="household"] {
+  --t-bg: light-dark(#f7f2ec, #251f1c);
+  --t-card: light-dark(#fffcf8, #302824);
+  --t-accent: light-dark(#8a4529, #f2bfa3);
+  --t-accent-hover: light-dark(#6f361f, #f8d5c1);
+  --t-on-accent: light-dark(#fffcf8, #3a1f12);
+  --t-tint: light-dark(#f5e6dc, #50362a);
+  --t-border: light-dark(#e5d8cc, #574740);
+}
+[data-theme="community"] {
+  --t-bg: light-dark(#f4f5ec, #20231b);
+  --t-card: light-dark(#fefef8, #2a2e24);
+  --t-accent: light-dark(#45561f, #d6e3a6);
+  --t-accent-hover: light-dark(#364418, #e5eec3);
+  --t-on-accent: light-dark(#fefef8, #2b3315);
+  --t-tint: light-dark(#e8ecd2, #3d4a2a);
+  --t-border: light-dark(#dadfc9, #4a5140);
+}
+[data-theme="charity"] {
+  --t-bg: light-dark(#f8f2f1, #251e20);
+  --t-card: light-dark(#fffcfb, #30272a);
+  --t-accent: light-dark(#8c3346, #f2b6c2);
+  --t-accent-hover: light-dark(#722838, #f8cfd7);
+  --t-on-accent: light-dark(#fffcfb, #3d1a22);
+  --t-tint: light-dark(#f6e1e4, #4d2f36);
+  --t-border: light-dark(#e8d6d7, #574549);
+}
+[data-theme="environment"] {
+  --t-bg: light-dark(#f6f5ee, #1e231e);
+  --t-card: light-dark(#fffef8, #282e28);
+  --t-accent: light-dark(#244b35, #d5edb1);
+  --t-accent-hover: light-dark(#1a3828, #e4f4cb);
+  --t-on-accent: light-dark(#fffef8, #223529);
+  --t-tint: light-dark(#e5edcb, #394a2e);
+  --t-border: light-dark(#dbdfd0, #475145);
+}
+[data-theme="study"] {
+  --t-bg: light-dark(#f2f4f5, #1c2027);
+  --t-card: light-dark(#fdfeff, #262b33);
+  --t-accent: light-dark(#2c4870, #b4cdf0);
+  --t-accent-hover: light-dark(#213759, #cddcf5);
+  --t-on-accent: light-dark(#fdfeff, #1a2a42);
+  --t-tint: light-dark(#e0e8f2, #2f3d52);
+  --t-border: light-dark(#d5dce3, #444c58);
+}
+[data-theme="project"] {
+  --t-bg: light-dark(#f5f2f5, #221e26);
+  --t-card: light-dark(#fefcfe, #2c2731);
+  --t-accent: light-dark(#5b3b70, #d6bdf0);
+  --t-accent-hover: light-dark(#482d5a, #e4d3f5);
+  --t-on-accent: light-dark(#fefcfe, #2e1d40);
+  --t-tint: light-dark(#ece3f1, #43364f);
+  --t-border: light-dark(#ded6e2, #514857);
+}
+.themed[data-theme] {
+  --cream: var(--t-bg);
+  --surface: var(--t-card);
+  --ink: var(--t-text);
+  --muted: var(--t-muted);
+  --primary: var(--t-accent);
+  --primary-dark: var(--t-accent-hover);
+  --primary-tint: var(--t-tint);
+  --line: var(--t-border);
+  color: var(--t-text);
+}
+.themed[data-theme] .primary {
+  color: var(--t-on-accent);
+}
+.themed[data-theme] :focus-visible {
+  outline: 2px solid var(--t-accent);
+  outline-offset: 4px;
+}
+.fund-art.themed-art {
+  background: var(--t-tint);
+  color: var(--t-accent);
+}
+.theme-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: max-content;
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--t-text);
+  background: var(--t-tint);
+}
+.theme-pill svg {
+  width: 14px;
+  height: 14px;
+}
+.pill.blue {
+  color: #2f4a63;
+  background: #eef3f9;
+}
+.fund-pools {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+  margin: 0;
+}
+.fund-pools > div {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 12px 14px;
+  background: var(--surface);
+}
+.fund-pools dt {
+  color: var(--muted);
+  font-size: 14px;
+}
+.fund-pools dd {
+  margin: 4px 0 0;
+  font-size: 23px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.countdown {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+.acknowledge {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  margin: 12px 0;
+  font-weight: 600;
+}
+.acknowledge input {
+  width: auto;
+  margin-top: 3px;
+}
+.theme-choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 10px;
+  margin-bottom: 16px;
+}
+.theme-choice {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+  text-align: left;
+  border: 2px solid var(--t-border);
+  border-radius: 14px;
+  padding: 12px;
+  background: var(--t-card);
+  color: var(--t-text);
+  cursor: pointer;
+}
+.theme-choice[aria-pressed="true"] {
+  border-color: var(--t-accent);
+  background: var(--t-tint);
+}
+.theme-choice small {
+  color: var(--t-muted);
+}
+.theme-choice .fund-art {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+}
+.notification-bell {
+  position: relative;
+}
+.notification-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 8px;
+}
+.notification-list li {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 10px 14px;
+  background: var(--surface);
+}
+.notification-list li.unread {
+  font-weight: 700;
+}
+.notification-list .fund-art {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+}
+.notification-list time {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 400;
+}
+.fund-card-description {
+  /* A nowrap line would otherwise widen the card body past the card's edge. */
+  min-width: 0;
+  max-width: 100%;
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fund-card.themed {
+  background: var(--t-card);
+  border-color: var(--t-border);
+}
+.fund-card.themed:hover {
+  border-color: var(--t-accent);
+}
+.plain-fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0 0 12px;
+}
+.plain-fieldset legend {
+  font-weight: 700;
+  margin-bottom: 10px;
 }

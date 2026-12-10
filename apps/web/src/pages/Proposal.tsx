@@ -15,7 +15,8 @@ import { EvidencePanel } from "../components/Evidence";
 import { Breadcrumbs } from "../components/Breadcrumbs";
 import { api, fetchConfig, fetchMemberNames, json } from "../api";
 import { askConfirm } from "../confirm";
-import { useAutoRefresh } from "../hooks";
+import { useAutoRefresh, useFundKind } from "../hooks";
+import { SharedProposalPage } from "./SharedProposal";
 import { changesRules, policySentences, proposalSummary, statePills } from "../proposalText";
 import {
   addressOfValue,
@@ -56,7 +57,21 @@ function remaining(target: bigint, now: bigint, over = "expired") {
 
 type Action = "vote" | "queue" | "veto" | "cancel" | "execute";
 
+/** SharedFund proposals have their own page (05-app.md SC-08); old ones keep this one. */
 export function ProposalPage({ wallet }: { wallet: EvmWallet }) {
+  const { address: rawAddress, id: rawId } = useParams();
+  const address = rawAddress && validAddress(rawAddress) ? getAddress(rawAddress) : null;
+  const id = rawId && /^\d+$/.test(rawId) ? BigInt(rawId) : null;
+  const shared = useFundKind(address);
+  if (address && id !== null && shared === null) return <div>Loading proposal…</div>;
+  if (address && id !== null && shared)
+    return (
+      <SharedProposalPage key={`${address}-${id}`} address={address} id={id} wallet={wallet} />
+    );
+  return <LegacyProposalPage wallet={wallet} />;
+}
+
+function LegacyProposalPage({ wallet }: { wallet: EvmWallet }) {
   const { address: rawAddress, id: rawId } = useParams();
   const address = rawAddress && validAddress(rawAddress) ? getAddress(rawAddress) : null;
   const id = rawId && /^\d+$/.test(rawId) ? BigInt(rawId) : null;

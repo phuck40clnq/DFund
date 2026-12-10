@@ -1,9 +1,11 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
 import { type User } from "../api";
 import { type EvmWallet } from "../chain";
 import { AddressDetails } from "../ui";
 import { BrandMark } from "./BrandMark";
+import { ExportKey } from "./ExportKey";
+import { useUnreadNotifications } from "../notifications";
 import { WorkspaceIcon } from "./WorkspaceIcon";
 import { usePageTransition } from "../hooks";
 
@@ -22,6 +24,8 @@ export function Layout({
   const main = usePageTransition();
   const workspaceActive = pathname === "/" || /^\/(create|fund|draft|invite)(\/|$)/.test(pathname);
   const menu = useRef<HTMLDetailsElement>(null);
+  const [exporting, setExporting] = useState(false);
+  const unread = useUnreadNotifications();
   useEffect(() => {
     if (menu.current) menu.current.open = false;
   }, [pathname, search]);
@@ -76,6 +80,22 @@ export function Layout({
             <WorkspaceIcon name="verify" />
             Verify
           </NavLink>
+          <NavLink to="/notifications" className="notification-bell">
+            <svg
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+              aria-hidden="true"
+            >
+              <path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15L6 16Z" />
+              <path d="M10 20a2 2 0 0 0 4 0" />
+            </svg>
+            {unread > 0 ? `Notifications · ${unread}` : "Notifications"}
+          </NavLink>
         </nav>
         <div className="account" role="group" aria-label={`Account ${user.displayName}`}>
           <details className="account-menu" ref={menu}>
@@ -100,6 +120,20 @@ export function Layout({
             </summary>
             <div className="account-menu-panel">
               <AddressDetails value={wallet.address} label="Wallet" />
+              <Link className="text-button" to="/account">
+                Account
+              </Link>
+              {user.username && (
+                <button
+                  className="text-button"
+                  onClick={() => {
+                    if (menu.current) menu.current.open = false;
+                    setExporting(true);
+                  }}
+                >
+                  Export private key
+                </button>
+              )}
               <button
                 className="text-button"
                 onClick={() => {
@@ -116,6 +150,7 @@ export function Layout({
       <main className="page" ref={main}>
         {children}
       </main>
+      {exporting && <ExportKey user={user} onClose={() => setExporting(false)} />}
     </div>
   );
 }

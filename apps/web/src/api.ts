@@ -12,7 +12,9 @@ export class ApiError extends Error {
 export interface User {
   address: string;
   displayName: string;
-  username?: string;
+  username?: string | null;
+  /** The server once held this account's key (seed accounts, R-66). */
+  keySeenByServer?: boolean;
 }
 export interface Draft {
   id: string;
@@ -30,6 +32,19 @@ export interface Draft {
   fund_address: string | null;
   transaction_hash: string | null;
   created_at: string;
+  /** plan-1112 (05-app.md §3.1, §7): money rules, theme and the kind of contract once deployed. */
+  template?: "friends" | "club";
+  theme?: string;
+  kind?: "shared" | "legacy" | null;
+  goal?: FundGoal | null;
+  /** 05-app SC-02: suggested level the rules came from; null when they were set by hand. */
+  policy_preset?: string | null;
+}
+export interface FundGoal {
+  amount: string;
+  deadline: string;
+  updatedBy: string | null;
+  updatedAt: string | null;
 }
 export interface DraftMember {
   address: string | null;
@@ -85,6 +100,9 @@ export async function apiBlob(path: string): Promise<Blob> {
 export interface ServerConfig {
   chainId: number;
   factoryAddress: string | null;
+  sharedFactoryAddress?: string | null;
+  legacyFactoryAddress?: string | null;
+  fallbackMode?: boolean;
   relayer: boolean;
 }
 let configPromise: Promise<ServerConfig> | null = null;

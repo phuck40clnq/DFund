@@ -1,15 +1,18 @@
-import { fundDisplayName } from "../fundDisplayName";
+import { fundDisplayDescription, fundDisplayName } from "../fundDisplayName";
 import { useEffect, useState, type FormEvent } from "react";
 import { createSearchParams, Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Notice } from "../ui";
-import { api, json, type Draft } from "../api";
+import { api, fetchConfig, json, type Draft } from "../api";
 import { getAddress } from "viem";
-import { ProposalState } from "@dfund/shared";
+import { fundThemes, ProposalState, type FundTemplate, type FundTheme } from "@dfund/shared";
+import { startingPolicy, startingPreset } from "../startingPolicy";
 import { proposalStates } from "../proposalData";
 import { MemberCount } from "../components/MemberCount";
 import { FundArt } from "../components/FundArt";
 import { WorkspaceIcon } from "../components/WorkspaceIcon";
 import { money, readFund } from "../chain";
+import { isSharedFund, sharedOpenStates } from "../sharedChain";
+import { ThemePill } from "../components/ThemePill";
 
 type Fund = Draft & { fund_address: string };
 type FundStats = { balance: bigint; token: string; open?: number };
@@ -138,11 +141,13 @@ function FundWorkspace({
             update({ balance, token });
             try {
               const states = await proposalStates(fund, proposalCount);
-              const open = states.filter(
-                ({ state }) =>
-                  state === ProposalState.Active ||
-                  state === ProposalState.Approved ||
-                  state === ProposalState.Queued,
+              const shared = await isSharedFund(fund);
+              const open = states.filter(({ state }) =>
+                shared
+                  ? sharedOpenStates.includes(state)
+                  : state === ProposalState.Active ||
+                    state === ProposalState.Approved ||
+                    state === ProposalState.Queued,
               );
               update({ balance, token, open: open.length });
             } catch {
@@ -237,13 +242,20 @@ function FundWorkspace({
             <div className="cards">
               {visibleFunds.map((fund) => (
                 <Link
-                  className="fund-card"
+                  className={fund.theme ? "fund-card themed" : "fund-card"}
+                  data-theme={fund.theme ?? undefined}
                   to={fund.fund_address ? "/fund/" + fund.fund_address : "/draft/" + fund.id}
                   key={fund.id}
                 >
-                  <FundArt seed={fund.fund_address ?? fund.id} />
+                  <FundArt seed={fund.fund_address ?? fund.id} theme={fund.theme} />
                   <div className="workspace-card-body">
+                    <ThemePill theme={fund.theme} />
                     <h3>{fundDisplayName(fund.name)}</h3>
+                    {fund.description && (
+                      <p className="fund-card-description">
+                        {fundDisplayDescription(fund.description)}
+                      </p>
+                    )}
                     {fund.fund_address ? (
                       <FundBalance stats={stats[fund.fund_address]} />
                     ) : (
@@ -282,6 +294,15 @@ export function CreateDraft() {
   const [days, setDays] = useState(7);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  // SC-02 steps 1–2: the theme suggests a template; the R-03 question can override it.
+  const [theme, setTheme] = useState<FundTheme>("friends");
+  const [template, setTemplate] = useState<FundTemplate>("friends");
+  const [fallback, setFallback] = useState(false);
+  useEffect(() => {
+    fetchConfig()
+      .then((config) => setFallback(Boolean(config.fallbackMode)))
+      .catch(() => undefined);
+  }, []);
   async function submit(event: FormEvent) {
     event.preventDefault();
     setBusy(true);
@@ -294,6 +315,12 @@ export function CreateDraft() {
           description,
           votingDuration: days * 86400,
           organizationId: organization || undefined,
+          theme,
+          template: fallback ? "club" : template,
+          // The draft page sizes this level to the real member count (SC-02).
+          ...(fallback
+            ? {}
+            : { policy: startingPolicy(template), policyPreset: startingPreset(template) }),
         }),
       });
       const params = createSearchParams({ created: result.id });
@@ -316,6 +343,58 @@ export function CreateDraft() {
         <h1>Create a fund</h1>
       </header>
       <form className="card form-card" onSubmit={submit}>
+        <fieldset className="plain-fieldset">
+          <legend>What is the fund for?</legend>
+          <div className="theme-choices">
+            {fundThemes.map((item) => (
+              <button
+                type="button"
+                key={item.code}
+                className="theme-choice"
+                data-theme={item.code}
+                aria-pressed={theme === item.code}
+                onClick={() => {
+                  setTheme(item.code);
+                  setTemplate(item.template);
+                }}
+              >
+                <FundArt seed={item.code} theme={item.code} />
+                <strong>{item.name}</strong>
+                <small>{item.description}</small>
+              </button>
+            ))}
+          </div>
+        </fieldset>
+        {fallback ? (
+          <Notice message="New funds use the club rules for now." />
+        ) : (
+          <fieldset className="plain-fieldset">
+            <legend>Is the money still yours after you put it in, or is it a gift?</legend>
+            <label className="acknowledge">
+              <input
+                type="radio"
+                name="template"
+                checked={template === "friends"}
+                onChange={() => setTemplate("friends")}
+              />
+              <span>
+                Still mine: members contribute and can leave with their share (Friends rules).
+              </span>
+            </label>
+            <label className="acknowledge">
+              <input
+                type="radio"
+                name="template"
+                checked={template === "club"}
+                onChange={() => setTemplate("club")}
+              />
+              <span>A gift: people donate and a board approves spending (Club rules).</span>
+            </label>
+            <small className="field-help">
+              The theme is only a label; the money rules come from this answer.
+            </small>
+          </fieldset>
+        )}
         <label>
           Name
           <input

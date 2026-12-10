@@ -2,7 +2,7 @@ import type { FastifyInstance } from "fastify";
 import { BaseError, ContractFunctionRevertedError, createWalletClient, http } from "viem";
 import { mnemonicToAccount, privateKeyToAccount } from "viem/accounts";
 import { contractErrorAbi, fundAbi } from "@dfund/shared";
-import { chain, publicClient, rpcUrl } from "./chain.js";
+import { chain, isSharedFund, publicClient, rpcUrl } from "./chain.js";
 import {
   ClientError,
   bodyOf,
@@ -46,6 +46,12 @@ export function registerRelayRoutes(app: FastifyInstance) {
     const user = await requireAddress(request);
     const body = bodyOf(request);
     const { fund } = await requireFundMember(request, body.fund);
+    // R-74: the server never moves a SharedFund's money or votes, so it never sponsors those votes.
+    if (await isSharedFund(fund))
+      throw new ClientError(
+        "Sponsored voting is not available for this fund type. Vote with your own wallet.",
+        409,
+      );
     if (typeof body.id !== "string" || !/^\d{1,18}$/.test(body.id))
       throw new ClientError("Invalid proposal ID");
     if (typeof body.approve !== "boolean") throw new ClientError("Invalid vote choice");

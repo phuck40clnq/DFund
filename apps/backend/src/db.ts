@@ -1,6 +1,7 @@
 import pg from "pg";
 import { PGlite } from "@electric-sql/pglite";
 import { resolve } from "node:path";
+import { fundThemeCodes } from "@dfund/shared";
 
 type Result<T> = { rows: T[] };
 export type QueryClient = {
@@ -46,16 +47,47 @@ export async function transaction<T>(work: (client: QueryClient) => Promise<T>):
 }
 
 export async function initializeDatabase() {
+  const themeList = fundThemeCodes.map((code) => `'${code}'`).join(",");
   const schema = `
     CREATE TABLE IF NOT EXISTS users (address text PRIMARY KEY, display_name text NOT NULL);
     CREATE TABLE IF NOT EXISTS challenges (address text PRIMARY KEY, nonce text NOT NULL, expires_at timestamptz NOT NULL);
+    -- plan-1112 A2/A3 (04-wallet-auth.md §7.2): each challenge has one purpose and keeps the exact message.
+    ALTER TABLE challenges ADD COLUMN IF NOT EXISTS purpose text NOT NULL DEFAULT 'test-wallet';
+    ALTER TABLE challenges ADD COLUMN IF NOT EXISTS username text;
+    ALTER TABLE challenges ADD COLUMN IF NOT EXISTS message text;
+    ALTER TABLE challenges DROP CONSTRAINT IF EXISTS challenges_purpose_check;
+    ALTER TABLE challenges ADD CONSTRAINT challenges_purpose_check
+      CHECK (purpose IN ('test-wallet','register','login'));
     CREATE TABLE IF NOT EXISTS sessions (token_hash text PRIMARY KEY, address text NOT NULL REFERENCES users(address), expires_at timestamptz NOT NULL);
-    ALTER TABLE sessions ADD COLUMN IF NOT EXISTS auth_provider text NOT NULL DEFAULT 'wallet';
+    -- plan-1112 (04-wallet-auth.md §7.1 #5–6): a 'wallet' session comes only from a wallet sign-in that says so,
+    -- so the column has no default and every INSERT names its provider. Sessions of unknown origin are signed out
+    -- once: rows from before this column, and rows the old DEFAULT 'wallet' filled in (while that default exists).
+    BEGIN;
+    ALTER TABLE sessions ADD COLUMN IF NOT EXISTS auth_provider text;
+    DELETE FROM sessions
+     WHERE auth_provider IS NULL
+        OR (auth_provider = 'wallet' AND EXISTS (
+             SELECT 1 FROM information_schema.columns
+              WHERE table_schema = current_schema() AND table_name = 'sessions'
+                AND column_name = 'auth_provider' AND column_default IS NOT NULL));
+    ALTER TABLE sessions ALTER COLUMN auth_provider DROP DEFAULT;
+    ALTER TABLE sessions ALTER COLUMN auth_provider SET NOT NULL;
+    COMMIT;
     CREATE TABLE IF NOT EXISTS password_accounts (
       username text PRIMARY KEY, address text UNIQUE NOT NULL REFERENCES users(address),
       salt text NOT NULL, password_hash text NOT NULL, wallet_cipher text NOT NULL,
       wallet_iv text NOT NULL, wallet_tag text NOT NULL
     );
+    -- plan-1112 A2 (04-wallet-auth.md §2.4): store SHA-256(authKey), never authKey itself. Version 1 rows
+    -- hold the raw value and are hashed exactly once; with no default left, every INSERT must say its version.
+    BEGIN;
+    ALTER TABLE password_accounts ADD COLUMN IF NOT EXISTS hash_version smallint NOT NULL DEFAULT 1;
+    ALTER TABLE password_accounts ADD COLUMN IF NOT EXISTS key_seen_by_server boolean NOT NULL DEFAULT true;
+    UPDATE password_accounts
+       SET password_hash = encode(sha256(decode(password_hash, 'hex')), 'hex'), hash_version = 2
+     WHERE hash_version = 1;
+    ALTER TABLE password_accounts ALTER COLUMN hash_version DROP DEFAULT;
+    COMMIT;
     CREATE TABLE IF NOT EXISTS friendships (
       id uuid PRIMARY KEY, sender text NOT NULL REFERENCES users(address),
       recipient text NOT NULL REFERENCES users(address),
@@ -141,6 +173,41 @@ export async function initializeDatabase() {
       id uuid PRIMARY KEY, request_id uuid NOT NULL REFERENCES funding_requests(id), author text NOT NULL REFERENCES users(address),
       body text NOT NULL, created_at timestamptz NOT NULL DEFAULT now()
     );
+    -- plan-1112 (05-app.md §3): template, theme, contract kind, contribution goal, notifications.
+    ALTER TABLE drafts ADD COLUMN IF NOT EXISTS template text NOT NULL DEFAULT 'club';
+    ALTER TABLE drafts ADD COLUMN IF NOT EXISTS theme text NOT NULL DEFAULT 'community';
+    ALTER TABLE drafts ADD COLUMN IF NOT EXISTS factory_address text;
+    ALTER TABLE drafts ADD COLUMN IF NOT EXISTS fund_kind text;
+    ALTER TABLE drafts ADD COLUMN IF NOT EXISTS goal_amount numeric(78,0);
+    ALTER TABLE drafts ADD COLUMN IF NOT EXISTS goal_deadline timestamptz;
+    ALTER TABLE drafts ADD COLUMN IF NOT EXISTS goal_updated_by text REFERENCES users(address);
+    ALTER TABLE drafts ADD COLUMN IF NOT EXISTS goal_updated_at timestamptz;
+    ALTER TABLE drafts DROP CONSTRAINT IF EXISTS drafts_template_check;
+    ALTER TABLE drafts ADD CONSTRAINT drafts_template_check CHECK (template IN ('friends','club'));
+    ALTER TABLE drafts DROP CONSTRAINT IF EXISTS drafts_theme_check;
+    ALTER TABLE drafts ADD CONSTRAINT drafts_theme_check CHECK (theme IN (${themeList}));
+    ALTER TABLE drafts DROP CONSTRAINT IF EXISTS drafts_fund_kind_check;
+    ALTER TABLE drafts ADD CONSTRAINT drafts_fund_kind_check CHECK (fund_kind IN ('shared','legacy'));
+    -- 05-app SC-02: the suggested level the rules came from, so the page sizes it to the real
+    -- member count. NULL: the creator set the rules by hand (or the draft predates this column).
+    ALTER TABLE drafts ADD COLUMN IF NOT EXISTS policy_preset text;
+    ALTER TABLE drafts DROP CONSTRAINT IF EXISTS drafts_policy_preset_check;
+    ALTER TABLE drafts ADD CONSTRAINT drafts_policy_preset_check
+      CHECK (policy_preset IN ('simple','balanced','strict','demo'));
+    ALTER TABLE drafts DROP CONSTRAINT IF EXISTS drafts_goal_check;
+    ALTER TABLE drafts ADD CONSTRAINT drafts_goal_check
+      CHECK ((goal_amount IS NULL) = (goal_deadline IS NULL) AND (goal_amount IS NULL OR goal_amount > 0));
+    UPDATE drafts SET fund_kind = 'legacy' WHERE fund_address IS NOT NULL AND fund_kind IS NULL;
+    CREATE TABLE IF NOT EXISTS notifications (
+      id uuid PRIMARY KEY DEFAULT gen_random_uuid(), recipient text NOT NULL REFERENCES users(address),
+      sender text REFERENCES users(address), fund_address text NOT NULL,
+      kind text NOT NULL CHECK (kind IN ('reminder','N-01','N-03','N-04','N-08')),
+      proposal_id numeric(78,0), subject text, dedupe_key text UNIQUE,
+      created_at timestamptz NOT NULL DEFAULT now(), read_at timestamptz
+    );
+    CREATE INDEX IF NOT EXISTS notifications_by_recipient ON notifications(recipient, created_at DESC);
+    CREATE INDEX IF NOT EXISTS notifications_reminder_window
+      ON notifications(fund_address, sender, recipient, created_at DESC);
   `;
   if (embedded) await embedded.exec(schema);
   else if (pool) await pool.query(schema);
