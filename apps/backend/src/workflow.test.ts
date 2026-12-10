@@ -73,7 +73,7 @@ for (const [index, address] of [admin, member, outsider].entries()) {
     ["Alex", "Blake", "Casey"][index],
   ]);
   await db.query(
-    "INSERT INTO sessions(token_hash,address,expires_at) VALUES($1,$2,now()+interval '1 hour')",
+    "INSERT INTO sessions(token_hash,address,expires_at,auth_provider) VALUES($1,$2,now()+interval '1 hour','password')",
     [hash(address), address],
   );
 }
@@ -280,7 +280,7 @@ test("concurrent top-ups reserve at most ten hourly slots and retries reuse thei
   const user = "0x0000000000000000000000000000000000000041";
   await db.query("INSERT INTO users(address,display_name) VALUES($1,'Quota check')", [user]);
   await db.query(
-    "INSERT INTO sessions(token_hash,address,expires_at) VALUES($1,$2,now()+interval '1 hour')",
+    "INSERT INTO sessions(token_hash,address,expires_at,auth_provider) VALUES($1,$2,now()+interval '1 hour','password')",
     [hash(user), user],
   );
   const keys = Array.from({ length: 12 }, () => randomUUID());
