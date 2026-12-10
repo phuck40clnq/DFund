@@ -217,6 +217,7 @@ export function demoFundPlan(): DemoFundPlan {
         members: [2, 3],
         threshold: 2,
         policy: "demo",
+        goal: 5_000,
         contributions: [],
         donations: range(42, 10, 260),
         spends: [

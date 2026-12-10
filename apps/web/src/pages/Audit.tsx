@@ -101,14 +101,24 @@ export function AuditPage({ signedIn = false }: { signedIn?: boolean }) {
       if (cancelled) return;
       setVerification({ address, progress: "" });
       // R-75: the 17 checks are for the old contracts. Ask sharedFundVersion() first and stop there.
-      void isSharedFund(address).then((shared) => {
-        if (cancelled) return;
-        if (shared) {
-          setVerification({ address, error: SHARED_UNSUPPORTED });
-          return;
-        }
-        runAudit();
-      });
+      // A failed read says nothing about the kind, so never run the old checks on it.
+      void isSharedFund(address).then(
+        (shared) => {
+          if (cancelled) return;
+          if (shared) {
+            setVerification({ address, error: SHARED_UNSUPPORTED });
+            return;
+          }
+          runAudit();
+        },
+        () => {
+          if (!cancelled)
+            setVerification({
+              address,
+              error: "Could not read this fund from the blockchain. Try again.",
+            });
+        },
+      );
     });
     const runAudit = () =>
       auditFund(publicClient as unknown as PublicClient, address, {

@@ -113,6 +113,8 @@ function App() {
           : await signIn(username, password);
       cancelUnlock();
       openSession(data.user, data.key);
+      // The next time the form shows (after Sign out), it starts at Sign in, not Create account.
+      setMode("login");
       setPassword("");
       setConfirmation("");
       setTouched({ username: false, password: false, confirmation: false });

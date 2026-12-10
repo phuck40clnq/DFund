@@ -1,6 +1,7 @@
 import { getAddress, type Address } from "viem";
 import { sharedFundAbi, tokenAbi, type FundPolicy } from "@dfund/shared";
 import { publicClient } from "./chain";
+import { sharedFundDetector } from "./sharedFundDetector";
 
 // Reads for the new `SharedFund` (docs/plan-1112/03-contract.md §7.7) and the state table of 05-app.md §5.4.
 
@@ -14,24 +15,17 @@ export {
   type Tone,
 } from "./sharedState";
 
-const kinds = new Map<string, Promise<boolean>>();
-/** 05-app.md §2.6: ask `sharedFundVersion()` first; anything that does not answer 1 is an old fund. */
-export function isSharedFund(address: string): Promise<boolean> {
-  const key = address.toLowerCase();
-  let known = kinds.get(key);
-  if (!known) {
-    known = publicClient
-      .readContract({
-        address: getAddress(address),
-        abi: sharedFundAbi,
-        functionName: "sharedFundVersion",
-      })
-      .then((version) => version === 1n)
-      .catch(() => false);
-    kinds.set(key, known);
-  }
-  return known;
-}
+/**
+ * 05-app.md §2.6: ask `sharedFundVersion()` first. It answers 1: a SharedFund. It reverts: an old fund.
+ * A failed read (network) rejects and is not remembered.
+ */
+export const isSharedFund = sharedFundDetector((address) =>
+  publicClient.readContract({
+    address: getAddress(address),
+    abi: sharedFundAbi,
+    functionName: "sharedFundVersion",
+  }),
+);
 
 export async function readSharedFund(address: Address, viewer: Address) {
   const read = <T>(functionName: string, args: readonly unknown[] = []) =>

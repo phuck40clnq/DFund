@@ -28,6 +28,11 @@ test("demo funds match the prepared data of the demo script", () => {
   assert.equal(qd3.members.length + 1, 3, "A and two seed accounts");
   assert.ok(qd3.spends.length >= 2);
   assert.equal(demoCommonPool(qd3), 2000);
+  // 08-demo §2: QD3 has a contribution goal now that M1 is done. Its bar counts everything that
+  // came in (05-app §5.6): 2,600 of 5,000 is 52%, short of the goal so the bar shows progress.
+  const raised = [...qd3.contributions, ...qd3.donations].reduce((t, d) => t + d.amount, 0);
+  assert.equal(raised, 2600);
+  assert.equal(qd3.goal, 5000);
   const themes = new Set([...plan.existing, ...plan.created].map((f) => f.theme));
   assert.deepEqual([...themes].sort(), [...fundThemeCodes].sort(), "one fund per theme");
 });
