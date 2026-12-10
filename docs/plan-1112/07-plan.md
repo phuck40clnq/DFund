@@ -19,7 +19,7 @@ Hướng: **phát triển song song, hướng production, không đặt hạn ch
 | Mốc 0. Chốt điểm mở | Đã qua, 8/12 | O1–O16 có câu trả lời, ghi ở [README](README.md) §5 | Hai thành viên |
 | Mốc 1. Bắt đầu | Ngay, không chờ | Các luồng tách nhánh từ đầu nhánh `docs/plan-1112` (§2.2). Nhánh này có đủ code và tài liệu; code giống hệt `origin/demo`. Khi PR #3 merge vào `demo` thì vẫn đặt tag `pre-1112` lên `demo` | Người điều phối |
 | Mốc 2. Khóa ABI | Khi két qua mọi test ở [03](03-contract.md) §11.1–§11.4 | Thêm: T-74 ≤ 24.576 byte; ABI thật khớp ABI viết tay của S3, hoặc S3 và S4 đã sửa theo khác biệt. Sau mốc này **không đổi két**. Mục đổi két (§6.1 mục 11–13) chỉ quyết được **trước** mốc này | Người điều phối |
-| Mốc 3. Tầng 1 xong | Khi mọi mục tầng 1 ở [README](README.md) §6 xong | Kịch bản [08](08-demo.md) chạy trọn trên `SharedFund` ở bàn tích hợp. Slither và Aderyn có kết quả ghi đúng như [03](03-contract.md) §13. Chuông hiện N-01, N-03, N-04, N-08 (O16) | Người điều phối |
+| Mốc 3. Tầng 1 xong | Khi mọi mục tầng 1 ở [README](README.md) §6 xong | Kịch bản [08](08-demo.md) chạy trọn trên `SharedFund` ở bàn tích hợp. Slither và `forge lint` có kết quả ghi đúng như [03](03-contract.md) §13. Chuông hiện N-01, N-03, N-04, N-08 (O16) | Người điều phối |
 | Mốc 4. Tầng 2 xong | Khi mọi mục tầng 2 ở §4.2 xong, hoặc người điều phối quyết bỏ | Kịch bản [08](08-demo.md) vẫn chạy trọn | Người điều phối |
 | Mốc 5. Khóa code | **Thứ Hai 14/12, 21:00** | Khóa code trước demo để tạo dữ liệu demo. Kịch bản [08](08-demo.md) chạy trọn hai lần liên tiếp từ bản sẽ demo. Quyết bật hay không bật chế độ phao (§6). Đặt tag `demo-1512-rc`. Ngay sau mốc: tạo quỹ QD1 ([08](08-demo.md) §2) | Người điều phối, báo người giữ code demo |
 | Demo | Thứ Ba 15/12 | Chạy từ tag `demo-1512-rc` | — |
@@ -95,7 +95,7 @@ Tầng theo [README](README.md) §6. Ước lượng là **giờ-session**: số
 
 | Luồng | Việc tầng 1 | Giờ |
 |---|---|---|
-| S1 | K1–K6, B2, B3 (Slither **và** Aderyn), B4 | 23 |
+| S1 | K1–K6, B2, B3 (Slither **và** `forge lint`), B4 | 23 |
 | S2 | A2, A4 | 17 |
 | S3 | Hai xưởng, `deploy-local.ts`, indexer, nhận loại két, yêu cầu chi, loại quỹ, máy chủ cho chuông O16 (M3), T-73 | 19 |
 | S4 | Màn hình luồng demo chính, B5, 3 loại quỹ dùng trong demo (L1 phần 1), chuông O16 (M3), đồng hồ đếm ngược | 26,5 |
@@ -154,15 +154,15 @@ Mỗi phiếu dùng được ngay làm lời giao việc cho một session AI. �
 | Mục | Nội dung |
 |---|---|
 | Worktree, nhánh | `../DFund-s1`, `feat/contracts-shared-fund` |
-| Tầng | 1 toàn bộ. Xong trước Mốc 2 (két), trước Mốc 3 (bất biến, gas, Slither, Aderyn) |
-| Mục tiêu | Viết test rồi viết két `SharedFund` + `SharedFundFactory` đúng [03](03-contract.md). Đo gas, kích thước; chạy Slither và Aderyn |
+| Tầng | 1 toàn bộ. Xong trước Mốc 2 (két), trước Mốc 3 (bất biến, gas, Slither, `forge lint`) |
+| Mục tiêu | Viết test rồi viết két `SharedFund` + `SharedFundFactory` đúng [03](03-contract.md). Đo gas, kích thước; chạy Slither và `forge lint` |
 | Được sửa | `contracts/src/SharedFund.sol`, `contracts/src/SharedFundFactory.sol` (mới), `contracts/test/SharedFund*.t.sol` (mới) |
 | KHÔNG ĐƯỢC sửa | `CommunityFund.sol`, `CommunityTreasury.sol`, `TreasuryFactory.sol`, `FundFactory.sol`, `TreasuryTestUSD.sol`, `TestUSD.sol`, test cũ, `contracts/foundry.toml`. Lý do với `foundry.toml`: đổi `optimizer_runs` hay `via_ir` thì bytecode của két cũ đổi, phao không còn là đúng mã đã qua 73 test cũ ([03](03-contract.md) §12.2) |
-| Dựa vào | [03](03-contract.md) toàn bộ; quan trọng nhất §4 (trạng thái), §5 (công thức, O15 phương án (b)), §7–§9 (chỗ nối), §13 (Slither, Aderyn) |
-| Thứ tự | (1) **Giờ đầu tiên: dựng khung két** (mọi biến, hàm thân rỗng, event, lỗi), `forge build`, **đo kích thước T-74** ([03](03-contract.md) §12.2). (2) Test ca lỗi T-01…T-41. (3) Mã két tới khi qua; đo lại T-74 sau mỗi nhóm hàm. (4) T-42…T-69, T-75…T-77. (5) Gửi ABI cho người điều phối trước Mốc 2. (6) Bất biến T-70, T-71. (7) Gas (B2), Slither và Aderyn (B3), độ phủ. Cài Slither, Aderyn cần người dùng đồng ý trước ([03](03-contract.md) §13). T-73 là việc của S3, không phải S1 |
-| Xong khi | `forge test` trong `contracts/` qua hết, gồm 73 test cũ; `pnpm lint:contracts` qua; T-74 ≤ 24.576 byte; có bảng gas, kết quả Slither và kết quả Aderyn ghi đúng như [03](03-contract.md) §13. Dán output thật vào PR |
+| Dựa vào | [03](03-contract.md) toàn bộ; quan trọng nhất §4 (trạng thái), §5 (công thức, O15 phương án (b)), §7–§9 (chỗ nối), §13 (Slither, `forge lint`) |
+| Thứ tự | (1) **Giờ đầu tiên: dựng khung két** (mọi biến, hàm thân rỗng, event, lỗi), `forge build`, **đo kích thước T-74** ([03](03-contract.md) §12.2). (2) Test ca lỗi T-01…T-41. (3) Mã két tới khi qua; đo lại T-74 sau mỗi nhóm hàm. (4) T-42…T-69, T-75…T-77. (5) Gửi ABI cho người điều phối trước Mốc 2. (6) Bất biến T-70, T-71. (7) Gas (B2), Slither và `forge lint` (B3), độ phủ. Cài Slither cần người dùng đồng ý trước; `forge lint` có sẵn trong Foundry ([03](03-contract.md) §13). T-73 là việc của S3, không phải S1 |
+| Xong khi | `forge test` trong `contracts/` qua hết, gồm 73 test cũ; `pnpm lint:contracts` qua; T-74 ≤ 24.576 byte; có bảng gas, kết quả Slither và kết quả `forge lint` ghi đúng như [03](03-contract.md) §13. Dán output thật vào PR |
 | Phụ thuộc | Không phụ thuộc luồng nào. S3, S4 phụ thuộc S1 ở Mốc 2 |
-| Ước lượng | Test 8 giờ; mã két 8 giờ; bất biến 3 giờ; gas, kích thước, Slither, Aderyn 4 giờ. Tổng khoảng 23 giờ |
+| Ước lượng | Test 8 giờ; mã két 8 giờ; bất biến 3 giờ; gas, kích thước, Slither, `forge lint` 4 giờ. Tổng khoảng 23 giờ |
 | Nếu phải cắt | Chỉ người điều phối quyết; session không tự cắt. Tham khảo §6.1 mục 11–13, chỉ trước Mốc 2: bỏ K5, rồi đổi O2 sang (b), rồi bỏ K6. KHÔNG bỏ K1–K4, B3 |
 
 ### S2 — Ví và tài khoản (A2, A4; tầng 2: A3, A5, A6)
@@ -283,7 +283,7 @@ Nếu người giữ code demo giúp được, chia lại sau. Đề xuất: ng�
 | 13 | K6: giải thể | 1 | Trước Mốc 2: bỏ khỏi két. Sau Mốc 2: chỉ ẩn trên giao diện |
 | 14 | Bật `FALLBACK_MODE=1` | — | Cách cuối cùng, quyết ở Mốc 5 (§6) |
 
-**KHÔNG ĐƯỢC cắt:** luồng demo chính ở [08](08-demo.md); K1–K4; A2; B2–B5, gồm cả Slither và Aderyn; đồng hồ đếm ngược.
+**KHÔNG ĐƯỢC cắt:** luồng demo chính ở [08](08-demo.md); K1–K4; A2; B2–B5, gồm cả Slither và `forge lint`; đồng hồ đếm ngược.
 
 ---
 
@@ -305,7 +305,7 @@ Không có ngày cho từng đợt. Một đợt kết thúc khi đạt mốc gh
 |---|---|---|---|---|---|---|
 | **Đợt 1: từ Mốc 1** | Khung két, đo T-74. Test ca lỗi T-01…T-41 | Mật mã trình duyệt; `/auth/salt`; tạo và mở hộp chìa | ABI viết tay (việc đầu tiên); `deploy-local.ts`; hai xưởng; `/config` | | | Đọc khung két và số T-74. Đọc ABI viết tay. Đọc test ca lỗi của S1 đối chiếu [03](03-contract.md) §11 |
 | **Đợt 2: tới Mốc 2** | Két qua T-01…T-69, T-75…T-77; đo lại T-74; gửi ABI → **Mốc 2** | Đăng ký, đăng nhập, mở khóa đầu-cuối; A4 xuất chìa. Gộp, rồi đóng session | Indexer event mới; nhận loại két; relayer chỉ cho quỹ cũ; máy chủ thông báo O16 | Mở khi S2 đóng: thành phần dùng chung, bộ màu 3 loại demo, khung trang quỹ (từ ABI viết tay); tạo quỹ; góp, ủng hộ, rời quỹ | | Đọc và gộp S2 trước S4. Đọc mã két. **Mốc 2:** gộp S1; S3 thay ABI viết tay bằng ABI thật; quyết mục cắt 11–13 nếu cần |
-| **Đợt 3: tới Mốc 3** | Bất biến T-70, T-71; gas (B2); Slither và Aderyn (B3); độ phủ. Gộp, rồi đóng session | | Yêu cầu chi cho `SharedFund`; loại quỹ; T-73 | Đề xuất, phủ quyết, đếm ngược, thực thi, giải thể, nhận phần; chặn `/audit` cho két mới; chuông O16 | Mở khi S1 đóng: sao lưu, `demo:reset`, dữ liệu mẫu 3 loại demo; tập demo lần 1 | Gộp S3, rồi S4; làm mới bàn tích hợp. **Mốc 3:** chạy kịch bản [08](08-demo.md); quay lại video |
+| **Đợt 3: tới Mốc 3** | Bất biến T-70, T-71; gas (B2); Slither và `forge lint` (B3); độ phủ. Gộp, rồi đóng session | | Yêu cầu chi cho `SharedFund`; loại quỹ; T-73 | Đề xuất, phủ quyết, đếm ngược, thực thi, giải thể, nhận phần; chặn `/audit` cho két mới; chuông O16 | Mở khi S1 đóng: sao lưu, `demo:reset`, dữ liệu mẫu 3 loại demo; tập demo lần 1 | Gộp S3, rồi S4; làm mới bàn tích hợp. **Mốc 3:** chạy kịch bản [08](08-demo.md); quay lại video |
 | **Đợt 4: tới Mốc 4 (tầng 2)** | Chỉ sửa két nếu là lỗi chặn demo, và cả hai thành viên đồng ý | A3, rồi A5, rồi A6 (làm cuối) | B6, M1, M2 phần máy chủ; lịch sử cho người ngoài | B6, M1, M2 phần giao diện; L1 phần 2; R-73; chế độ tối; lưới thẻ cộng đồng; chăm chút (tối đa 4 giờ) | B1 lên Base Sepolia; dữ liệu mẫu 5 loại còn lại; tập demo lần 2 | Chọn tối đa 3 session theo thứ tự §4.2. Đọc, gộp từng PR. **Mốc 4:** quyết có làm tầng 3 không |
 | **Đợt 5: tới Mốc 5 (thứ Hai 14/12, 21:00)** | | | Tầng 3 nếu người điều phối quyết làm (§4.3); sửa lỗi | Sửa lỗi | Tập demo hai lần liên tiếp; quay lại video | Viết ADR tầng 3 nếu làm. **Mốc 5:** tag `demo-1512-rc`; quyết phao. Ngay sau đó: tạo QD1 ([08](08-demo.md) §2) |
 | **Thứ Ba 15/12** | Demo | | | | | |

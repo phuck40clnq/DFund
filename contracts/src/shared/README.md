@@ -63,8 +63,8 @@ The factory is 4,380 B under the 24,576 B limit, so nothing from the cut list in
 
 ## Notes for review
 
-- `claim` also adds to `totalExitPaid`, so the INV-20 balance identity holds after dissolution. 03 only says to lower
-  `memberCapital` there.
+- `claim` also adds to `totalExitPaid`, so the INV-20 balance identity holds after dissolution. This matches 03 §7.4,
+  which adds to `totalExitPaid` in both `leave` and `claim`.
 - On `Dissolve`, `getProposal(id).amount` is overwritten with the common pool actually paid. This matches the
   `ProposalExecuted(id, sender, recipient, cp)` event.
 - `execute` checks membership and threshold again before applying member and rule changes, so a change that is no
