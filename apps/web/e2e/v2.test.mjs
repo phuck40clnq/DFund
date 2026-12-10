@@ -335,9 +335,14 @@ try {
   assert.equal(await page.$(".fund-subnavigation"), null);
   await clickText(page, ".fund-navigation button", "Activity");
   await page.waitForSelector('button[aria-label="Refresh activity"] > svg');
-  await clickText(page, "a", "View reports");
-  await page.waitForSelector(".fund-activity-back");
-  await clickText(page, "a", "Back to activity");
+  // Reports belong to the old fund page, so a SharedFund's Activity tab must not link to them. The
+  // link would sit next to Refresh activity, which is already on screen.
+  assert.equal(
+    await page.$$eval("main a, main button", (items) =>
+      items.some((item) => item.textContent.trim() === "View reports"),
+    ),
+    false,
+  );
   assert.equal(
     await page.$eval('.fund-navigation button[aria-current="page"]', (button) =>
       button.textContent.trim(),
