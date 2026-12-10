@@ -36,6 +36,7 @@ import { AddressDetails, Notice, TxProgress } from "../ui";
 import { FundArt } from "../components/FundArt";
 import { ThemePill } from "../components/ThemePill";
 import { TestFunding } from "../components/TestFunding";
+import { walletCovers } from "../walletBalance";
 import {
   formatRemaining,
   readSharedFund,
@@ -225,8 +226,9 @@ export function SharedFundPage({ address, wallet }: { address: Address; wallet: 
 
   async function contribute() {
     const value = amount(deposit);
-    if (value > walletBalance)
-      throw new Error(`Your wallet has ${money(walletBalance)}. Get test tokens first.`);
+    setWalletBalance(
+      await walletCovers(publicClient, { token: info.token, owner: me, value, money }),
+    );
     let shares: bigint;
     try {
       shares = await publicClient.readContract({
@@ -267,8 +269,9 @@ export function SharedFundPage({ address, wallet }: { address: Address; wallet: 
 
   async function donate() {
     const value = amount(gift);
-    if (value > walletBalance)
-      throw new Error(`Your wallet has ${money(walletBalance)}. Get test tokens first.`);
+    setWalletBalance(
+      await walletCovers(publicClient, { token: info.token, owner: me, value, money }),
+    );
     const ok = await askConfirm({
       title: `Donate ${money(value)}`,
       rows: [
