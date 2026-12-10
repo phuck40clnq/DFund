@@ -47,6 +47,7 @@ import {
   type SharedProposalInfo,
 } from "../sharedChain";
 import { sharedProposalSummary } from "../sharedText";
+import { accessAfterFailure, sharedFundTabs } from "../sharedFundTabs";
 import { History } from "./Fund";
 import { Requests } from "./Requests";
 
@@ -102,6 +103,8 @@ export function SharedFundPage({ address, wallet }: { address: Address; wallet: 
   const [fund, setFund] = useState<SharedFundInfo | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [names, setNames] = useState<Map<string, string>>(new Map());
+  // The API's answer (`requireFundMember`), which also counts community members of the fund (SC-03).
+  const [canSeeRequests, setCanSeeRequests] = useState(false);
   const [proposals, setProposals] = useState<Row[]>([]);
   const [walletBalance, setWalletBalance] = useState(0n);
   const [reminders, setReminders] = useState<Map<string, string>>(new Map());
@@ -126,7 +129,10 @@ export function SharedFundPage({ address, wallet }: { address: Address; wallet: 
         args: [me],
       }),
       sharedProposalList(address, info.proposalCount),
-      fetchMemberNames(address).catch(() => new Map<string, string>()),
+      fetchMemberNames(address).then(
+        (map) => ({ map, failure: undefined as unknown }),
+        (failure: unknown) => ({ map: new Map<string, string>(), failure: failure ?? "failed" }),
+      ),
       api<Profile>(`/funds/${address}/profile`).catch(() => null),
       info.isMember
         ? api<{ reminders: { member: string; nextAllowedAt: string }[] }>(
@@ -136,7 +142,10 @@ export function SharedFundPage({ address, wallet }: { address: Address; wallet: 
     ]);
     setWalletBalance(balance);
     setProposals(list);
-    setNames(memberNames);
+    setNames(memberNames.map);
+    setCanSeeRequests((previous) =>
+      memberNames.failure === undefined ? true : accessAfterFailure(memberNames.failure, previous),
+    );
     setProfile(profileData);
     setReminders(
       new Map(mine.reminders.map((item) => [item.member.toLowerCase(), item.nextAllowedAt])),
@@ -190,6 +199,7 @@ export function SharedFundPage({ address, wallet }: { address: Address; wallet: 
       : (names.get(member.toLowerCase()) ?? shortAddress(member));
   const theme = profile?.theme ?? "community";
   const template = profile?.template ?? "club";
+  const tabs = sharedFundTabs(profile?.template, canSeeRequests);
   const isMember = info.isMember;
   const myCapital = info.contributedBy.get(me.toLowerCase()) ?? 0n;
   const openCount = proposals.filter(({ value }) => sharedOpenStates.includes(value.state)).length;
@@ -376,13 +386,7 @@ export function SharedFundPage({ address, wallet }: { address: Address; wallet: 
         </dl>
       </header>
       <nav className="fund-navigation" aria-label="Fund navigation">
-        {(
-          [
-            ["overview", "Overview"],
-            ...(template === "club" && isMember ? [["requests", "Requests"]] : []),
-            ["history", "Activity"],
-          ] as [string, string][]
-        ).map(([value, label]) => (
+        {tabs.map(([value, label]) => (
           <button
             key={value}
             type="button"
@@ -627,7 +631,7 @@ export function SharedFundPage({ address, wallet }: { address: Address; wallet: 
           )}
         </>
       )}
-      {tab === "requests" && template === "club" && isMember && (
+      {tab === "requests" && tabs.some(([value]) => value === "requests") && (
         <Requests
           key={address}
           fund={address}
