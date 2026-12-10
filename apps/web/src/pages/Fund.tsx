@@ -24,6 +24,7 @@ import { askConfirm } from "../confirm";
 import { useAutoRefresh } from "../hooks";
 import { api, fetchConfig, fetchMemberNames, type Draft } from "../api";
 import { legacyContributionNeedsApproval } from "../fundOrigin";
+import { walletCovers } from "../walletBalance";
 import {
   amount,
   explorer,
@@ -533,10 +534,13 @@ function LegacyFundPage({ wallet }: { wallet: EvmWallet }) {
               onClick={() =>
                 action(async () => {
                   const value = amount(deposit);
-                  if (value > walletBalance)
-                    throw new Error(
-                      `Your wallet has ${money(walletBalance)}. Get test tokens first.`,
-                    );
+                  const balance = await walletCovers(publicClient, {
+                    token: currentFund.token,
+                    owner: getAddress(wallet.address),
+                    value,
+                    money,
+                  });
+                  setWalletBalance(balance);
                   // Verify-before-sign: only a fund of the old-fund factory, with its token, is approved.
                   const needsApproval = await legacyContributionNeedsApproval(publicClient, {
                     legacyFactory: (await fetchConfig()).legacyFactoryAddress,
@@ -550,7 +554,7 @@ function LegacyFundPage({ wallet }: { wallet: EvmWallet }) {
                     rows: [
                       ["Fund", fundDisplayName(currentFund.name)],
                       ["Amount", money(value)],
-                      ["Remaining wallet balance", money(walletBalance - value)],
+                      ["Remaining wallet balance", money(balance - value)],
                       ["Transactions", needsApproval ? "2 (token approval + contribution)" : "1"],
                     ],
                     message: currentFund.treasury
