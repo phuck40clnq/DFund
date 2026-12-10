@@ -10,7 +10,8 @@ import {
 } from "../src/demoSeedPlan.js";
 
 // plan-1112 S5, 08-demo.md §2 step 5. Usage: pnpm demo:funds [member username, default demo_a]
-// Run it after A has created QD1 (friends) and QD2 (charity) in the app, then restart `pnpm demo`.
+// Run it after A has created QD1 (friends) and QD2 (charity) in the app, then restart `pnpm demo`:
+// it creates the funds before the server starts (apply-demo-funds.ts), never inside the server (R-74).
 const member = process.argv[2] ?? "demo_a";
 if (!/^[A-Za-z0-9_]{3,30}$/.test(member)) throw new Error("Give the member's username");
 const directory = seedDirectory();
@@ -24,7 +25,9 @@ writeFileSync(resolve(directory, "funds-request.json"), JSON.stringify({ member 
   mode: 0o600,
 });
 const name = (index: number) => manifest.accounts[index]?.username ?? "?";
-console.log(`Demo funds will be added for ${member} on the next local server startup:`);
+console.log(
+  `Demo funds will be added for ${member} when pnpm demo next starts, before the server starts:`,
+);
 for (const target of plan.existing)
   console.log(
     `- ${target.key}: ${target.donations.length} donations, ${target.donations.reduce((t, d) => t + d.amount, 0)} tUSD, to ${member}'s newest ${target.theme} fund`,

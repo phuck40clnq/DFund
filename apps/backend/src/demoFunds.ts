@@ -46,9 +46,11 @@ import { seedTransaction } from "./seedTransaction.js";
 // QD3 plus one fund for each other theme. A's own steps (create QD1 and QD2, contribute, propose
 // the 900 spend) stay in the app, because A's key exists only in A's browser.
 //
-// `prepare-demo-funds.ts` writes `funds-request.json`; the local server applies it on startup,
-// after the dataset import. Operations are keyed by the dataset batch, so a restart resumes and
-// never creates a second copy of a fund.
+// `prepare-demo-funds.ts` writes `funds-request.json`. This job signs fund transactions as seed
+// accounts, so the server never runs it (R-74): `scripts/apply-demo-funds.ts` applies the request
+// as a one-off step that `scripts/demo.mjs` runs before the server starts, after the dataset
+// import. Operations are keyed by the dataset batch, so a rerun resumes and never creates a
+// second copy of a fund.
 
 const tUSD = (amount: number) => BigInt(amount) * 1_000_000n;
 const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
@@ -66,10 +68,12 @@ function decodeAll<T>(receipt: TransactionReceipt, from: Address, decode: (log: 
   return found;
 }
 
-export async function applyPendingDemoFunds(log: (message: string) => void) {
+export async function applyPendingDemoFunds(
+  log: (message: string) => void,
+): Promise<"skipped" | "complete" | "failed"> {
   const directory = seedDirectory();
   const pending = resolve(directory, "funds-request.json");
-  if (process.env.DEMO_LOCAL !== "1" || !existsSync(pending)) return;
+  if (process.env.DEMO_LOCAL !== "1" || !existsSync(pending)) return "skipped";
   const statusFile = resolve(directory, "funds-status.json");
   const status = (stage: string, details: Record<string, unknown> = {}) => {
     writeFileSync(
@@ -467,10 +471,12 @@ export async function applyPendingDemoFunds(log: (message: string) => void) {
     });
     unlinkSync(pending);
     wallets.clear();
+    return "complete";
   } catch (error) {
     status("failed", {
       message: `${error instanceof Error ? error.message : String(error)}`.slice(0, 400),
       help: "Existing data is kept. Fix the cause and restart the demo; finished steps are not repeated.",
     });
+    return "failed";
   }
 }
