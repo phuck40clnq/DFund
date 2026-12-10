@@ -100,6 +100,15 @@ try {
 
   await clickText(page, "a", "View funds");
   await clickText(page, "a", "Create fund");
+  // The rules answer starts at Friends rules (plan 05-app SC-02 step 2). Only Club funds have the
+  // funding requests this workflow submits, so the creator picks Club rules.
+  const clubRules = await page.waitForFunction(() =>
+    [...document.querySelectorAll('input[name="template"]')].find((input) =>
+      input.closest("label")?.textContent.includes("(Club rules)"),
+    ),
+  );
+  await clubRules.asElement().click();
+  assert.equal(await clubRules.evaluate((input) => input.checked), true);
   const fundName = `Workshop resources and community learning fund ${suffix}`;
   await fill(page, "Name", fundName);
   await fill(page, "Description", "Support practical workshops with books and printed materials.");
@@ -134,56 +143,70 @@ try {
     )
   )
     await clickText(page, "button", "Save advanced rules");
+  // Simple rules wait an hour before a payment can run (plan 03-contract §2.3), longer than this
+  // check may take. The local chain offers a two-minute demo wait (05-app SC-02 step 4).
+  const suggested = await field(page, "Suggested rules", "select");
+  await suggested.select("demo");
+  await clickText(page, "button", "Save advanced rules");
+  await page.waitForFunction(
+    () =>
+      ![...document.querySelectorAll("button")].some(
+        (button) => button.textContent.trim() === "Save advanced rules",
+      ),
+  );
+  assert.equal(await suggested.evaluate((select) => select.value), "demo");
   await clickText(page, "button", "Activate fund");
   // Reloading draft setup locked the wallet; this is a real password unlock.
   await confirm(page, "Sign and activate", true);
   await page.waitForFunction(() => location.pathname.startsWith("/fund/"), { timeout: 60000 });
+  // New funds are SharedFund contracts (plan 05-app SC-03). The two confirmed approvers are its
+  // on-chain members; the organization member is not.
   await waitText(page, "Fund balance");
-  await waitText(page, "3 members");
   const fundPath = new URL(page.url()).pathname;
-  await page.waitForSelector('button[aria-label="Refresh fund"] > svg');
+  // Until the saved profile loads the page shows the "community" theme and treats every fund as a
+  // Club (SharedFund.tsx:191-192). The Friends theme proves the profile is in, so the Club line
+  // below comes from the saved Club rules.
+  await page.waitForSelector('.fund-page[data-theme="friends"]');
+  await waitText(page, "Club fund: donations are gifts; the board approves spending.");
+  assert.equal(
+    await page.$$eval(".fund-metric", (metrics) =>
+      metrics
+        .find((metric) => metric.querySelector("dt")?.textContent === "Approvals required")
+        ?.querySelector("dd")
+        ?.textContent.trim(),
+    ),
+    "2 of 2",
+  );
   assert.deepEqual(
     await page.$$eval(".fund-navigation button", (buttons) =>
       buttons.map((button) => button.textContent.trim()),
     ),
     ["Overview", "Requests", "Activity"],
   );
-  await clickText(page, ".fund-heading button", "Invite friends");
-  await page.waitForSelector(".fund-details[open] .fund-friend-invites");
-  await page.keyboard.press("Escape");
-  await page.waitForSelector(".fund-details", { hidden: true });
-  await clickText(page, "button", "Details");
-  await page.waitForSelector(".fund-details[open]");
-  assert.equal(
-    await page.$eval(".fund-details-address code", (address) => address.textContent.toLowerCase()),
-    fundPath.split("/").at(-1).toLowerCase(),
+  // SC-03 lists who is in the fund, with names from the API.
+  await page.waitForFunction(
+    (name) =>
+      [...document.querySelectorAll(".member-row strong")].some(
+        (row) => row.textContent.trim() === `@${name}` || row.textContent.trim() === name,
+      ),
+    {},
+    approver.username,
   );
-  await clickText(page, ".fund-details button", "View members");
-  await waitText(page, "Fund members");
-  assert.equal(await page.$(".fund-page .organization-list"), null);
-  await clickText(page, ".fund-details summary", "Other members (1)");
-  const addFriend = await page.waitForSelector(
-    `button[aria-label="Add ${member.username} as a friend"]`,
-  );
-  await addFriend.click();
-  await waitText(page, "Request sent");
-  await open(member.page, "/friends", "Received");
-  await clickText(member.page, "button", "Accept");
-  await waitText(member.page, "Friend request accepted.");
-  await page.bringToFront();
-  await page.waitForFunction(() =>
-    [...document.querySelectorAll(".fund-member-actions .pill")].some(
-      (pill) => pill.textContent === "Friends",
-    ),
-  );
-  await page.keyboard.press("Escape");
-  await page.waitForSelector(".fund-details", { hidden: true });
   await clickText(page, "button", "Add token");
   await clickText(page, "button", "Add tokens");
   await waitText(page, "Test tokens added to your wallet.");
-  await fill(page, "Amount ($)", "80");
+  // The note can show before the page reads the new wallet balance, and Contribute checks the
+  // balance the page holds. Contribute once the page shows the tokens, as a person would see them.
+  await page.waitForFunction(() => {
+    const label = [...document.querySelectorAll(".review-grid span")].find(
+      (span) => span.textContent.trim() === "Available balance",
+    );
+    return label && label.nextElementSibling?.textContent.trim() !== "$0";
+  });
+  // A Club's board members still see Contribute (plan 05-app SC-03, R-20).
+  await fill(page, "Contribution ($)", "80");
   await clickText(page, "button", "Contribute");
-  await confirm(page, "Approve and contribute");
+  await confirm(page, "Sign and contribute");
   await waitText(page, "Contributed $80");
   await layoutShots(page, "fund");
 
@@ -226,7 +249,10 @@ try {
   await confirm(page, "Sign and submit", true);
   await page.waitForFunction(() => location.pathname.includes("/proposal/"), { timeout: 60000 });
   const proposalPath = new URL(page.url()).pathname;
-  await open(member.page, proposalPath, "Only fund approvers can vote.");
+  // Only on-chain members vote (plan 05-app SC-08): the organization member sees the proposal and
+  // its votes, but no vote buttons.
+  await open(member.page, proposalPath, "Votes");
+  await waitText(member.page, "Not voted");
   assert.equal(
     await member.page.$$eval("button", (buttons) =>
       buttons.some((button) => button.textContent.trim() === "Approve" && !button.disabled),
@@ -235,33 +261,37 @@ try {
   );
   await page.bringToFront();
   await clickText(page, "button", "Approve");
-  await confirm(page, "Sign approval");
-  await waitText(page, "Your vote was recorded");
-  await open(approver.page, proposalPath, "Approver votes");
+  await confirm(page, "Sign and approve");
+  await waitText(page, "Your approval was recorded.");
+  await open(approver.page, proposalPath, "Votes");
   await clickText(approver.page, "button", "Approve");
-  await confirm(approver.page, "Sign approval", true);
-  await approver.page.waitForFunction(
-    () =>
-      document.body.innerText.includes("Your vote was recorded") ||
-      document.body.innerText.includes("Your signed vote was submitted"),
-    { timeout: 60000 },
-  );
-  // Background tabs pause refresh; restore the payer tab before waiting for the second vote.
+  await confirm(approver.page, "Sign and approve", true);
+  await waitText(approver.page, "Your approval was recorded.");
+  // Background tabs pause refresh; restore the payer tab. With both approvals the payment waits
+  // the fund's two-minute demo period, and the page switches by the wall clock (SC-08, R-81).
   await page.bringToFront();
-  await clickText(page, "button", "Send payment");
-  await confirm(page, "Sign and send payment");
-  await waitText(page, "Sent $25");
+  await waitText(page, "Not executable until the waiting period ends.");
+  await page.waitForFunction(
+    () =>
+      [...document.querySelectorAll("button")].some(
+        (button) => button.textContent.trim() === "Execute" && !button.disabled,
+      ),
+    { timeout: 180_000 },
+  );
+  await clickText(page, "button", "Execute");
+  await confirm(page, "Sign and execute");
+  await waitText(page, `Proposal #${proposalPath.split("/").at(-1)} was executed.`);
   // Executed proposals must not offer a second payment.
   await page.waitForFunction(
     () =>
       ![...document.querySelectorAll("button")].some(
-        (button) => button.textContent.trim() === "Send payment",
+        (button) => button.textContent.trim() === "Execute",
       ),
     { timeout: 60000 },
   );
   assert.equal(
     await page.$$eval("button", (buttons) =>
-      buttons.some((button) => button.textContent.trim() === "Send payment" && !button.disabled),
+      buttons.some((button) => button.textContent.trim() === "Execute" && !button.disabled),
     ),
     false,
   );
@@ -314,20 +344,26 @@ try {
     ),
     "Activity",
   );
-  await clickText(page, "button", "Details");
-  await clickText(page, ".fund-details button", "Compare records");
-  await clickText(page, "a", "Run verification");
-  await waitText(page, "checks passed");
+  // A SharedFund has no automatic verification yet. Its page shows this line in place of the
+  // verification link, and /audit shows it for the fund's address (plan 05-app SC-13, R-75).
+  const unsupported = "Automatic verification is not yet supported for this kind of fund.";
+  await clickText(page, ".fund-navigation button", "Overview");
+  await waitText(page, unsupported);
+  assert.equal(
+    await page.$$eval("main a", (links) =>
+      links.some((link) => link.textContent.trim() === "Run verification"),
+    ),
+    false,
+  );
+  await open(page, `/audit/${fundPath.split("/").at(-1)}`, unsupported);
   await page.waitForSelector('.workspace-sidebar a[href="/audit"][aria-current="page"]');
   await layoutShots(page, "audit");
   await clickText(page, ".workspace-sidebar nav a", "Workspace");
   await waitText(page, owner.username);
-  await open(page, fundPath + "?tab=organizations", "Fund members");
-  assert.equal(await page.$(".fund-page .organization-list"), null);
   assert.equal(await page.$("#password"), null);
   assert.deepEqual(errors, []);
   console.log(
-    "PASS: three password accounts, organization invite, saved draft, approver invite, activation/unlock, top-up, contribution, request revision, two approvals, one payout, outcome, independent audit and responsive wallet/fund layouts.",
+    "PASS: three password accounts, organization invite, saved draft with Club rules and the demo wait, approver invite, activation/unlock, top-up, contribution, request revision, two approvals, waiting period and execution, outcome, verification notice and responsive wallet/fund layouts.",
   );
   console.log(`Screenshots: ${shots}`);
 } catch (error) {
