@@ -413,6 +413,12 @@ export function SharedFundPage({ address, wallet }: { address: Address; wallet: 
         <>
           <section className="card form-card">
             <h2>Money in the fund</h2>
+            {/* 05-app SC-03, decided 9/12/2026: right under this heading, both pools explained. */}
+            <p className="field-help">
+              Member capital is what members contributed: it is still theirs, and each member takes
+              their share when they leave. The common pool holds donations: they are gifts and stay
+              in the fund.
+            </p>
             <dl className="fund-pools">
               <div>
                 <dt>Fund balance</dt>
