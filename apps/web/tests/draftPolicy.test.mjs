@@ -89,7 +89,11 @@ test("every level stays valid for every member count and approval threshold", ()
       for (const id of all)
         for (let members = 2; members <= MAX_MEMBERS; members++)
           for (let threshold = minThreshold(members); threshold <= members; threshold++) {
-            const rules = fitPolicy(presetPolicy(id, template, members, preset), members, threshold);
+            const rules = fitPolicy(
+              presetPolicy(id, template, members, preset),
+              members,
+              threshold,
+            );
             assert.equal(problem(rules), null, `${id} ${template} ${members}/${threshold}`);
           }
 });
