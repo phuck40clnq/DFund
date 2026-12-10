@@ -11,14 +11,15 @@ import {
   isValidThreshold,
   minThreshold,
   policyError,
+  policyPreset,
   policyPresetLabels,
   samePolicy,
   sharedPolicyError,
   sharedPolicyPreset,
   type FundPolicy,
-  type PolicyPresetId,
 } from "@dfund/shared";
 import { PolicyEditor } from "../components/PolicyEditor";
+import { isDraftPresetId, presetAt, presetPolicy, type DraftPresetId } from "../draftPolicy";
 import { FundFriendInvites } from "../components/FundFriendInvites";
 import { AddressDetails, CopyButton, Notice, TxProgress } from "../ui";
 import { askConfirm } from "../confirm";
@@ -69,6 +70,8 @@ export function DraftPage({ wallet }: { wallet: EvmWallet }) {
   // Background refreshes must not overwrite a threshold the owner is still choosing.
   const thresholdTouched = useRef(false);
   const [policy, setPolicy] = useState<FundPolicy>(NO_POLICY);
+  // The suggested level the rules come from (null: set by hand); it is sized to the members (SC-02).
+  const [presetId, setPresetId] = useState<DraftPresetId | null>(null);
   const policyTouched = useRef(false);
   const [config, setConfig] = useState<ServerConfig | null>(null);
   useEffect(() => {
@@ -89,13 +92,15 @@ export function DraftPage({ wallet }: { wallet: EvmWallet }) {
     setReadiness(data.activation);
     setMembers(data.members);
     setFriendInvites(data.friendInvites ?? []);
-    if (!policyTouched.current)
+    if (!policyTouched.current) {
       setPolicy({
         largeSpendBps: data.draft.large_spend_bps,
         largeThreshold: data.draft.large_threshold,
         timelock: data.draft.timelock,
         vetoThreshold: data.draft.veto_threshold,
       });
+      setPresetId(isDraftPresetId(data.draft.policy_preset) ? data.draft.policy_preset : null);
+    }
     // Drafts saved before more members joined may hold a threshold that is no longer a majority.
     if (!thresholdTouched.current)
       setThreshold(
@@ -116,38 +121,38 @@ export function DraftPage({ wallet }: { wallet: EvmWallet }) {
   const friendSyncKey = `${confirmed.map((member) => member.address ?? "").join(",")}|${friendInvites.map((item) => item.id).join(",")}`;
   const lowestThreshold = minThreshold(confirmed.length);
   const unsavedThreshold = draft !== null && confirmed.length >= 2 && threshold !== draft.threshold;
-  const shownPolicy = fitPolicy(policy, confirmed.length, threshold);
+  // A SharedFund always waits at least a minute (03-contract.md §2.3); old funds keep their check.
+  const sharedDraft = config !== null && !config.fallbackMode;
+  const presetFn = sharedDraft ? sharedPolicyPreset : policyPreset;
+  const template = draft?.template ?? "club";
+  const choiceIds: DraftPresetId[] = [
+    "simple",
+    "balanced",
+    "strict",
+    ...(localDemo ? ["demo" as const] : []),
+  ];
+  const levelOf = (choice: DraftPresetId) =>
+    presetPolicy(choice, template, confirmed.length, presetFn);
+  // SC-02: a suggested level is sized to the real member count; rules set by hand are kept. Until
+  // /config says which kind of fund this is, the saved rules are shown as they are.
+  const sized = presetId !== null && config !== null;
+  const shownPolicy = fitPolicy(sized ? levelOf(presetId) : policy, confirmed.length, threshold);
   const savedPolicy: FundPolicy = {
     largeSpendBps: draft?.large_spend_bps ?? 0,
     largeThreshold: draft?.large_threshold ?? 0,
     timelock: draft?.timelock ?? 0,
     vetoThreshold: draft?.veto_threshold ?? 0,
   };
-  const unsavedPolicy = draft !== null && !samePolicy(shownPolicy, savedPolicy);
-  // A SharedFund always waits at least a minute (03-contract.md §2.3); old funds keep their check.
-  const sharedDraft = config !== null && !config.fallbackMode;
+  const unsavedPolicy =
+    draft !== null &&
+    (!samePolicy(shownPolicy, savedPolicy) || presetId !== (draft.policy_preset ?? null));
   const invalidPolicy = sharedDraft ? sharedPolicyError(shownPolicy) : policyError(shownPolicy);
-  const presetChoices: [string, string, FundPolicy][] = [
-    ...(["simple", "balanced", "strict"] as PolicyPresetId[]).map(
-      (preset): [string, string, FundPolicy] => [
-        preset,
-        policyPresetLabels[preset].title,
-        sharedPolicyPreset(preset, Math.max(confirmed.length, 2)),
-      ],
-    ),
-    ...(localDemo
-      ? [
-          [
-            "demo",
-            "Demo: wait 2 minutes",
-            { ...sharedPolicyPreset("balanced", Math.max(confirmed.length, 2)), timelock: 120 },
-          ] as [string, string, FundPolicy],
-        ]
-      : []),
-  ];
-  const currentPreset = presetChoices.find(([, , value]) =>
-    samePolicy(fitPolicy(value, confirmed.length, threshold), shownPolicy),
-  )?.[0];
+  const presetChoices: [DraftPresetId, string, FundPolicy][] = choiceIds.map((choice) => [
+    choice,
+    choice === "demo" ? "Demo: wait 2 minutes" : policyPresetLabels[choice].title,
+    levelOf(choice),
+  ]);
+  const currentPreset = presetId && choiceIds.includes(presetId) ? presetId : undefined;
   async function invite() {
     if (!id) return;
     setBusy(true);
@@ -213,7 +218,10 @@ export function DraftPage({ wallet }: { wallet: EvmWallet }) {
     setBusy(true);
     setError("");
     try {
-      await api(`/drafts/${id}/policy`, { method: "PATCH", body: json(shownPolicy) });
+      await api(`/drafts/${id}/policy`, {
+        method: "PATCH",
+        body: json({ ...shownPolicy, policyPreset: presetId }),
+      });
       policyTouched.current = false;
       await refresh();
       setStatus("Approval policy saved.");
@@ -579,6 +587,7 @@ export function DraftPage({ wallet }: { wallet: EvmWallet }) {
                 const chosen = presetChoices.find(([id]) => id === event.target.value);
                 if (!chosen) return;
                 policyTouched.current = true;
+                setPresetId(chosen[0]);
                 setPolicy(chosen[2]);
               }}
             >
@@ -602,6 +611,8 @@ export function DraftPage({ wallet }: { wallet: EvmWallet }) {
                 value={shownPolicy}
                 onChange={(next) => {
                   policyTouched.current = true;
+                  // A level button keeps the level; any other edit makes the rules hand-set.
+                  setPresetId(presetAt(next, template, confirmed.length, presetFn, choiceIds));
                   setPolicy(next);
                 }}
                 members={confirmed.length}
