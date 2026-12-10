@@ -7,10 +7,12 @@ import {SharedFundBase} from "./SharedFundBase.t.sol";
 /// @dev Worked examples from docs/plan-1112/03-contract.md §5.2 and 02-rules.md §10, each run with 0 and with
 ///      6 decimals (`u` = 1 or 1e6).
 contract SharedFundVectorsTest is SharedFundBase {
+    /// T-60, T-61, T-62, T-63, T-64, T-65, T-75, T-76, T-77 with 0 decimals.
     function test_vectors_noDecimals() public {
         _all(1);
     }
 
+    /// T-60, T-61, T-62, T-63, T-64, T-65, T-75, T-76, T-77 with 6 decimals.
     function test_vectors_sixDecimals() public {
         _all(1e6);
     }
@@ -31,7 +33,7 @@ contract SharedFundVectorsTest is SharedFundBase {
         _pass(fund, SharedFund.Kind.Spend, payee, amount, voters);
     }
 
-    /// V1: the old contract paid B 55 here; the right answer is 10.
+    /// T-60 (V1): the old contract paid B 55 here; the right answer is 10.
     function _v1(uint256 u) internal {
         SharedFund fund = _make(_list(A, B, C), 2, _simple());
         _contribute(fund, A, 100 * u);
@@ -45,7 +47,7 @@ contract SharedFundVectorsTest is SharedFundBase {
         assertEq(fund.memberCapital(), 320 * u);
     }
 
-    /// V2: donations stay when a member leaves, and are spent first.
+    /// T-61 (V2): donations stay when a member leaves, and are spent first.
     function _v2(uint256 u) internal {
         SharedFund fund = _make(_list(A, B, C), 2, _simple());
         _contribute(fund, A, 50 * u);
@@ -58,7 +60,7 @@ contract SharedFundVectorsTest is SharedFundBase {
         assertEq(fund.commonPool(), 425 * u, "V2 common pool");
     }
 
-    /// V3: once member capital is spent, the next contribution resets the old units.
+    /// T-62 (V3): once member capital is spent, the next contribution resets the old units.
     function _v3(uint256 u) internal {
         SharedFund fund = _make(_list(A, B, C), 2, _simple());
         _contribute(fund, A, 100 * u);
@@ -74,7 +76,7 @@ contract SharedFundVectorsTest is SharedFundBase {
         assertEq(fund.leave(), 0, "V3 payout of A");
     }
 
-    /// V4: no donations, spending is split by ownership: 400/400/200 minus 900 leaves 40/40/20.
+    /// T-63 (V4): no donations, spending is split by ownership: 400/400/200 minus 900 leaves 40/40/20.
     function _v4(uint256 u) internal {
         SharedFund fund = _make(_list(A, B, C), 2, _simple());
         _contribute(fund, A, 400 * u);
@@ -86,7 +88,7 @@ contract SharedFundVectorsTest is SharedFundBase {
         assertEq(fund.previewExit(C), 20 * u, "V4 C");
     }
 
-    /// V5: a club funded only by donations; a removed approver receives nothing.
+    /// T-64 (V5): a club funded only by donations; a removed approver receives nothing.
     function _v5(uint256 u) internal {
         SharedFund fund = _make(_list(A, B, C), 2, _simple());
         for (uint256 i; i < 40; ++i) {
@@ -98,7 +100,7 @@ contract SharedFundVectorsTest is SharedFundBase {
         assertEq(usd.balanceOf(C), 0, "V5 removed approver");
     }
 
-    /// V6: dissolve with both pockets: X gets the pool, A then B claim 30 and 10.
+    /// T-65 (V6): dissolve with both pockets: X gets the pool, A then B claim 30 and 10.
     function _v6(uint256 u) internal {
         SharedFund fund = _make(_list(A, B), 2, _simple());
         _contribute(fund, A, 75 * u);
@@ -131,6 +133,7 @@ contract SharedFundVectorsTest is SharedFundBase {
         vm.prank(C);
         assertEq(fund.leave(), 120 * u, "T-75 C leaves");
         assertEq(fund.memberCapital(), 480 * u);
+        assertEq(fund.commonPool(), 0, "T-75 common pool after C leaves");
     }
 
     /// T-76: a club board of five each gives 100; donations of 9,500 cover a 5,000 spend entirely.
@@ -144,7 +147,9 @@ contract SharedFundVectorsTest is SharedFundBase {
         _spend(fund, 5000 * u, _list(A, B, C));
         assertEq(fund.memberCapital(), 500 * u, "T-76 member capital");
         assertEq(fund.commonPool(), 4500 * u, "T-76 common pool");
-        assertEq(fund.previewExit(E), 100 * u);
+        for (uint256 i; i < 5; ++i) {
+            assertEq(fund.previewExit(board[i]), 100 * u, "T-76 preview exit");
+        }
     }
 
     /// T-77: friends each give 100, D treats the group to a 300 meal; nobody loses their contribution.
@@ -156,7 +161,9 @@ contract SharedFundVectorsTest is SharedFundBase {
         _donate(fund, D, 300 * u);
         _spend(fund, 300 * u, _list(A, B));
         assertEq(fund.memberCapital(), 300 * u, "T-77 member capital");
-        assertEq(fund.commonPool(), 0);
-        assertEq(fund.previewExit(C), 100 * u);
+        assertEq(fund.commonPool(), 0, "T-77 common pool");
+        assertEq(fund.previewExit(A), 100 * u, "T-77 A");
+        assertEq(fund.previewExit(B), 100 * u, "T-77 B");
+        assertEq(fund.previewExit(C), 100 * u, "T-77 C");
     }
 }
