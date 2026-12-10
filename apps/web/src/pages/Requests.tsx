@@ -5,11 +5,11 @@ import {
   treasuryAbi,
   fundEventAbi,
   formatToken,
-  ProposalState,
   TOKEN_SYMBOL,
   fundingRequestDigest,
 } from "@dfund/shared";
 import { api, fetchFundRecipients, json, type FundRecipient } from "../api";
+import { proposalExecuted } from "../requestState";
 import { send, type EvmWallet, type TxStage } from "../chain";
 import { isSharedFund, sharedFundAbi } from "../sharedChain";
 import { Breadcrumbs } from "../components/Breadcrumbs";
@@ -254,6 +254,8 @@ export function Requests({
 type RequestData = {
   request: FundingRequest;
   canReview: boolean;
+  /** Which contract numbering `proposalState` uses (SharedFund and old funds differ). */
+  fundKind: "shared" | "legacy";
   proposalState: number | null;
   comments: { id: string; body: string; display_name: string; created_at: string }[];
 };
@@ -556,7 +558,7 @@ export function RequestPage({ wallet }: { wallet: EvmWallet }) {
               </button>
             </form>
           )}
-          {isAuthor && data.proposalState === ProposalState.Executed && (
+          {isAuthor && proposalExecuted(data.fundKind, data.proposalState) && (
             <form
               onSubmit={(e) => {
                 e.preventDefault();
