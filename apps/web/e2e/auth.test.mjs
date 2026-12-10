@@ -112,15 +112,24 @@ try {
   const draftName = `Study ${Date.now()}`;
   await page.click('a[href="/create"]');
   await wait("Create a fund");
-  // New funds use Friends rules unless the creator picks Club rules; only Club funds have the
-  // funding requests whose member recipients are checked after activation.
+  // The rules answer starts at the template the chosen fund type suggests (plan 05-app SC-02 step 2;
+  // §4.2: the Friends type suggests Friends rules). Only Club funds have the funding requests whose
+  // member recipients are checked after activation, so the creator switches to Club rules.
   const clubRules = await page.waitForFunction(() =>
     [...document.querySelectorAll('input[name="template"]')].find((input) =>
       input.closest("label")?.textContent.includes("(Club rules)"),
     ),
   );
+  assert.equal(
+    await page.$eval('.theme-choice[aria-pressed="true"]', (choice) => choice.dataset.theme),
+    "friends",
+  );
+  const checkedRules = () =>
+    page.$eval('input[name="template"]:checked', (input) => input.closest("label").textContent);
+  assert.match(await checkedRules(), /\(Friends rules\)/);
   await clubRules.asElement().click();
   assert.equal(await clubRules.evaluate((input) => input.checked), true);
+  assert.match(await checkedRules(), /\(Club rules\)/);
   await page.type('input[placeholder="For example: Community learning fund"]', draftName);
   await page.type("textarea", "Shared study resources");
   await button("Create");
@@ -201,7 +210,8 @@ try {
   assert.equal(await page.$("#password"), null);
   await button("Sign out");
   await wait("Sign in");
-  // The reloads above restarted the app, so the sign-in form starts empty, as for any visitor.
+  // The spec does not ask the sign-in form to remember the username across the reloads above
+  // (today it starts empty), so enter it again whatever the box holds.
   await clearInput(await page.$("#username"));
   await page.type("#username", username);
   await page.type("#password", "incorrect password");
@@ -266,6 +276,10 @@ try {
   await button("Unlock");
   await page.waitForFunction(() => location.pathname.startsWith("/fund/"), { timeout: 60000 });
   assert.equal(await page.$("#unlock-password"), null);
+  // Until the fund's saved profile loads, the page shows the "community" theme and treats the fund
+  // as Club (SharedFund.tsx:191-192). The Friends theme proves the profile is in, so the Requests
+  // tab below comes from the saved Club rules.
+  await page.waitForSelector('.fund-page[data-theme="friends"]');
   await button("Requests");
   await button("New request");
   await page.waitForFunction(

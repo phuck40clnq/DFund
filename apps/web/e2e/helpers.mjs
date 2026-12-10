@@ -58,10 +58,13 @@ export async function field(page, label, selector = "input,textarea") {
 // can show an error above the field and move it between clicks. Select the value, then delete
 // it with a real key press so the app sees a normal edit.
 export async function clearInput(element) {
-  await element.evaluate((input) => {
+  const focused = await element.evaluate((input) => {
     input.focus();
     input.select();
+    return document.activeElement === input;
   });
+  // A disabled or hidden field cannot take focus, and Backspace would then edit another field.
+  assert.equal(focused, true, "the field to clear has focus");
   await element.press("Backspace");
   assert.equal(await element.evaluate((input) => input.value), "");
 }
