@@ -11,8 +11,10 @@ try {
     (share
       ? parseShareOrigin(JSON.parse(readFileSync(resolve(root, ".demo/share.json"), "utf8")).origin)
       : "http://127.0.0.1:5173");
-  // The shared suite also calls the API and reads the local deployment file. A shared demo serves
-  // the API from the page's own origin; the local demo serves it on port 3001.
+  // The shared suite also calls the API, reads the local deployment file and sends transactions to
+  // Anvil at RPC_URL (default http://127.0.0.1:8545), so it only runs on the machine that runs the
+  // demo, with --share too. A shared demo serves the API from the page's own origin; the local demo
+  // serves it on port 3001.
   const env = {
     ...process.env,
     UI_BASE: base,
