@@ -1229,9 +1229,12 @@ function describe(item: HistoryEvent, nameOf: (address: string) => string) {
 export function History({
   address,
   nameOf,
+  reportsLink = true,
 }: {
   address: Address;
   nameOf: (address: string) => string;
+  /** Links to the page's "report" tab, which only the old fund page has. */
+  reportsLink?: boolean;
 }) {
   const [items, setItems] = useState<HistoryEvent[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
@@ -1295,9 +1298,11 @@ export function History({
       <div className="section-title">
         <h2>Blockchain activity</h2>
         <div className="button-row">
-          <Link className="secondary-link" to="?tab=report">
-            View reports
-          </Link>
+          {reportsLink && (
+            <Link className="secondary-link" to="?tab=report">
+              View reports
+            </Link>
+          )}
           <RefreshButton
             label="Refresh activity"
             onClick={() => refresh().catch((cause: Error) => setError(cause.message))}

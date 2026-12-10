@@ -648,7 +648,7 @@ export function SharedFundPage({ address, wallet }: { address: Address; wallet: 
           renderProposals={() => null}
         />
       )}
-      {tab === "history" && <History address={address} nameOf={nameOf} />}
+      {tab === "history" && <History address={address} nameOf={nameOf} reportsLink={false} />}
     </div>
   );
 }
