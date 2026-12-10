@@ -1,21 +1,19 @@
 import {
   describePolicy,
   formatDuration,
-  policyError,
-  policyPreset,
   policyPresetLabels,
   samePolicy,
   type FundPolicy,
-  type PolicyPresetId,
 } from "@dfund/shared";
+import { policyPresetIds, policyRules } from "../policyRules";
 import { Notice } from "../ui";
 
-const presetIds: PolicyPresetId[] = ["simple", "balanced", "strict"];
 const waitOptions = [0, 60, 3600, 6 * 3600, 86400, 3 * 86400, 7 * 86400, 14 * 86400];
 
 /**
  * Edits how a fund approves payouts: tiers by size, a waiting period and a veto. It only edits a value;
- * the caller decides whether that becomes a draft setting or a proposal.
+ * the caller decides whether that becomes a draft setting or a proposal. `shared` applies the SharedFund
+ * presets and check; without it the editor keeps the old fund's rules.
  */
 export function PolicyEditor({
   value,
@@ -23,14 +21,17 @@ export function PolicyEditor({
   members,
   threshold,
   disabled,
+  shared = false,
 }: {
   value: FundPolicy;
   onChange: (policy: FundPolicy) => void;
   members: number;
   threshold: number;
   disabled?: boolean;
+  shared?: boolean;
 }) {
-  const problem = policyError(value);
+  const rules = policyRules(shared);
+  const problem = rules.problem(value);
   const set = (patch: Partial<FundPolicy>) => {
     const next = { ...value, ...patch };
     // Keep the pairs consistent so every click leads somewhere valid.
@@ -40,14 +41,14 @@ export function PolicyEditor({
     if (patch.timelock === 0) next.vetoThreshold = 0;
     onChange(next);
   };
-  const activePreset = presetIds.find((id) => samePolicy(policyPreset(id, members), value));
+  const activePreset = policyPresetIds.find((id) => samePolicy(rules.preset(id, members), value));
   const waits = waitOptions.includes(value.timelock)
     ? waitOptions
     : [...waitOptions, value.timelock].sort((a, b) => a - b);
   return (
     <div className="policy-editor">
       <div className="filter-row" role="group" aria-label="Approval policy">
-        {presetIds.map((id) => (
+        {policyPresetIds.map((id) => (
           <button
             key={id}
             type="button"
@@ -55,7 +56,7 @@ export function PolicyEditor({
             aria-pressed={activePreset === id}
             disabled={disabled}
             title={policyPresetLabels[id].hint}
-            onClick={() => onChange(policyPreset(id, members))}
+            onClick={() => onChange(rules.preset(id, members))}
           >
             {policyPresetLabels[id].title}
           </button>

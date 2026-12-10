@@ -607,6 +607,7 @@ export function DraftPage({ wallet }: { wallet: EvmWallet }) {
                 members={confirmed.length}
                 threshold={threshold}
                 disabled={busy || readiness.inProgress}
+                shared={sharedDraft}
               />
               {unsavedPolicy && (
                 <button
