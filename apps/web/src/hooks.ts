@@ -52,17 +52,26 @@ export function useNow() {
   return now;
 }
 
-/** Whether `address` is a SharedFund; null while unknown. */
+/** Whether `address` is a SharedFund; null while unknown. A failed read is tried again every 3 seconds. */
 export function useFundKind(address: string | null) {
   const [known, setKnown] = useState<{ address: string; shared: boolean } | null>(null);
   useEffect(() => {
     if (!address) return;
     let cancelled = false;
-    void isSharedFund(address).then((shared) => {
-      if (!cancelled) setKnown({ address, shared });
-    });
+    let retry: ReturnType<typeof setTimeout> | undefined;
+    const ask = () =>
+      isSharedFund(address).then(
+        (shared) => {
+          if (!cancelled) setKnown({ address, shared });
+        },
+        () => {
+          if (!cancelled) retry = setTimeout(ask, 3000);
+        },
+      );
+    void ask();
     return () => {
       cancelled = true;
+      clearTimeout(retry);
     };
   }, [address]);
   return known && known.address === address ? known.shared : null;
