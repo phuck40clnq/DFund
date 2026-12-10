@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   MAX_MEMBERS,
+  MIN_TIMELOCK,
   NO_POLICY,
   policyError,
   policyPresetLabels,
@@ -45,4 +46,17 @@ test("the Simple hint matches the fund: a SharedFund waits 1 hour, an old fund r
   assert.match(shared.labels.simple.hint, /wait 1 hour/);
   assert.equal(old.labels, policyPresetLabels);
   assert.match(old.labels.simple.hint, /^Execute as soon as/);
+});
+
+test("a SharedFund's waiting periods never offer None, and each one passes its check", () => {
+  assert.equal(shared.waits.includes(0), false);
+  for (const timelock of shared.waits) {
+    assert.ok(timelock >= MIN_TIMELOCK, `${timelock}`);
+    assert.equal(shared.problem({ ...NO_POLICY, timelock }), null, `${timelock}`);
+  }
+});
+
+test("an old fund still offers None, since its Simple runs at once", () => {
+  assert.equal(old.waits[0], 0);
+  for (const timelock of old.waits) assert.equal(old.problem({ ...NO_POLICY, timelock }), null);
 });

@@ -2,8 +2,6 @@ import { describePolicy, formatDuration, samePolicy, type FundPolicy } from "@df
 import { policyPresetIds, policyRules } from "../policyRules";
 import { Notice } from "../ui";
 
-const waitOptions = [0, 60, 3600, 6 * 3600, 86400, 3 * 86400, 7 * 86400, 14 * 86400];
-
 /**
  * Edits how a fund approves payouts: tiers by size, a waiting period and a veto. It only edits a value;
  * the caller decides whether that becomes a draft setting or a proposal. `shared` applies the SharedFund
@@ -36,9 +34,9 @@ export function PolicyEditor({
     onChange(next);
   };
   const activePreset = policyPresetIds.find((id) => samePolicy(rules.preset(id, members), value));
-  const waits = waitOptions.includes(value.timelock)
-    ? waitOptions
-    : [...waitOptions, value.timelock].sort((a, b) => a - b);
+  const waits = rules.waits.includes(value.timelock)
+    ? rules.waits
+    : [...rules.waits, value.timelock].sort((a, b) => a - b);
   return (
     <div className="policy-editor">
       <div className="filter-row" role="group" aria-label="Approval policy">
