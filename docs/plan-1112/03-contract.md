@@ -170,8 +170,8 @@ Thứ tự số theo `main:docs/onchain/31` §2.1. **Khác** két cũ (`Communit
 | Mã | Tên | Nhãn trên giao diện | Kết thúc? |
 |---|---|---|---|
 | 0 | `Active` | Đang bỏ phiếu | Không |
-| 1 | `Rejected` | Bị bác | Có |
-| 2 | `Expired` | Hết hạn bỏ phiếu (khi `approvedAt = 0`) **hoặc** Quá hạn thực thi (khi `approvedAt ≠ 0`) | Có |
+| 1 | `Rejected` | Bị bác | Có; chỉ có thể thành `Superseded` (§4.2) |
+| 2 | `Expired` | Hết hạn bỏ phiếu (khi `approvedAt = 0`) **hoặc** Quá hạn thực thi (khi `approvedAt ≠ 0`) | Có; chỉ có thể thành `Superseded` (§4.2) |
 | 3 | `Timelocked` | Đang chờ | Không |
 | 4 | `Executable` | Sẵn sàng thực thi | Không |
 | 5 | `Executed` | Đã thực thi | Có |
@@ -205,6 +205,7 @@ function state(id):
 - `N` là số thành viên hiện tại. `N` chỉ đổi khi `epoch` đổi, nên với đề xuất chưa bị thay thế, `N` bằng số thành viên lúc tạo.
 - Một đề xuất đã thực thi rồi mới tăng `epoch` (ví dụ `AddMember`) vẫn là `Executed`.
 - Sau khi thực thi `Dissolve`, `epoch` tăng, nên mọi đề xuất còn mở thành `Superseded` (R-54).
+- `epoch` được kiểm **trước** `Rejected` và `Expired`. Vì vậy một đề xuất `Rejected` hoặc `Expired` thành `Superseded` khi `epoch` tăng. Ví dụ: đề xuất #2 bị bác, `state(2) = 1`; sau đó một người rời quỹ, `epoch` tăng, và `state(2) = 8`. `Executed`, `Cancelled`, `Vetoed`, `Superseded` được kiểm trước `epoch`, nên không đổi (INV-15, §10).
 
 ### 4.3 Mốc thời gian (dùng cho test biên)
 
@@ -246,6 +247,8 @@ stateDiagram-v2
     Active --> Superseded: epoch tăng
     Timelocked --> Superseded: epoch tăng
     Executable --> Superseded: epoch tăng
+    Rejected --> Superseded: epoch tăng
+    Expired --> Superseded: epoch tăng
 ```
 
 ---
@@ -617,7 +620,7 @@ Viết theo `main:docs/onchain/34`, đổi tên biến cho khớp `SharedFund`. 
 | INV-09 | `votes[id][m]` đổi từ 0 sang 1 hoặc 2 tối đa một lần | H |
 | INV-10 | `approvals`, `rejections` bằng số phiếu 1 và 2 đã ghi; `approvals + rejections ≤ N` lúc tạo | H |
 | INV-13 | Khi mở: `2 ≤ N ≤ 20` lúc tạo, `1 ≤ N ≤ 20` sau đó, và `majority(N) ≤ M ≤ N`. Mọi đề xuất: `majority(N_p) ≤ required ≤ N_p` (thay ví: `required = N_p − 1`) | H |
-| INV-15 | Trạng thái kết thúc không bao giờ đổi | H |
+| INV-15 | `Executed`, `Cancelled`, `Vetoed`, `Superseded` không bao giờ đổi. `Rejected` và `Expired` chỉ có thể thành `Superseded` (§4.2). Không trạng thái kết thúc nào quay lại `Active`, `Timelocked`, `Executable`. Câu chữ sửa ngày 10/12/2026 cho khớp §4.2; két giữ nguyên | H |
 | INV-17 | `_members` không trùng, không có địa chỉ 0; khớp `isMember` | H |
 | INV-18 | Người vào sau không bỏ phiếu được cho đề xuất cũ | U |
 | INV-19 | `N`, `M`, chính sách hoặc `closed` đổi thì `epoch` tăng đúng 1 trong cùng giao dịch (trừ `claim`) | H |

@@ -37,7 +37,7 @@ Mốc 1–4 không có hạn giờ: việc chưa xong thì làm tiếp, không c
 3. **S1 là đường găng.** Chỉ **một** session sửa `contracts/`. Test két và mã két nằm trong cùng session đó.
 4. Không hai session cùng sửa một file, trừ các file ở §3 có ghi rõ phần được sửa và thứ tự gộp.
 5. Gộp vào `demo` bằng PR. Con người merge, AI không merge. Người điều phối đọc PR và merge khi đủ ba điều kiện "xong" ở §7. PR của luồng chỉ merge vào `demo` **sau khi PR #3 đã merge**: nhánh luồng tách từ `docs/plan-1112`, nên trước đó PR của luồng kéo theo cả commit tài liệu của PR #3. Trong lúc chờ, luồng nào cần việc của luồng khác (ví dụ S4 cần ABI viết tay của S3) thì người điều phối cho nhánh đó merge thẳng nhánh kia.
-6. Không session nào sửa `docs/plan-1112/`. Session thấy chỗ nối sai thì dừng và báo người điều phối. Người điều phối sửa tài liệu trên một nhánh tài liệu riêng (PR nháp vào `docs/plan-1112`, luật 10), rồi báo lại mọi session đang chạy.
+6. Không session nào sửa `docs/plan-1112/`, trừ session tài liệu do người điều phối giao, qua PR nháp vào `docs/plan-1112` (luật 10). Session thấy chỗ nối sai thì dừng và báo người điều phối. Người điều phối sửa tài liệu trên một nhánh tài liệu riêng (PR nháp vào `docs/plan-1112`, luật 10), rồi báo lại mọi session đang chạy.
 7. Khi gộp PR làm đổi file mà session khác đang dùng (ví dụ `App.tsx`, ABI), người điều phối báo session đó rebase trước khi làm tiếp.
 8. **Nhánh `demo` lúc nào cũng chạy được kịch bản [08](08-demo.md).** Trước khi `SharedFund` đủ tầng 1, "chạy được" nghĩa là: kịch bản phao ([08](08-demo.md) §5) trên quỹ CLB cũ chạy trọn, và mọi cảnh trên `SharedFund` đã chạy trước đó vẫn chạy. Mỗi PR vào `demo` PHẢI giữ điều này: chạy lại ở bàn tích hợp trước khi merge và ghi kết quả vào PR. PR làm hỏng một cảnh đang chạy thì không merge.
 9. **Session KHÔNG tự cắt việc.** Danh sách cắt (§6.1) và các dòng "Nếu phải cắt" ở §5 chỉ để tham khảo. Chỉ người điều phối quyết cắt.
@@ -79,7 +79,7 @@ Mốc 1–4 không có hạn giờ: việc chưa xong thì làm tiếp, không c
 | `apps/web/src/accountWallet.ts`, `components/UnlockWallet.tsx`, `credentialValidation.ts`, file mới cho mật mã trình duyệt | S2 | Không ai | — |
 | `apps/web/package.json`, `pnpm-lock.yaml` | S2 (thêm `@noble/hashes`, `@noble/ciphers`, [06](06-gap.md) GAP-26) | Không luồng nào khác thêm thư viện tới 15/12 | — |
 | `apps/web/src/chain.ts`, `pages/**`, các component khác (gồm chuông thông báo), `App.css` | S4 | Không ai | — |
-| `docs/plan-1112/**` | Người điều phối | Không session nào | — |
+| `docs/plan-1112/**` | Người điều phối | Không session nào, trừ session tài liệu do người điều phối giao, qua PR nháp (§2.1 luật 6, luật 10) | — |
 
 Không có thư mục migration riêng: lược đồ CSDL nằm trong `apps/backend/src/db.ts` ([06](06-gap.md) GAP-17).
 
@@ -332,4 +332,4 @@ Người điều phối ghi trạng thái ở đây, kèm ngày. Lần cập nh�
 |---|---|
 | Code | Code S1–S5 đã lên nhánh `docs/plan-1112` (§2.1 luật 10): `58c0195` (S1), `b8fd172` (S3), `9c90534` (S2), `2c7397f` (S4), `8ff0677` và `545b5c3` (S5), `8d07f64` (sửa giao diện). **Chưa đạt Mốc 2** |
 | Ai đang làm gì | Người giữ code demo: sửa 6 lỗi từ review, cùng câu giải thích hai ngăn ([05](05-app.md) SC-03) và mức chính sách chọn sẵn theo mẫu (O14, [05](05-app.md) SC-02). Ba session AI: CI, két, tài liệu. Một session AI review |
-| CI | **Đỏ** vì test e2e cũ từ nhánh `demo`: job `ui` của PR #3 hỏng ở `apps/web/e2e/auth.test.mjs`, file chưa sửa theo luồng A2 |
+| CI | **Đỏ** vì test e2e cũ từ nhánh `demo`: job `ui` của PR #3 hỏng ở `apps/web/e2e/auth.test.mjs:80`. Lượt CI ngày 7/12, trước khi code S1–S5 vào nhánh, đã hỏng ở đúng dòng này. Session CI đang tìm nguyên nhân |

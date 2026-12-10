@@ -49,7 +49,7 @@ Mật khẩu tài khoản mẫu nằm ở `.demo/seed/` trên máy demo (`apps/b
 
 Luồng S5 tạo dữ liệu này ([07](07-plan.md) §5). Tên quỹ và loại quỹ lấy từ bảng dữ liệu mẫu ở [05](05-app.md) §4.4; thành viên, số tiền và trạng thái của QD1, QD2, QD3 do trang này quyết. Mọi số tiền tính bằng tUSD.
 
-A là thành viên của **8 quỹ** `SharedFund`: QD1, QD2, QD3 và 5 quỹ mẫu của 5 loại còn lại. Dữ liệu mẫu luôn đặt A là thành viên đầu tiên của mỗi quỹ nó tạo (`apps/backend/src/demoSeedPlan.ts:173`). Vì vậy trang danh sách quỹ của A có đủ 8 loại, gồm ba loại dùng trong demo (cảnh 0).
+A là thành viên của **8 quỹ** `SharedFund`: QD1, QD2, QD3 và 5 quỹ mẫu của 5 loại còn lại. Dữ liệu mẫu luôn đặt A là thành viên đầu tiên của mỗi quỹ nó tạo (`apps/backend/src/demoFunds.ts:274`; kiểu dữ liệu ở `apps/backend/src/demoSeedPlan.ts:173`). Vì vậy trang danh sách quỹ của A có đủ 8 loại, gồm ba loại dùng trong demo (cảnh 0).
 
 | Mã | Quỹ | Mẫu, loại | Thành viên, luật | Trạng thái lúc bắt đầu demo |
 |---|---|---|---|---|
