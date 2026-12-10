@@ -883,11 +883,15 @@ Hệ quả: chỉ giao dịch tạo đề xuất đó thất bại; trạng thá
 
 ### 14.4 `createFund` tốn gas hơn mục tiêu
 
-Đo ngày 10/12/2026: `createFund` với 20 thành viên và tên 80 byte tốn **4.514.584** gas. Mục tiêu là < 3.000.000 (§12.3), nên vượt 1.514.584.
+Đo ngày 10/12/2026, ca xấu nhất: `createFund` với 20 thành viên, tên 80 byte, trên một xưởng chưa tạo quỹ nào, người tạo đứng cuối danh sách.
+
+| Sau hoàn | Hoàn | Trước hoàn | Mục tiêu (so bằng số sau hoàn, §12.3) |
+|---|---|---|---|
+| **4.537.346** | 0 | 4.537.346 | < 3.000.000: vượt 1.537.346 |
 
 - Nguồn: PR #8, test `test_gas_createFund_twentyMembersLongName` trong `contracts/test/shared/SharedFund.gas.t.sol`. Cách đo và con số gồm những phần phí nào: xem PR #8; mục này không chép lại. PR #8 đổi số đo thì PHẢI sửa mục này theo.
 - Công cụ: Foundry 1.8.1, solc 0.8.30, optimizer 200 lượt, EVM `cancun`.
-- File `contracts/test/shared/SharedFund.gas-snapshot` ghi 4.594.468 cho test này. Đó là gas của cả test, gồm phần dựng trạng thái, nên không dùng làm số đo.
+- File `contracts/test/shared/SharedFund.gas-snapshot` ghi 4.619.718 cho test này. Đó là gas của cả test, gồm phần dựng trạng thái, nên không dùng làm số đo.
 - Lý do, theo PR #8: mỗi lần tạo quỹ, xưởng triển khai nguyên mã két, cộng phí ghi 20 thành viên.
 
 Quyết định của người điều phối ngày 10/12/2026: chấp nhận, ghi là giới hạn đã biết, tuần này không sửa két. Không giảm gas bằng proxy hay clone: cả hai cần `delegatecall`, mà quy ước chung ở §7 cấm cả proxy lẫn `delegatecall`.
