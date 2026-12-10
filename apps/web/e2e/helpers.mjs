@@ -53,10 +53,24 @@ export async function field(page, label, selector = "input,textarea") {
   );
   return handle.asElement();
 }
+// Puppeteer 22+ takes the number of clicks from `count`; `{ clickCount: 3 }` is one click,
+// so it never selected the old value. A real triple click is not safe either: blur validation
+// can show an error above the field and move it between clicks. Select the value, then delete
+// it with a real key press so the app sees a normal edit.
+export async function clearInput(element) {
+  const focused = await element.evaluate((input) => {
+    input.focus();
+    input.select();
+    return document.activeElement === input;
+  });
+  // A disabled or hidden field cannot take focus, and Backspace would then edit another field.
+  assert.equal(focused, true, "the field to clear has focus");
+  await element.press("Backspace");
+  assert.equal(await element.evaluate((input) => input.value), "");
+}
 export async function fill(page, label, value) {
   const element = await field(page, label);
-  await element.click({ clickCount: 3 });
-  await element.press("Backspace");
+  await clearInput(element);
   await element.type(value);
 }
 export async function assertLayout(page) {
