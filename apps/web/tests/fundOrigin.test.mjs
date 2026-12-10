@@ -9,11 +9,11 @@ import {
 } from "viem";
 import { foundry } from "viem/chains";
 import { sharedFactoryAbi } from "@dfund/shared";
-import { verifySharedFundOrigin } from "../src/sharedFundOrigin.ts";
+import { verifyFundOrigin } from "../src/fundOrigin.ts";
 
 // Before the web asks a wallet to approve a token payment to a fund, the fund must be one the
-// configured SharedFund factory created, and it must hold the factory's token. Otherwise a link
-// to any contract could collect an approval.
+// configured factory (SharedFund or old-fund) created, and it must hold the factory's token.
+// Otherwise a link to any contract could collect an approval.
 const factory = "0x00000000000000000000000000000000000000fa";
 const token = "0x00000000000000000000000000000000000000aa";
 const otherToken = "0x00000000000000000000000000000000000000bb";
@@ -55,7 +55,7 @@ function chainWith({ count = 3n, factoryToken = token, listed = (index) => null,
 test("a contract the factory did not create is refused", async () => {
   const { client } = chainWith();
   await assert.rejects(
-    verifySharedFundOrigin(client, { factory, fund: stranger, fundToken: token }),
+    verifyFundOrigin(client, { factory, fund: stranger, fundToken: token }),
     /not created by DFund/,
   );
 });
@@ -63,7 +63,7 @@ test("a contract the factory did not create is refused", async () => {
 test("an address the factory does not list is refused, even at one of its nonces", async () => {
   const { client } = chainWith({ listed: () => stranger });
   await assert.rejects(
-    verifySharedFundOrigin(client, { factory, fund: second, fundToken: token }),
+    verifyFundOrigin(client, { factory, fund: second, fundToken: token }),
     /not created by DFund/,
   );
 });
@@ -71,7 +71,7 @@ test("an address the factory does not list is refused, even at one of its nonces
 test("a fund beyond the factory's count is refused", async () => {
   const { client } = chainWith({ count: 1n });
   await assert.rejects(
-    verifySharedFundOrigin(client, { factory, fund: second, fundToken: token }),
+    verifyFundOrigin(client, { factory, fund: second, fundToken: token }),
     /not created by DFund/,
   );
 });
@@ -79,7 +79,7 @@ test("a fund beyond the factory's count is refused", async () => {
 test("a fund whose token is not the factory's token is refused", async () => {
   const { client } = chainWith({ factoryToken: otherToken });
   await assert.rejects(
-    verifySharedFundOrigin(client, { factory, fund: second, fundToken: token }),
+    verifyFundOrigin(client, { factory, fund: second, fundToken: token }),
     /does not use DFund's token/,
   );
 });
@@ -87,7 +87,7 @@ test("a fund whose token is not the factory's token is refused", async () => {
 test("without a configured factory nothing can be checked, so it is refused", async () => {
   const { client, reads } = chainWith();
   await assert.rejects(
-    verifySharedFundOrigin(client, { factory: null, fund: second, fundToken: token }),
+    verifyFundOrigin(client, { factory: null, fund: second, fundToken: token }),
     /cannot check/,
   );
   assert.deepEqual(reads, []);
@@ -95,12 +95,12 @@ test("without a configured factory nothing can be checked, so it is refused", as
 
 test("a failed read is refused, not taken as a pass", async () => {
   const { client } = chainWith({ fail: true });
-  await assert.rejects(verifySharedFundOrigin(client, { factory, fund: second, fundToken: token }));
+  await assert.rejects(verifyFundOrigin(client, { factory, fund: second, fundToken: token }));
 });
 
 test("a fund the configured factory created, with the factory's token, passes", async () => {
   const { client, reads } = chainWith();
-  await verifySharedFundOrigin(client, {
+  await verifyFundOrigin(client, {
     factory,
     fund: second.toLowerCase(),
     fundToken: token.toUpperCase().replace("0X", "0x"),

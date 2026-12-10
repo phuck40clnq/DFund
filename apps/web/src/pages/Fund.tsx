@@ -22,7 +22,8 @@ import { ReportTab } from "../components/Report";
 import { CopyButton, ExplorerLink, Notice, TxProgress } from "../ui";
 import { askConfirm } from "../confirm";
 import { useAutoRefresh } from "../hooks";
-import { api, fetchMemberNames, type Draft } from "../api";
+import { api, fetchConfig, fetchMemberNames, type Draft } from "../api";
+import { verifyFundOrigin } from "../fundOrigin";
 import {
   amount,
   explorer,
@@ -536,6 +537,17 @@ function LegacyFundPage({ wallet }: { wallet: EvmWallet }) {
                     throw new Error(
                       `Your wallet has ${money(walletBalance)}. Get test tokens first.`,
                     );
+                  // Verify-before-sign: only an old fund the configured old-fund factory created,
+                  // holding that factory's token, may be approved (same check as SharedFund).
+                  const legacyFactory = (await fetchConfig()).legacyFactoryAddress;
+                  await verifyFundOrigin(publicClient, {
+                    factory:
+                      legacyFactory && validAddress(legacyFactory)
+                        ? getAddress(legacyFactory)
+                        : null,
+                    fund: address,
+                    fundToken: currentFund.token,
+                  });
                   const allowance = await publicClient.readContract({
                     address: currentFund.token,
                     abi: tokenAbi,

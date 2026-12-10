@@ -7,13 +7,15 @@ export const MAX_CHECKED_FUNDS = 10_000;
 const REFUSED = "DFund will not ask your wallet to approve a payment to it.";
 
 /**
- * Verify-before-sign for token approvals: `fund` must be a fund the configured SharedFund factory
- * created, and its token must be the factory's token. Throws instead of asking for an approval.
+ * Verify-before-sign for token approvals: `fund` must be a fund the configured factory created, and
+ * its token must be the factory's token. Throws instead of asking for an approval.
  *
- * The factory creates funds with CREATE, so its fund number `i` sits at the address derived from
- * nonce `i + 1`. That finds the index locally; `fundAt(i)` on chain then confirms it.
+ * `factory` is the SharedFund factory for a SharedFund and the old-fund factory (`TreasuryFactory`)
+ * for an old fund. Both have the same `fundCount`, `fundAt` and `token` views (03-contract §7.1),
+ * and both create funds with CREATE, so fund number `i` sits at the address derived from nonce
+ * `i + 1`. That finds the index locally; `fundAt(i)` on chain then confirms it.
  */
-export async function verifySharedFundOrigin(
+export async function verifyFundOrigin(
   client: Pick<PublicClient, "readContract">,
   { factory, fund, fundToken }: { factory: Address | null; fund: Address; fundToken: Address },
 ): Promise<void> {
