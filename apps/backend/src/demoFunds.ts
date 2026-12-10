@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { existsSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { inspect } from "node:util";
 import {
   createPublicClient,
   createWalletClient,
@@ -24,7 +25,7 @@ import {
   tokenAbi,
   type FundPolicy,
 } from "@dfund/shared";
-import { db } from "./db.js";
+import { db, initializeDatabase } from "./db.js";
 import { creditAbi } from "./demoSeed.js";
 import {
   demoCommonPool,
@@ -46,11 +47,11 @@ import { seedTransaction } from "./seedTransaction.js";
 // QD3 plus one fund for each other theme. A's own steps (create QD1 and QD2, contribute, propose
 // the 900 spend) stay in the app, because A's key exists only in A's browser.
 //
-// `prepare-demo-funds.ts` writes `funds-request.json`. This job signs fund transactions as seed
-// accounts, so the server never runs it (R-74): `scripts/apply-demo-funds.ts` applies the request
-// as a one-off step that `scripts/demo.mjs` runs before the server starts, after the dataset
-// import. Operations are keyed by the dataset batch, so a rerun resumes and never creates a
-// second copy of a fund.
+// `prepare-demo-funds.ts` writes `funds-request.json`. This job signs SharedFund transactions as
+// seed accounts, so the server never runs it (R-74): `scripts/apply-demo-funds.ts` applies the
+// request as a one-off step that `scripts/demo.mjs` runs before the server starts, after the
+// dataset import. Operations are keyed by the dataset batch, so a rerun resumes and never creates
+// a second copy of a fund.
 
 const tUSD = (amount: number) => BigInt(amount) * 1_000_000n;
 const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
@@ -85,6 +86,8 @@ export async function applyPendingDemoFunds(
   try {
     if (existsSync(resolve(directory, "request.json")))
       throw new Error("The dataset import has not finished; restart once it reports complete");
+    // The server is not running yet, so this step brings the schema up to date itself.
+    await initializeDatabase();
     const request = JSON.parse(readFileSync(pending, "utf8")) as { member?: unknown };
     const username = String(request.member ?? "");
     if (!/^[A-Za-z0-9_]{3,30}$/.test(username)) throw new Error("Invalid member username");
@@ -474,7 +477,11 @@ export async function applyPendingDemoFunds(
     return "complete";
   } catch (error) {
     status("failed", {
-      message: `${error instanceof Error ? error.message : String(error)}`.slice(0, 400),
+      // The database can fail with a plain object, which String() would print as [object Object].
+      message: (error instanceof Error
+        ? error.message
+        : inspect(error, { depth: 1, breakLength: Infinity })
+      ).slice(0, 400),
       help: "Existing data is kept. Fix the cause and restart the demo; finished steps are not repeated.",
     });
     return "failed";

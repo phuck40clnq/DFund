@@ -121,8 +121,9 @@ await app.listen({ port: Number(process.env.PORT ?? 3001), host: process.env.HOS
 if (local) {
   const { applyPendingDemoSeed } = await import("./demoSeed.js");
   const log = (message: string) => console.log(message);
-  // The demo funds (plan-1112 S5) sign fund transactions, so the server never runs them (R-74): they are a
-  // one-off step that scripts/demo.mjs runs before the server starts.
+  // The dataset import opens seed keys and signs for old club funds, which R-66 allows. The demo funds
+  // (plan-1112 S5) sign SharedFund transactions, so the server never runs them (R-74): they are a one-off
+  // step that scripts/demo.mjs runs before the server starts.
   void applyPendingDemoSeed(log).catch(() => {
     console.error(
       "Demo dataset import could not write its checkpoint. Existing app data is preserved.",

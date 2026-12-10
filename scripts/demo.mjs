@@ -1,5 +1,5 @@
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { relative, resolve } from "node:path";
 import { spawn } from "node:child_process";
 import { createServer } from "node:net";
 import { parseShareOrigin } from "./share-config.mjs";
@@ -77,9 +77,9 @@ async function run(command, args, options = {}) {
   if (code !== 0) throw new Error(`${command} exited with code ${code}`);
 }
 
-// R-74: the server never signs fund transactions. Demo funds asked for with `pnpm demo:funds` are
-// created here, by a one-off process that exits before the server opens the local database
-// (PGlite takes one writer at a time). 08-demo.md §2 step 5.
+// R-74: the server never signs SharedFund transactions. Demo funds asked for with
+// `pnpm demo:funds` are created here, by a one-off process that exits before the server opens the
+// local database (PGlite takes one writer at a time). 08-demo.md §2 step 5.
 async function applyDemoFunds(env) {
   const seed = env.DEMO_SEED_DIR ?? resolve(demoDir, "seed");
   if (!existsSync(resolve(seed, "funds-request.json"))) return;
@@ -96,7 +96,8 @@ async function applyDemoFunds(env) {
     // Ctrl+C stopped the step: stop the demo too instead of starting the server.
     if (stopping) throw error;
     console.error(
-      "Demo funds failed: see .demo/seed/funds-status.json. The demo starts without them.",
+      `Demo funds failed: see ${relative(root, resolve(seed, "funds-status.json"))}. ` +
+        "The demo starts without them.",
     );
   }
 }
