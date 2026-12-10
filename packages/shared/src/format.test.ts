@@ -4,6 +4,7 @@ import { encodeErrorResult, decodeErrorResult } from "viem";
 import { contractErrorAbi, fundAbi } from "./abi.js";
 import {
   NO_POLICY,
+  SHARED_SIMPLE_POLICY,
   ProposalKind,
   RECOVERY_DELAY,
   clampThreshold,
@@ -16,8 +17,10 @@ import {
   parseTokenAmount,
   policyError,
   policyPreset,
+  policyPresetLabels,
   requiredApprovals,
   samePolicy,
+  sharedPolicyPresetLabels,
   shortAddress,
   unpackPolicy,
   waitFor,
@@ -131,4 +134,18 @@ test("a member replacement always waits at least the recovery delay", () => {
   const slow = { ...NO_POLICY, timelock: 7 * 86400 };
   assert.equal(waitFor(slow, ProposalKind.ReplaceMember), 7 * 86400);
   assert.equal(waitFor(slow, ProposalKind.Spend), 7 * 86400);
+});
+
+// A SharedFund always waits (03-contract §2.3): its "Simple" waits 1 hour, so its hint must not
+// promise immediate execution. Old funds really execute at once, so their hint stays.
+test("the SharedFund Simple hint states the real wait; the old-fund hint is unchanged", () => {
+  const shared = sharedPolicyPresetLabels.simple.hint;
+  assert.match(shared, new RegExp(formatDuration(SHARED_SIMPLE_POLICY.timelock)));
+  assert.doesNotMatch(shared, /as soon as|immediately/i);
+  assert.equal(
+    policyPresetLabels.simple.hint,
+    "Execute as soon as enough approvals are received. Best for small, trusted groups.",
+  );
+  assert.deepEqual(sharedPolicyPresetLabels.balanced, policyPresetLabels.balanced);
+  assert.deepEqual(sharedPolicyPresetLabels.strict, policyPresetLabels.strict);
 });
