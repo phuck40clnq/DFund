@@ -9,7 +9,7 @@ import {
 } from "viem";
 import { foundry } from "viem/chains";
 import { sharedFactoryAbi } from "@dfund/shared";
-import { verifyFundOrigin } from "../src/fundOrigin.ts";
+import { legacyContributionNeedsApproval, verifyFundOrigin } from "../src/fundOrigin.ts";
 
 // Before the web asks a wallet to approve a token payment to a fund, the fund must be one the
 // configured factory (SharedFund or old-fund) created, and it must hold the factory's token.
@@ -106,4 +106,69 @@ test("a fund the configured factory created, with the factory's token, passes", 
     fundToken: token.toUpperCase().replace("0X", "0x"),
   });
   assert.deepEqual(reads.sort(), ["fundAt", "fundCount", "token"]);
+});
+
+// Old-fund Contribute (Fund.tsx): the origin check runs before the allowance read and any signature.
+const owner = "0x00000000000000000000000000000000000000cc";
+function contributeChain({
+  allowance = 0n,
+  fundAt = (index) => getContractAddress({ from: factory, nonce: index + 1n }),
+} = {}) {
+  const reads = [];
+  const client = {
+    async readContract({ address, functionName, args }) {
+      reads.push(functionName);
+      if (functionName === "fundCount") return 3n;
+      if (functionName === "token") return token;
+      if (functionName === "fundAt") return fundAt(args[0]);
+      if (functionName === "allowance") {
+        assert.equal(address, token);
+        assert.deepEqual(args, [owner, second]);
+        return allowance;
+      }
+      throw new Error(`unexpected ${functionName}`);
+    },
+  };
+  return { client, reads };
+}
+
+test("old-fund Contribute: a fund the old factory did not create is refused before the allowance", async () => {
+  const { client, reads } = contributeChain();
+  await assert.rejects(
+    legacyContributionNeedsApproval(client, {
+      legacyFactory: factory,
+      fund: stranger,
+      fundToken: token,
+      owner,
+      value: 100n,
+    }),
+    /not created by DFund/,
+  );
+  assert.equal(reads.includes("allowance"), false);
+});
+
+test("old-fund Contribute: no valid old-fund factory in /config is refused without any read", async () => {
+  for (const legacyFactory of [null, undefined, "", "not-an-address"]) {
+    const { client, reads } = contributeChain();
+    await assert.rejects(
+      legacyContributionNeedsApproval(client, {
+        legacyFactory,
+        fund: second,
+        fundToken: token,
+        owner,
+        value: 100n,
+      }),
+      /cannot check/,
+    );
+    assert.deepEqual(reads, []);
+  }
+});
+
+test("old-fund Contribute: a factory fund passes, and needs an approval only when the allowance is short", async () => {
+  const short = contributeChain({ allowance: 99n });
+  const args = { legacyFactory: factory, fund: second, fundToken: token, owner, value: 100n };
+  assert.equal(await legacyContributionNeedsApproval(short.client, args), true);
+  assert.equal(short.reads.at(-1), "allowance");
+  const enough = contributeChain({ allowance: 100n });
+  assert.equal(await legacyContributionNeedsApproval(enough.client, args), false);
 });

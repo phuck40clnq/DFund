@@ -23,7 +23,7 @@ import { CopyButton, ExplorerLink, Notice, TxProgress } from "../ui";
 import { askConfirm } from "../confirm";
 import { useAutoRefresh } from "../hooks";
 import { api, fetchConfig, fetchMemberNames, type Draft } from "../api";
-import { verifyFundOrigin } from "../fundOrigin";
+import { legacyContributionNeedsApproval } from "../fundOrigin";
 import {
   amount,
   explorer,
@@ -537,24 +537,14 @@ function LegacyFundPage({ wallet }: { wallet: EvmWallet }) {
                     throw new Error(
                       `Your wallet has ${money(walletBalance)}. Get test tokens first.`,
                     );
-                  // Verify-before-sign: only an old fund the configured old-fund factory created,
-                  // holding that factory's token, may be approved (same check as SharedFund).
-                  const legacyFactory = (await fetchConfig()).legacyFactoryAddress;
-                  await verifyFundOrigin(publicClient, {
-                    factory:
-                      legacyFactory && validAddress(legacyFactory)
-                        ? getAddress(legacyFactory)
-                        : null,
+                  // Verify-before-sign: only a fund of the old-fund factory, with its token, is approved.
+                  const needsApproval = await legacyContributionNeedsApproval(publicClient, {
+                    legacyFactory: (await fetchConfig()).legacyFactoryAddress,
                     fund: address,
                     fundToken: currentFund.token,
+                    owner: getAddress(wallet.address),
+                    value,
                   });
-                  const allowance = await publicClient.readContract({
-                    address: currentFund.token,
-                    abi: tokenAbi,
-                    functionName: "allowance",
-                    args: [getAddress(wallet.address), address],
-                  });
-                  const needsApproval = allowance < value;
                   const ok = await askConfirm({
                     title: `Contribute ${money(value)} to the fund`,
                     rows: [

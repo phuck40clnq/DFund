@@ -1,4 +1,12 @@
-import { getContractAddress, isAddressEqual, type Address, type PublicClient } from "viem";
+import {
+  erc20Abi,
+  getAddress,
+  getContractAddress,
+  isAddress,
+  isAddressEqual,
+  type Address,
+  type PublicClient,
+} from "viem";
 import { sharedFactoryAbi } from "@dfund/shared";
 
 /** Most factory funds one check looks through (bounded loop); a later fund is refused, never passed. */
@@ -41,4 +49,32 @@ export async function verifyFundOrigin(
     break;
   }
   throw new Error(`This fund was not created by DFund's fund factory. ${REFUSED}`);
+}
+
+/** Old-fund Contribute: check the fund's origin, then say whether `value` needs a token approval. */
+export async function legacyContributionNeedsApproval(
+  client: Pick<PublicClient, "readContract">,
+  {
+    legacyFactory,
+    fund,
+    fundToken,
+    owner,
+    value,
+  }: {
+    legacyFactory: string | null | undefined;
+    fund: Address;
+    fundToken: Address;
+    owner: Address;
+    value: bigint;
+  },
+): Promise<boolean> {
+  const factory = legacyFactory && isAddress(legacyFactory) ? getAddress(legacyFactory) : null;
+  await verifyFundOrigin(client, { factory, fund, fundToken });
+  const allowance = await client.readContract({
+    address: fundToken,
+    abi: erc20Abi,
+    functionName: "allowance",
+    args: [owner, fund],
+  });
+  return allowance < value;
 }
