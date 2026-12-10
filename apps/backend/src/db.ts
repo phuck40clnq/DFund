@@ -188,6 +188,12 @@ export async function initializeDatabase() {
     ALTER TABLE drafts ADD CONSTRAINT drafts_theme_check CHECK (theme IN (${themeList}));
     ALTER TABLE drafts DROP CONSTRAINT IF EXISTS drafts_fund_kind_check;
     ALTER TABLE drafts ADD CONSTRAINT drafts_fund_kind_check CHECK (fund_kind IN ('shared','legacy'));
+    -- 05-app SC-02: the suggested level the rules came from, so the page sizes it to the real
+    -- member count. NULL: the creator set the rules by hand (or the draft predates this column).
+    ALTER TABLE drafts ADD COLUMN IF NOT EXISTS policy_preset text;
+    ALTER TABLE drafts DROP CONSTRAINT IF EXISTS drafts_policy_preset_check;
+    ALTER TABLE drafts ADD CONSTRAINT drafts_policy_preset_check
+      CHECK (policy_preset IN ('simple','balanced','strict','demo'));
     ALTER TABLE drafts DROP CONSTRAINT IF EXISTS drafts_goal_check;
     ALTER TABLE drafts ADD CONSTRAINT drafts_goal_check
       CHECK ((goal_amount IS NULL) = (goal_deadline IS NULL) AND (goal_amount IS NULL OR goal_amount > 0));

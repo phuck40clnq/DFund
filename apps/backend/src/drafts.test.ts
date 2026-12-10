@@ -156,6 +156,42 @@ test("fund member counts include the community once, exclude pending invites and
     false,
   );
 });
+// 05-app SC-02: a suggested level is sized to the real member count, so the draft remembers which
+// level its rules came from (null: the creator set them by hand) and the page can resize them.
+test("a draft remembers the suggested level of its rules; rules set by hand have none", async (t) => {
+  const balanced = { largeSpendBps: 3000, largeThreshold: 2, timelock: 86400, vetoThreshold: 1 };
+  const create = (policyPreset: unknown) =>
+    call(owner, "POST", "/drafts", {
+      name: "Level fund",
+      description: "Suggested level",
+      votingDuration: 86400,
+      template: "club",
+      policy: balanced,
+      policyPreset,
+    });
+  assert.equal((await create("fast")).statusCode, 400);
+  const created = await create("balanced");
+  assert.equal(created.statusCode, 200, created.body);
+  const draftId = created.json().id;
+  t.after(() => db.query("DELETE FROM drafts WHERE id=$1", [draftId]));
+  const level = async () =>
+    (await call(owner, "GET", `/drafts/${draftId}`)).json().draft.policy_preset;
+  assert.equal(await level(), "balanced");
+  const patch = (body: Record<string, unknown>) =>
+    call(owner, "PATCH", `/drafts/${draftId}/policy`, body);
+  assert.equal((await patch({ ...balanced, timelock: 120, policyPreset: "demo" })).statusCode, 200);
+  assert.equal(await level(), "demo");
+  assert.equal((await patch({ ...balanced, policyPreset: "fast" })).statusCode, 400);
+  assert.equal(await level(), "demo");
+  assert.equal((await patch({ ...balanced, vetoThreshold: 2 })).statusCode, 200);
+  assert.equal(await level(), null);
+  const older = await create(undefined);
+  t.after(() => db.query("DELETE FROM drafts WHERE id=$1", [older.json().id]));
+  assert.equal(
+    (await call(owner, "GET", `/drafts/${older.json().id}`)).json().draft.policy_preset,
+    null,
+  );
+});
 test("fund and draft routes return EIP-55 addresses although the database stores lowercase", async (t) => {
   // Lowercase with hex letters, so the checksummed form differs.
   const fundAddress = "0xabcdef0000000000000000000000000000000044",
