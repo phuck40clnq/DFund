@@ -1,8 +1,10 @@
 import {
   policyError,
   policyPreset,
+  policyPresetLabels,
   sharedPolicyError,
   sharedPolicyPreset,
+  sharedPolicyPresetLabels,
   type FundPolicy,
   type PolicyPresetId,
 } from "@dfund/shared";
@@ -16,8 +18,9 @@ export const policyPresetIds: PolicyPresetId[] = ["simple", "balanced", "strict"
 export function policyRules(shared: boolean): {
   preset: (id: PolicyPresetId, members: number) => FundPolicy;
   problem: (policy: FundPolicy) => string | null;
+  labels: Record<PolicyPresetId, { title: string; hint: string }>;
 } {
   return shared
-    ? { preset: sharedPolicyPreset, problem: sharedPolicyError }
-    : { preset: policyPreset, problem: policyError };
+    ? { preset: sharedPolicyPreset, problem: sharedPolicyError, labels: sharedPolicyPresetLabels }
+    : { preset: policyPreset, problem: policyError, labels: policyPresetLabels };
 }
