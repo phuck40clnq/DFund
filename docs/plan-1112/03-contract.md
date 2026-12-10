@@ -821,11 +821,16 @@ Anvil có cờ tắt giới hạn kích thước. Dùng cờ đó chỉ che lỗ
 | `leave` | 20 thành viên | < 200.000 |
 | `claim` | | đo |
 
-Kết quả ghi vào bảng B2 (giao diện hoặc slide demo, xem [08](08-demo.md)), kèm ngày đo và phiên bản công cụ. Vượt mục tiêu là cảnh báo cần xem lại, không phải lỗi.
+**Luật so sánh** (quyết định của người điều phối ngày 10/12/2026):
+- So với mục tiêu bằng số gas **sau khi trừ phần hoàn**. EVM hoàn lại một phần gas, ví dụ khi đưa một ô nhớ về 0; phần hoàn tối đa bằng 1/5 số gas trước khi hoàn (EIP-3529).
+- Bảng B2 và tài liệu PHẢI ghi cả số **trước khi hoàn** bên cạnh số sau hoàn.
+- Vượt mục tiêu là cảnh báo cần xem lại, không phải lỗi.
+
+Kết quả ghi vào bảng B2 (giao diện hoặc slide demo, xem [08](08-demo.md)), kèm ngày đo và phiên bản công cụ. Cách đo từng con số: xem PR #8. Đo ngày 10/12/2026: `createFund` vượt mục tiêu; số đo và quyết định ở §14.4.
 
 ---
 
-## 13. Soi lỗi bằng Slither và Aderyn (B3)
+## 13. Soi lỗi bằng Slither và `forge lint` (B3)
 
 **Hôm nay (7/12/2026):** máy làm tài liệu **không có** `slither` và `aderyn` (`which` không tìm thấy). Có `forge` 1.8.1.
 
@@ -833,10 +838,64 @@ Kết quả ghi vào bảng B2 (giao diện hoặc slide demo, xem [08](08-demo.
 1. Cài Slither. Cài công cụ lên máy cần người dùng đồng ý trước. Slither đã nằm trong lệnh kiểm chuẩn của dự án, nên không phải công nghệ mới.
 2. Chạy Slither trong `contracts/` trên `SharedFund.sol` và `SharedFundFactory.sol`, bỏ qua `lib/`.
 3. Đo độ phủ bằng `forge coverage --report summary`. Mục tiêu: `SharedFund.sol` NÊN phủ ≥ 90% dòng và 100% hàm `external`. Lệnh này chạy được trên dự án không: **chưa kiểm**.
-4. Chạy Aderyn như Slither. Tầng 1 yêu cầu két đạt mức chuẩn production, nên PHẢI có kết quả của **cả hai** công cụ. Cài Aderyn cũng cần người dùng đồng ý trước. "Chuẩn production" ở đây là mục tiêu về test và công cụ soi lỗi; két vẫn chưa được kiểm toán độc lập, và KHÔNG ĐƯỢC nói khác.
+4. **Không dùng Aderyn (sửa ngày 10/12/2026).** Aderyn đã ngừng: kho `Cyfrin/aderyn` trên GitHub ở trạng thái `archived` (lần đẩy cuối 17/11/2026); README của kho ghi "Aderyn is retired and no longer maintained", và các bản cài qua Homebrew, npm cùng bản tải trên GitHub đều đã rút. Người điều phối quyết dùng `forge lint` thay. `forge lint` có sẵn trong Foundry 1.8.1, không cần cài, nên không phải công nghệ mới. Chạy `forge lint` trên `SharedFund.sol` và `SharedFundFactory.sol`. Tầng 1 yêu cầu két đạt mức chuẩn production, nên PHẢI có kết quả của **cả hai** công cụ: Slither và `forge lint`. "Chuẩn production" ở đây là mục tiêu về test và công cụ soi lỗi; két vẫn chưa được kiểm toán độc lập, và KHÔNG ĐƯỢC nói khác.
 
 **Cách báo kết quả (bắt buộc trung thực):**
 - Ghi phiên bản Slither, ngày chạy, tổng số cảnh báo theo mức (High, Medium, Low, Informational).
 - Mỗi cảnh báo High hoặc Medium: đã sửa (ghi commit), hoặc chấp nhận kèm lý do một câu.
+- Với `forge lint`: ghi phiên bản Foundry, ngày chạy, tổng số mục theo mức của `--severity` (`high`, `med`, `low`, `info`, `gas`). Mỗi mục `high` hoặc `med`: đã sửa (ghi commit), hoặc chấp nhận kèm lý do một câu.
 - KHÔNG ĐƯỢC viết rằng két đã qua kiểm toán, không có lỗi, hay an toàn tuyệt đối. Viết: "Slither X.Y báo N cảnh báo; đã sửa M; chấp nhận K, lý do ở bảng".
-- Slither không thay được một đợt audit thật. Câu này PHẢI có trong slide giới hạn ([08](08-demo.md)).
+- Slither và `forge lint` không thay được một đợt audit thật. Câu này PHẢI có trong slide giới hạn ([08](08-demo.md) §6 mục 3).
+
+---
+
+## 14. Giới hạn đã biết
+
+Ghi ngày 10/12/2026. §14.1–§14.3 là hành vi của két trên nhánh `docs/plan-1112` (`contracts/src/shared/SharedFund.sol`); §14.4 là gas; §14.5 là công cụ soi lỗi. Người điều phối quyết ngày 10/12/2026 ghi năm điểm này là giới hạn đã biết; tuần này két KHÔNG sửa điểm nào. Lời giải thích cho người dùng của §14.1 và §14.2 nằm ở [02](02-rules.md) R-L8, R-L9. Số tiền trong ví dụ viết theo tUSD cho gọn; tính theo đơn vị gốc (6 chữ số thập phân) cho cùng kết quả.
+
+### 14.1 Chia nhỏ một khoản chi lớn để né luật duyệt khoản lớn (R-L8)
+
+`required` tính riêng cho từng đề xuất, lúc tạo, theo số dư `B` lúc đó: khoản lớn khi `value × 10.000 > B × largeSpendBps` (§7.5; `SharedFund.sol:581`). Két không cộng các đề xuất chi đang mở. Vì vậy một khoản lớn chia thành nhiều đề xuất, mỗi đề xuất có `value × 10.000 ≤ B × largeSpendBps`, thì mỗi đề xuất chỉ cần `M` phiếu thay vì `largeRequired(N)`.
+
+Ví dụ: mức Cân bằng, `largeSpendBps = 3.000`, `B = 1.000`.
+- Một đề xuất chi 600: `600 × 10.000 = 6.000.000 > 1.000 × 3.000 = 3.000.000`, nên cần `largeRequired(N)` phiếu.
+- Hai đề xuất chi 300, tạo khi `B` còn 1.000: mỗi đề xuất có `300 × 10.000 = 3.000.000 ≤ 3.000.000`, nên mỗi đề xuất chỉ cần `M` phiếu. Thực thi cả hai thì chi tổng cộng 600.
+
+Điều vẫn giữ: mỗi đề xuất vẫn phải đủ `M` phiếu và qua thời gian khóa (`timelock`). Khi `vetoThreshold > 0`, thành viên phủ quyết được đề xuất đang ở `Timelocked` (`SharedFund.sol:423–425`).
+
+### 14.2 Mất ví sau khi giải thể làm kẹt tiền (R-L9)
+
+Sau `Dissolve`, mỗi thành viên tự gọi `claim()` để nhận phần (§6 phương án (a), §7.4). Khi `closed`, `_create` trả `Closed()` (`SharedFund.sol:525`), nên không tạo được đề xuất thay ví (R-13) hay bất kỳ đề xuất nào. Chỉ người `claim` khi quỹ còn đúng 1 thành viên mới nhận toàn bộ số dư (`SharedFund.sol:608`; §5.1).
+
+Một thành viên mất ví thì không bao giờ `claim`. Hệ quả:
+1. Phần của người đó nằm lại trong két, không ai lấy được.
+2. Không ai còn là người nhận cuối cùng, nên phần dư làm tròn và tiền gửi thẳng vào két sau khi đóng cũng nằm lại.
+
+Ví dụ: 3 thành viên, mỗi người góp 100, ngăn chung bằng 0, quỹ giải thể. A `claim` nhận 100, B `claim` nhận 100. C mất ví: 100 nằm lại trong két.
+
+Cách tránh: thay ví bị mất (R-13) **trước** khi đề xuất giải thể. Thay ví cần quỹ có ít nhất 3 thành viên (`SharedFund.sol:483`) và chờ `max(timelock, 3 ngày)` (`SharedFund.sol:588–589`). Quỹ 2 thành viên không có cách tránh này.
+
+### 14.3 Số tiền chi quá lớn làm revert `Panic(0x11)` thay vì lỗi có tên
+
+Khi tạo đề xuất `Spend`, `_validate` chỉ kiểm `value ≠ 0` (`SharedFund.sol:549`), không kiểm cận trên. Khi `largeSpendBps > 0`, `_required` tính `value × BPS` với `BPS = 10.000` (`SharedFund.sol:76`, `:581`). Nếu `value > ⌊(2²⁵⁶ − 1) / 10.000⌋` thì phép nhân tràn số, giao dịch revert với `Panic(0x11)`, không phải một lỗi ở §9.
+
+Hệ quả: chỉ giao dịch tạo đề xuất đó thất bại; trạng thái két không đổi, không mất tiền. Khi `largeSpendBps = 0`, `_required` trả `M` trước phép nhân (`SharedFund.sol:580`), nên đề xuất được tạo; lúc thực thi, két trả `InsufficientBalance()` vì `balance < value` (`SharedFund.sol:457`).
+
+### 14.4 `createFund` tốn gas hơn mục tiêu
+
+Đo ngày 10/12/2026, ca xấu nhất: `createFund` với 20 thành viên, tên 80 byte, trên một xưởng chưa tạo quỹ nào, người tạo đứng cuối danh sách.
+
+| Sau hoàn | Hoàn | Trước hoàn | Mục tiêu (so bằng số sau hoàn, §12.3) |
+|---|---|---|---|
+| **4.537.346** | 0 | 4.537.346 | < 3.000.000: vượt 1.537.346 |
+
+- Nguồn: PR #8, test `test_gas_createFund_twentyMembersLongName` trong `contracts/test/shared/SharedFund.gas.t.sol`. Cách đo và con số gồm những phần phí nào: xem PR #8; mục này không chép lại. PR #8 đổi số đo thì PHẢI sửa mục này theo.
+- Công cụ: Foundry 1.8.1, solc 0.8.30, optimizer 200 lượt, EVM `cancun`.
+- File `contracts/test/shared/SharedFund.gas-snapshot` ghi 4.619.718 cho test này. Đó là gas của cả test, gồm phần dựng trạng thái, nên không dùng làm số đo.
+- Lý do, theo PR #8: mỗi lần tạo quỹ, xưởng triển khai nguyên mã két, cộng phí ghi 20 thành viên.
+
+Quyết định của người điều phối ngày 10/12/2026: chấp nhận, ghi là giới hạn đã biết, tuần này không sửa két. Không giảm gas bằng proxy hay clone: cả hai cần `delegatecall`, mà quy ước chung ở §7 cấm cả proxy lẫn `delegatecall`.
+
+### 14.5 Không có kết quả Aderyn
+
+Aderyn đã ngừng; két được soi bằng Slither và `forge lint` thay cho Slither và Aderyn (§13 bước 4). Hai công cụ này không thay được kiểm toán độc lập (§13).
