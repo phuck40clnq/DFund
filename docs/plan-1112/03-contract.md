@@ -838,7 +838,7 @@ Kết quả ghi vào bảng B2 (giao diện hoặc slide demo, xem [08](08-demo.
 **Cách báo kết quả (bắt buộc trung thực):**
 - Ghi phiên bản Slither, ngày chạy, tổng số cảnh báo theo mức (High, Medium, Low, Informational).
 - Mỗi cảnh báo High hoặc Medium: đã sửa (ghi commit), hoặc chấp nhận kèm lý do một câu.
-- Với `forge lint`: ghi phiên bản Foundry, ngày chạy, tổng số mục theo mức (warning, note). Mỗi mục warning: đã sửa (ghi commit), hoặc chấp nhận kèm lý do một câu.
+- Với `forge lint`: ghi phiên bản Foundry, ngày chạy, tổng số mục theo mức của `--severity` (`high`, `med`, `low`, `info`, `gas`). Mỗi mục `high` hoặc `med`: đã sửa (ghi commit), hoặc chấp nhận kèm lý do một câu.
 - KHÔNG ĐƯỢC viết rằng két đã qua kiểm toán, không có lỗi, hay an toàn tuyệt đối. Viết: "Slither X.Y báo N cảnh báo; đã sửa M; chấp nhận K, lý do ở bảng".
 - Slither và `forge lint` không thay được một đợt audit thật. Câu này PHẢI có trong slide giới hạn ([08](08-demo.md) §6 mục 3).
 
@@ -868,7 +868,7 @@ Một thành viên mất ví thì không bao giờ `claim`. Hệ quả:
 
 Ví dụ: 3 thành viên, mỗi người góp 100, ngăn chung bằng 0, quỹ giải thể. A `claim` nhận 100, B `claim` nhận 100. C mất ví: 100 nằm lại trong két.
 
-Cách tránh: thay ví bị mất (R-13, chờ 3 ngày, `RECOVERY_DELAY`) **trước** khi đề xuất giải thể.
+Cách tránh: thay ví bị mất (R-13) **trước** khi đề xuất giải thể. Thay ví cần quỹ có ít nhất 3 thành viên (`SharedFund.sol:483`) và chờ `max(timelock, 3 ngày)` (`SharedFund.sol:588–589`). Quỹ 2 thành viên không có cách tránh này.
 
 ### 14.3 Số tiền chi quá lớn làm revert `Panic(0x11)` thay vì lỗi có tên
 
@@ -880,9 +880,9 @@ Hệ quả: chỉ giao dịch tạo đề xuất đó thất bại; trạng thá
 
 Đo ngày 10/12/2026: `createFund` với 20 thành viên và tên 80 byte tốn **4.514.584** gas. Mục tiêu là < 3.000.000 (§12.3), nên vượt 1.514.584.
 
-- Cách đo: trước lệnh gọi, đặt két, xưởng và token về trạng thái "chưa đọc" (`vm.cool`), để lệnh gọi trả phí đọc lần đầu như một giao dịch thật; gọi đúng một lần; ghi `vm.lastCallGas().gasTotalUsed`.
+- Nguồn: PR #8, test `test_gas_createFund_twentyMembersLongName` trong `contracts/test/shared/SharedFund.gas.t.sol`. Cách đo và con số gồm những phần phí nào: xem PR #8; mục này không chép lại. PR #8 đổi số đo thì PHẢI sửa mục này theo.
 - Công cụ: Foundry 1.8.1, solc 0.8.30, optimizer 200 lượt, EVM `cancun`.
-- Nguồn: PR #8, commit `0f1de90`, file `contracts/test/shared/SharedFund.gas.t.sol`. File `SharedFund.gas-snapshot` cùng commit ghi 4.594.468 cho ca này: đó là gas của cả test, gồm phần dựng trạng thái, nên không dùng làm số đo.
+- File `contracts/test/shared/SharedFund.gas-snapshot` ghi 4.594.468 cho test này. Đó là gas của cả test, gồm phần dựng trạng thái, nên không dùng làm số đo.
 - Lý do, theo PR #8: mỗi lần tạo quỹ, xưởng triển khai nguyên mã két, cộng phí ghi 20 thành viên.
 
 Quyết định của người điều phối ngày 10/12/2026: chấp nhận, ghi là giới hạn đã biết, tuần này không sửa két. Không giảm gas bằng proxy hay clone: cả hai cần `delegatecall`, mà quy ước chung ở §7 cấm cả proxy lẫn `delegatecall`.
