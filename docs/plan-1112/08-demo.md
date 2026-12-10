@@ -208,7 +208,7 @@ Nếu ví A2 hỏng ở Mốc 3 hoặc sau đó: quay về tag gần nhất theo
 
 1. **Một đa số đủ phiếu vẫn chi được tiền của quỹ, kể cả cho chính họ.** DFund cho người không đồng ý thời gian để rời quỹ mang phần mình đi. DFund không bảo đảm đa số luôn tốt (R-L1).
 2. **DFund chứng minh tiền đi đâu, không chứng minh người đứng sau là ai.** Một người có thể tự lập cả ban duyệt bằng nhiều tài khoản. Nhãn "Từ thiện", "Môi trường" do người lập tự chọn (R-L2, R-78).
-3. **Két chưa được kiểm toán độc lập.** Đã chạy: `[…]` test, `[…]` test bất biến; Slither: `[…]` phát hiện mức cao, `[…]` mức trung bình; độ phủ dòng `[…]`%. Slither là công cụ soi lỗi tự động, **không** thay được kiểm toán (B3).
+3. **Két chưa được kiểm toán độc lập.** Đã chạy: `[…]` test, `[…]` test bất biến; Slither: `[…]` phát hiện mức cao, `[…]` mức trung bình; `forge lint`: `[…]` warning; độ phủ dòng `[…]`%. Slither và `forge lint` là công cụ soi lỗi tự động, **không** thay được kiểm toán (B3).
 4. **Chạy trên máy với tiền thử.** Base Sepolia: `[Đã triển khai: địa chỉ xưởng …, link explorer đã verify …]` hoặc `[Chưa làm]` (B1).
 5. **Máy chủ không có quyền với két kiểu mới, nhưng máy chủ gửi mã trang web.** Máy chủ bị chiếm thì có thể sửa trang để lấy chìa lúc bạn gõ mật khẩu (R-L3). Quỹ CLB cũ vẫn dùng relayer của máy chủ để gửi hộ phiếu ([06](06-gap.md) F12, R-74).
 6. **Quên mật khẩu là mất ví** nếu chưa xuất chìa sang MetaMask ([04](04-wallet-auth.md) §12).

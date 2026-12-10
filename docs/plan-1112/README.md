@@ -134,7 +134,7 @@ Hướng: **gần production**. Ước lượng giờ cho từng mục và danh 
 
 | Tầng | Gồm | Xong ở | Ghi chú |
 |---|---|---|---|
-| **1, bắt buộc** | Két `SharedFund` đạt mức chuẩn production: test đầy đủ ([03](03-contract.md) §11), Slither, Aderyn. Luồng demo chính ở [08](08-demo.md). Chuông thông báo O16 | Mốc 3: khi mọi mục tầng 1 xong | Luồng demo chính ở 08 KHÔNG ĐƯỢC cắt. "Chuẩn production" là mục tiêu về test và công cụ soi lỗi; két chưa được kiểm toán độc lập |
+| **1, bắt buộc** | Két `SharedFund` đạt mức chuẩn production: test đầy đủ ([03](03-contract.md) §11), Slither, `forge lint` (thay Aderyn đã ngừng, [03](03-contract.md) §13). Luồng demo chính ở [08](08-demo.md). Chuông thông báo O16 | Mốc 3: khi mọi mục tầng 1 xong | Luồng demo chính ở 08 KHÔNG ĐƯỢC cắt. "Chuẩn production" là mục tiêu về test và công cụ soi lỗi; két chưa được kiểm toán độc lập |
 | **2, làm trong tuần** | `/audit` cho `SharedFund`; MetaMask (A3, A5, A6); B1 Base Sepolia; mọi mục không cần dịch vụ hay khóa mới và không đổi két | Mốc 4: khi mọi mục tầng 2 xong, hoặc người điều phối quyết bỏ | Chỉ người điều phối quyết cắt ([07](07-plan.md) §6.1) |
 | **3, hàng đợi** | Theo thứ tự: (1) email thật cho thông báo; (2) đăng nhập Google | Chỉ giữa Mốc 4 và Mốc 5, khi tầng 1 và tầng 2 đã xong | Mỗi mục cần một ADR PROPOSED, và người dùng tự tạo tài khoản dịch vụ trước khi code. Google đụng tới mô hình ví A2: [04](04-wallet-auth.md) §14 chỉ ghi câu hỏi thiết kế |
 | **Ngoài tuần này** | Tiền thật, mainnet | — | Chỉ sau khi qua cổng `main:docs/operations/72-mainnet-gate.md` |
@@ -159,7 +159,7 @@ Hướng: **gần production**. Ước lượng giờ cho từng mục và danh 
 | A7 | Đăng nhập Google | 3, mục (2); cần ADR | — |
 | B1 | Đưa két lên Base Sepolia, tạo một quỹ mẫu, verify mã trên explorer | 2 | ADR-005 |
 | B2 | Bảng phí gas cho từng thao tác | 1 | — |
-| B3 | Soi lỗi két bằng Slither **và** Aderyn, đo độ phủ test, báo đúng kết quả | 1 | — |
+| B3 | Soi lỗi két bằng Slither **và** `forge lint` (thay Aderyn đã ngừng, sửa ngày 10/12/2026, [03](03-contract.md) §13), đo độ phủ test, báo đúng kết quả | 1 | — |
 | B4 | Test bất biến cho đơn vị sở hữu | 1 | INV-37…42 |
 | B5 | Đọc két trước khi ký: số tiền rời quỹ lấy thẳng từ két | 1 | INV-28 |
 | B6 | Kiểm chứng `/audit` cho `SharedFund` (phép kiểm theo INV của `main:docs/onchain/34`) | 2 | — |
@@ -194,7 +194,7 @@ Mã **không có gạch nối** và mã `R-`, `T-`, `GAP-`, `SC-` thuộc riêng
 | SC-NN | Màn hình | [05](05-app.md) |
 | GAP-NN | Một chỗ lệch giữa code, kế hoạch tới 15/12 và `main` | [06](06-gap.md) |
 | S1–S5 | Luồng việc và phiếu giao việc | [07](07-plan.md) |
-| R-L1–R-L7 | Giới hạn DFund không bảo vệ, phải nói rõ | [02](02-rules.md) §9 |
+| R-L1–R-L9 | Giới hạn DFund không bảo vệ, phải nói rõ | [02](02-rules.md) §9 |
 | V1–V6 | Ví dụ số dùng làm test vector của két | [03](03-contract.md) §5.2 |
 | Mốc 0–Mốc 5 | Mốc của kế hoạch tới 15/12 | [07](07-plan.md) §1 |
 | QD1–QD4 | Quỹ chuẩn bị sẵn cho buổi demo | [08](08-demo.md) §2 |
@@ -206,7 +206,7 @@ Mã **không có gạch nối** và mã `R-`, `T-`, `GAP-`, `SC-` thuộc riêng
 
 | File | Trạng thái |
 |---|---|
-| Mọi file `.md` | Vòng 1–4 xong ngày 7/12. Cập nhật ngày 8/12 theo O1–O16 ĐÃ CHỐT, ba tầng và lịch tới 15/12. Cập nhật ngày 9/12 theo các quyết định ngày 9/12 (O14 sửa, O17 mở) và phản hồi của người giữ code demo. Trạng thái tuần: [07](07-plan.md) §10 |
+| Mọi file `.md` | Vòng 1–4 xong ngày 7/12. Cập nhật ngày 8/12 theo O1–O16 ĐÃ CHỐT, ba tầng và lịch tới 15/12. Cập nhật ngày 9/12 theo các quyết định ngày 9/12 (O14 sửa, O17 mở) và phản hồi của người giữ code demo. Cập nhật ngày 10/12: giới hạn đã biết ([03](03-contract.md) §14, R-L8, R-L9), Aderyn thay bằng `forge lint` ([03](03-contract.md) §13). Trạng thái tuần: [07](07-plan.md) §10 |
 | `index.html` | Dựng lại tự động từ Markdown ngày 8/12. Sửa Markdown sau ngày này thì HTML có thể cũ |
 | `seams.html` | Cập nhật ngày 8/12: O15 chỉ còn phương án (b) |
 | [decisions.html](decisions.html) | Mới ngày 8/12: trang để người giữ code demo đọc và trả lời trước Mốc 1 |

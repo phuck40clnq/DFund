@@ -140,6 +140,8 @@ Ví dụ tính tay dùng 1 tUSD = 1 đơn vị gốc cho dễ đọc. Thật ra 
 | R-L5 | Mọi thứ trên chuỗi là công khai: địa chỉ, số tiền, phiếu, tên quỹ, mô tả đề xuất |
 | R-L6 | Lộ cơ sở dữ liệu thì kẻ xấu có hộp chìa đã khóa, nhưng phải dò mật khẩu bằng scrypt mới mở được. Mật khẩu yếu thì dò được |
 | R-L7 | Khi chia sẻ demo qua link, trang web đọc chuỗi và gửi giao dịch **qua máy chủ demo**: web gọi `/rpc` (`scripts/demo.mjs:146`), và máy chủ chuyển tiếp mọi `eth_sendRawTransaction` (`apps/backend/src/demoRpc.ts:58–64`; [06](06-gap.md) F21). Vì vậy cả `/audit` lẫn hộp xác nhận trước khi ký đều dựa vào máy chủ đưa dữ liệu đúng. Máy chủ không sửa được giao dịch đã ký, nhưng **có thể giữ lại hoặc làm chậm** nó, ví dụ giữ lệnh rời quỹ của một người cho tới khi khoản chi đang chờ được thực thi. Đây là ngoại lệ của chế độ chia sẻ, trái `main:docs/architecture/21-trust-and-boundaries.md:116` (R-74). Buổi demo chính chạy trên máy, trình duyệt đọc thẳng chuỗi Anvil |
+| R-L8 | Luật duyệt khoản lớn xét **từng đề xuất riêng**, theo số dư lúc tạo đề xuất. Chia một khoản lớn thành nhiều khoản nhỏ thì mỗi khoản chỉ cần ngưỡng thường. Thành viên vẫn thấy mọi đề xuất, vẫn bỏ phiếu, và phủ quyết được nếu quỹ bật phủ quyết. Chi tiết và ví dụ số: [03](03-contract.md) §14.1 |
+| R-L9 | Sau khi quỹ giải thể, mỗi thành viên tự nhận phần mình (R-54). Ai mất ví thì phần đó nằm lại trong két, không ai lấy được: quỹ đã đóng thì không tạo được đề xuất nào, kể cả thay ví. Muốn tránh, thay ví bị mất (R-13) **trước** khi đề xuất giải thể. Chi tiết: [03](03-contract.md) §14.2 |
 
 ## 10. Ví dụ chi tiết
 
