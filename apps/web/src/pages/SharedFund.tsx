@@ -48,6 +48,7 @@ import {
 } from "../sharedChain";
 import { sharedProposalSummary } from "../sharedText";
 import { accessAfterFailure, sharedFundTabs } from "../sharedFundTabs";
+import { SHARED_VERIFICATION_UNSUPPORTED } from "../verificationText";
 import { History } from "./Fund";
 import { Requests } from "./Requests";
 
@@ -367,6 +368,8 @@ export function SharedFundPage({ address, wallet }: { address: Address; wallet: 
               ? "Friends fund: money you contribute stays yours."
               : "Club fund: donations are gifts; the board approves spending."}
           </p>
+          {/* SC-13 entry (1): no "Run verification" link for a SharedFund (R-75). */}
+          <p className="muted">{SHARED_VERIFICATION_UNSUPPORTED}</p>
         </div>
         <dl className="fund-metrics">
           <div className="fund-metric">
