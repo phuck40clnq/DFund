@@ -202,6 +202,7 @@ Bảng `drafts` (`db.ts:68–73`, cột chính sách `:105–108`, `organization
 | `theme` | `text NOT NULL` | `'community'` | `IN` 8 mã ở §4.2 | `POST /drafts` | Loại quỹ (R-77). Không đổi sau khi tạo, tới 15/12 |
 | `factory_address` | `text` | `NULL` | chữ thường | `/drafts/:id/deployed` | Xưởng đã tạo quỹ. `NULL` ở quỹ đã triển khai = quỹ tạo trước thay đổi này, tức xưởng cũ |
 | `fund_kind` | `text` | `NULL` | `IN ('shared','legacy')` | `/drafts/:id/deployed` | Loại két, máy chủ ghi **một lần** sau khi kiểm trên chuỗi (§2.4). Không dùng làm căn cứ ký (§2.6) |
+| `policy_preset` | `text` | `NULL` | `IN ('simple','balanced','strict','demo')` | `POST /drafts`, `PATCH /drafts/:id/policy` (trường `policyPreset`; vắng hoặc `null` → `NULL`; giá trị khác → 400 "Unknown suggested rules") | Mức luật gợi ý mà luật của nháp lấy từ đó. SC-02 dùng cột này để tính lại mức theo số thành viên thật. `demo` = mức chọn sẵn của mẫu với `timelock = 120`. `NULL` = luật do người tạo đặt tay, hoặc nháp có từ trước cột này |
 | `goal_amount` | `numeric(78,0)` | `NULL` | `> 0` | `PUT /funds/:address/goal` | M1: số tiền mục tiêu, đơn vị gốc (R-70) |
 | `goal_deadline` | `timestamptz` | `NULL` | | như trên | M1: hạn chót |
 | `goal_updated_by` | `text` | `NULL` | tham chiếu `users(address)` | như trên | Ai đặt mục tiêu lần cuối |
