@@ -48,7 +48,12 @@ import {
   type SharedProposalInfo,
 } from "../sharedChain";
 import { sharedProposalSummary } from "../sharedText";
-import { accessAfterFailure, sharedFundTabs } from "../sharedFundTabs";
+import {
+  accessAfterFailure,
+  requestsOnChainOnly,
+  sharedFundTabs,
+  toggledRequestsView,
+} from "../sharedFundTabs";
 import { SHARED_VERIFICATION_UNSUPPORTED } from "../verificationText";
 import { History } from "./Fund";
 import { Requests } from "./Requests";
@@ -102,6 +107,7 @@ export function SharedFundPage({ address, wallet }: { address: Address; wallet: 
   const me = getAddress(wallet.address);
   const [searchParams, setSearchParams] = useSearchParams();
   const tab = searchParams.get("tab") ?? "overview";
+  const onChainOnly = requestsOnChainOnly(searchParams);
   const [fund, setFund] = useState<SharedFundInfo | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [names, setNames] = useState<Map<string, string>>(new Map());
@@ -655,8 +661,8 @@ export function SharedFundPage({ address, wallet }: { address: Address; wallet: 
         <Requests
           key={address}
           fund={address}
-          onChainOnly={false}
-          onToggleView={() => setSearchParams({ tab: "requests" })}
+          onChainOnly={onChainOnly}
+          onToggleView={() => setSearchParams(toggledRequestsView(onChainOnly))}
           proposalStatuses={
             new Map(
               proposals.map(({ id, value }) => [

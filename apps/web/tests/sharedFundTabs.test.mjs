@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { accessAfterFailure, sharedFundTabs } from "../src/sharedFundTabs.ts";
+import {
+  accessAfterFailure,
+  requestsOnChainOnly,
+  sharedFundTabs,
+  toggledRequestsView,
+} from "../src/sharedFundTabs.ts";
 
 // docs/plan-1112/05-app.md SC-03: Requests is hidden from outsiders only. Who is an outsider is the API's
 // call (`requireFundMember`): not a member on-chain, and not a community member of the fund.
@@ -39,4 +44,20 @@ test("a 401 or 403 removes access; a network or server failure keeps the last an
   assert.equal(accessAfterFailure(new TypeError("Failed to fetch"), true), true);
   assert.equal(accessAfterFailure(new TypeError("Failed to fetch"), false), false);
   assert.equal(accessAfterFailure(serverError, true), true);
+});
+
+// B7: the Requests tab's "On-chain" button must filter. The view lives in the URL, as the old fund
+// page keeps `tab=proposals`, so a reload or a shared link keeps it.
+test("the Requests tab shows every request unless the URL asks for on-chain only", () => {
+  assert.equal(requestsOnChainOnly(new URLSearchParams("tab=requests")), false);
+  assert.equal(requestsOnChainOnly(new URLSearchParams("tab=requests&view=onchain")), true);
+});
+
+test("the On-chain button switches the view, and pressing it again switches back", () => {
+  const onChain = toggledRequestsView(false);
+  assert.deepEqual(onChain, { tab: "requests", view: "onchain" });
+  assert.equal(requestsOnChainOnly(new URLSearchParams(onChain)), true);
+  const all = toggledRequestsView(true);
+  assert.deepEqual(all, { tab: "requests" });
+  assert.equal(requestsOnChainOnly(new URLSearchParams(all)), false);
 });

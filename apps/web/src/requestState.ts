@@ -10,3 +10,11 @@ export function proposalExecuted(fundKind: "shared" | "legacy", state: number | 
   if (state === null) return false;
   return state === (fundKind === "shared" ? SharedState.Executed : ProposalState.Executed);
 }
+
+/** The requests a Requests tab shows: all of them, or only those with an on-chain proposal. */
+export function requestsInView<T extends { proposal_id: string | null }>(
+  items: readonly T[],
+  onChainOnly: boolean,
+): T[] {
+  return items.filter((item) => !onChainOnly || item.proposal_id !== null);
+}

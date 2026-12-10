@@ -29,3 +29,16 @@ export function accessAfterFailure(error: unknown, previous: boolean): boolean {
     typeof error === "object" && error !== null && "status" in error ? error.status : undefined;
   return status === 401 || status === 403 ? false : previous;
 }
+
+/**
+ * Whether the Requests tab shows only requests with an on-chain proposal. The view lives in the URL
+ * (`view=onchain`), as the old fund page keeps `tab=proposals`, so a reload or a link keeps it.
+ */
+export function requestsOnChainOnly(params: URLSearchParams): boolean {
+  return params.get("view") === "onchain";
+}
+
+/** URL search params after pressing the Requests tab's "On-chain" / "All requests" button. */
+export function toggledRequestsView(onChainOnly: boolean): Record<string, string> {
+  return onChainOnly ? { tab: "requests" } : { tab: "requests", view: "onchain" };
+}

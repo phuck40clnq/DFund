@@ -9,7 +9,7 @@ import {
   fundingRequestDigest,
 } from "@dfund/shared";
 import { api, fetchFundRecipients, json, type FundRecipient } from "../api";
-import { proposalExecuted } from "../requestState";
+import { proposalExecuted, requestsInView } from "../requestState";
 import { send, type EvmWallet, type TxStage } from "../chain";
 import { isSharedFund, sharedFundAbi } from "../sharedChain";
 import { Breadcrumbs } from "../components/Breadcrumbs";
@@ -120,7 +120,7 @@ export function Requests({
     }
   }
   const linked = new Set(items?.flatMap(({ proposal_id }) => proposal_id ?? []));
-  const visibleRequests = items?.filter((item) => !onChainOnly || item.proposal_id !== null);
+  const visibleRequests = items && requestsInView(items, onChainOnly);
   const proposalRows = items && renderProposals(linked);
   return (
     <section className="card form-card">
