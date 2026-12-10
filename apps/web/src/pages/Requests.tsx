@@ -5,11 +5,11 @@ import {
   treasuryAbi,
   fundEventAbi,
   formatToken,
-  ProposalState,
   TOKEN_SYMBOL,
   fundingRequestDigest,
 } from "@dfund/shared";
 import { api, fetchFundRecipients, json, type FundRecipient } from "../api";
+import { proposalExecuted, requestsInView } from "../requestState";
 import { send, type EvmWallet, type TxStage } from "../chain";
 import { isSharedFund, sharedFundAbi } from "../sharedChain";
 import { Breadcrumbs } from "../components/Breadcrumbs";
@@ -120,7 +120,7 @@ export function Requests({
     }
   }
   const linked = new Set(items?.flatMap(({ proposal_id }) => proposal_id ?? []));
-  const visibleRequests = items?.filter((item) => !onChainOnly || item.proposal_id !== null);
+  const visibleRequests = items && requestsInView(items, onChainOnly);
   const proposalRows = items && renderProposals(linked);
   return (
     <section className="card form-card">
@@ -254,6 +254,8 @@ export function Requests({
 type RequestData = {
   request: FundingRequest;
   canReview: boolean;
+  /** Which contract numbering `proposalState` uses (SharedFund and old funds differ). */
+  fundKind: "shared" | "legacy";
   proposalState: number | null;
   comments: { id: string; body: string; display_name: string; created_at: string }[];
 };
@@ -556,7 +558,7 @@ export function RequestPage({ wallet }: { wallet: EvmWallet }) {
               </button>
             </form>
           )}
-          {isAuthor && data.proposalState === ProposalState.Executed && (
+          {isAuthor && proposalExecuted(data.fundKind, data.proposalState) && (
             <form
               onSubmit={(e) => {
                 e.preventDefault();
