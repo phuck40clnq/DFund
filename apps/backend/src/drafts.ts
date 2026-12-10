@@ -68,6 +68,16 @@ function policyOf(value: unknown): FundPolicy {
   return policy;
 }
 
+const policyPresets = ["simple", "balanced", "strict", "demo"] as const;
+
+/** The suggested level the rules came from (05-app SC-02); absent means the rules were set by hand. */
+function presetOf(value: unknown): (typeof policyPresets)[number] | null {
+  if (value === undefined || value === null) return null;
+  const preset = policyPresets.find((id) => id === value);
+  if (!preset) throw new ClientError("Unknown suggested rules");
+  return preset;
+}
+
 /** Template and theme of a new draft (05-app.md §3.1, §7). Absent values keep the old defaults. */
 function setupOf(body: Record<string, unknown>): { template: FundTemplate; theme: FundTheme } {
   const theme = body.theme ?? "community";
@@ -184,6 +194,7 @@ export function registerDraftRoutes(app: FastifyInstance, verifyDeployment = ver
     const description = textOf(body.description, 2, 500, "Description");
     const duration = numberOf(body.votingDuration, 3600, 30 * 86400, "Voting period");
     const policy = policyOf(body.policy);
+    const policyPreset = presetOf(body.policyPreset);
     const { template, theme } = setupOf(body);
     const organizationId = body.organizationId
       ? uuidOf(body.organizationId, "Organization not found")
@@ -203,7 +214,7 @@ export function registerDraftRoutes(app: FastifyInstance, verifyDeployment = ver
     );
     await transaction(async (client) => {
       await client.query(
-        "INSERT INTO drafts(id, owner_address, name, description, threshold, voting_duration, large_spend_bps, large_threshold, timelock, veto_threshold, organization_id, template, theme) VALUES($1,$2,$3,$4,2,$5,$6,$7,$8,$9,$10,$11,$12)",
+        "INSERT INTO drafts(id, owner_address, name, description, threshold, voting_duration, large_spend_bps, large_threshold, timelock, veto_threshold, organization_id, template, theme, policy_preset) VALUES($1,$2,$3,$4,2,$5,$6,$7,$8,$9,$10,$11,$12,$13)",
         [
           id,
           owner.toLowerCase(),
@@ -217,6 +228,7 @@ export function registerDraftRoutes(app: FastifyInstance, verifyDeployment = ver
           organizationId,
           template,
           theme,
+          policyPreset,
         ],
       );
       await client.query(
@@ -373,12 +385,21 @@ export function registerDraftRoutes(app: FastifyInstance, verifyDeployment = ver
   app.patch<{ Params: { id: string } }>("/drafts/:id/policy", async (request) => {
     const owner = await requireAddress(request),
       id = uuidOf(request.params.id, draftNotFound),
-      policy = policyOf(bodyOf(request));
+      body = bodyOf(request),
+      policy = policyOf(body),
+      policyPreset = presetOf(body.policyPreset);
     return transaction(async (client) => {
       await lockDraft(client, id, owner);
       await client.query(
-        "UPDATE drafts SET large_spend_bps=$1,large_threshold=$2,timelock=$3,veto_threshold=$4 WHERE id=$5",
-        [policy.largeSpendBps, policy.largeThreshold, policy.timelock, policy.vetoThreshold, id],
+        "UPDATE drafts SET large_spend_bps=$1,large_threshold=$2,timelock=$3,veto_threshold=$4,policy_preset=$5 WHERE id=$6",
+        [
+          policy.largeSpendBps,
+          policy.largeThreshold,
+          policy.timelock,
+          policy.vetoThreshold,
+          policyPreset,
+          id,
+        ],
       );
       return { ok: true };
     });

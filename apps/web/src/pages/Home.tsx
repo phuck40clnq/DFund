@@ -5,7 +5,7 @@ import { Notice } from "../ui";
 import { api, fetchConfig, json, type Draft } from "../api";
 import { getAddress } from "viem";
 import { fundThemes, ProposalState, type FundTemplate, type FundTheme } from "@dfund/shared";
-import { startingPolicy } from "../startingPolicy";
+import { startingPolicy, startingPreset } from "../startingPolicy";
 import { proposalStates } from "../proposalData";
 import { MemberCount } from "../components/MemberCount";
 import { FundArt } from "../components/FundArt";
@@ -317,7 +317,10 @@ export function CreateDraft() {
           organizationId: organization || undefined,
           theme,
           template: fallback ? "club" : template,
-          ...(fallback ? {} : { policy: startingPolicy(template) }),
+          // The draft page sizes this level to the real member count (SC-02).
+          ...(fallback
+            ? {}
+            : { policy: startingPolicy(template), policyPreset: startingPreset(template) }),
         }),
       });
       const params = createSearchParams({ created: result.id });

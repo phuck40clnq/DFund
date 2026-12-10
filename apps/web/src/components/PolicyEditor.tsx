@@ -1,10 +1,4 @@
-import {
-  describePolicy,
-  formatDuration,
-  policyPresetLabels,
-  samePolicy,
-  type FundPolicy,
-} from "@dfund/shared";
+import { describePolicy, formatDuration, samePolicy, type FundPolicy } from "@dfund/shared";
 import { policyPresetIds, policyRules } from "../policyRules";
 import { Notice } from "../ui";
 
@@ -55,10 +49,10 @@ export function PolicyEditor({
             className={`chip ${activePreset === id ? "selected" : ""}`}
             aria-pressed={activePreset === id}
             disabled={disabled}
-            title={policyPresetLabels[id].hint}
+            title={rules.labels[id].hint}
             onClick={() => onChange(rules.preset(id, members))}
           >
-            {policyPresetLabels[id].title}
+            {rules.labels[id].title}
           </button>
         ))}
       </div>

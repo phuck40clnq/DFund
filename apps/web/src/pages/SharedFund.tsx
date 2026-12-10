@@ -17,7 +17,7 @@ import {
   type PolicyPresetId,
 } from "@dfund/shared";
 import { api, ApiError, fetchConfig, fetchMemberNames, json, type Draft } from "../api";
-import { verifySharedFundOrigin } from "../sharedFundOrigin";
+import { verifyFundOrigin } from "../fundOrigin";
 import {
   amount,
   localDemo,
@@ -187,7 +187,7 @@ export function SharedFundPage({ address, wallet }: { address: Address; wallet: 
   async function approveExactly(info: SharedFundInfo, value: bigint, label: string) {
     const config = await fetchConfig();
     const factory = config.sharedFactoryAddress;
-    await verifySharedFundOrigin(publicClient, {
+    await verifyFundOrigin(publicClient, {
       factory: factory && validAddress(factory) ? getAddress(factory) : null,
       fund: address,
       fundToken: info.token,

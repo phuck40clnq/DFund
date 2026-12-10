@@ -37,6 +37,8 @@ export interface Draft {
   theme?: string;
   kind?: "shared" | "legacy" | null;
   goal?: FundGoal | null;
+  /** 05-app SC-02: suggested level the rules came from; null when they were set by hand. */
+  policy_preset?: string | null;
 }
 export interface FundGoal {
   amount: string;

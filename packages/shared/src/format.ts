@@ -224,6 +224,15 @@ export const policyPresetLabels: Record<PolicyPresetId, { title: string; hint: s
   },
 };
 
+/** Labels for SharedFund levels: like `policyPresetLabels`, but its "simple" waits (03-contract §2.3). */
+export const sharedPolicyPresetLabels: Record<PolicyPresetId, { title: string; hint: string }> = {
+  ...policyPresetLabels,
+  simple: {
+    title: "Simple",
+    hint: `Payments wait ${formatDuration(SHARED_SIMPLE_POLICY.timelock)} after enough approvals. Best for small, trusted groups.`,
+  },
+};
+
 /** Plain-language summary of a policy, one sentence per rule. */
 export function describePolicy(policy: FundPolicy, members: number, threshold: number): string[] {
   const lines: string[] = [];

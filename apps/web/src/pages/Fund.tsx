@@ -22,7 +22,8 @@ import { ReportTab } from "../components/Report";
 import { CopyButton, ExplorerLink, Notice, TxProgress } from "../ui";
 import { askConfirm } from "../confirm";
 import { useAutoRefresh } from "../hooks";
-import { api, fetchMemberNames, type Draft } from "../api";
+import { api, fetchConfig, fetchMemberNames, type Draft } from "../api";
+import { legacyContributionNeedsApproval } from "../fundOrigin";
 import {
   amount,
   explorer,
@@ -536,13 +537,14 @@ function LegacyFundPage({ wallet }: { wallet: EvmWallet }) {
                     throw new Error(
                       `Your wallet has ${money(walletBalance)}. Get test tokens first.`,
                     );
-                  const allowance = await publicClient.readContract({
-                    address: currentFund.token,
-                    abi: tokenAbi,
-                    functionName: "allowance",
-                    args: [getAddress(wallet.address), address],
+                  // Verify-before-sign: only a fund of the old-fund factory, with its token, is approved.
+                  const needsApproval = await legacyContributionNeedsApproval(publicClient, {
+                    legacyFactory: (await fetchConfig()).legacyFactoryAddress,
+                    fund: address,
+                    fundToken: currentFund.token,
+                    owner: getAddress(wallet.address),
+                    value,
                   });
-                  const needsApproval = allowance < value;
                   const ok = await askConfirm({
                     title: `Contribute ${money(value)} to the fund`,
                     rows: [

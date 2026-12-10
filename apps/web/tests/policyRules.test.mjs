@@ -1,6 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { MAX_MEMBERS, NO_POLICY, policyError } from "@dfund/shared";
+import {
+  MAX_MEMBERS,
+  NO_POLICY,
+  policyError,
+  policyPresetLabels,
+  sharedPolicyPresetLabels,
+} from "@dfund/shared";
 import { policyPresetIds, policyRules } from "../src/policyRules.ts";
 
 // docs/plan-1112/03-contract.md §2.3: a SharedFund refuses timelock < 60, and its "Simple" waits 1 hour.
@@ -32,4 +38,11 @@ test("old funds keep their rules: Simple executes at once and passes the old che
   assert.deepEqual(old.preset("simple", 3), NO_POLICY);
   assert.equal(old.problem(NO_POLICY), null);
   assert.equal(old.problem, policyError);
+});
+
+test("the Simple hint matches the fund: a SharedFund waits 1 hour, an old fund runs at once", () => {
+  assert.equal(shared.labels, sharedPolicyPresetLabels);
+  assert.match(shared.labels.simple.hint, /wait 1 hour/);
+  assert.equal(old.labels, policyPresetLabels);
+  assert.match(old.labels.simple.hint, /^Execute as soon as/);
 });
