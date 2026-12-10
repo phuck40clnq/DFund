@@ -210,7 +210,8 @@ try {
   assert.equal(await page.$("#password"), null);
   await button("Sign out");
   await wait("Sign in");
-  // The reloads above restarted the app, so the sign-in form starts empty, as for any visitor.
+  // The spec does not ask the sign-in form to remember the username across the reloads above
+  // (today it starts empty), so enter it again whatever the box holds.
   await clearInput(await page.$("#username"));
   await page.type("#username", username);
   await page.type("#password", "incorrect password");
