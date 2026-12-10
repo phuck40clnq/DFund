@@ -30,8 +30,8 @@ Buổi demo dài **6 phút 45 giây**, cộng phần hỏi đáp. Mục tiêu: n
 
 | Cửa sổ | Tài khoản | Vai trò trong kịch bản |
 |---|---|---|
-| **K** (Khách) | Đăng ký mới ngay trong buổi demo, ví dụ `khach_1512` | Người ngoài: ủng hộ, bấm thực thi. Mở quỹ bằng dấu trang có sẵn trong hồ sơ K. Không thấy tab lịch sử và yêu cầu chi của quỹ ([05](05-app.md) SC-03) |
-| **A** | `demo_a`, đăng ký qua luồng A2 trước buổi demo (§2) | Thành viên quỹ QD1; người duyệt quỹ QD2, QD3; tạo đề xuất |
+| **K** (Khách) | Đăng ký mới ngay trong buổi demo, ví dụ `khach_1512` | Người ngoài: ủng hộ, bấm thực thi. Mở quỹ bằng dấu trang có sẵn trong hồ sơ K. Thấy tab lịch sử của quỹ `SharedFund`; không thấy tab yêu cầu chi và tên thành viên ([05](05-app.md) SC-03) |
+| **A** | `demo_a`, đăng ký qua luồng A2 trước buổi demo (§2) | Thành viên của 8 quỹ (§2): thành viên quỹ QD1; người duyệt quỹ QD2, QD3; tạo đề xuất |
 | **C** | `demo_c`, như A | Thành viên quỹ QD1; người duyệt quỹ QD2; phiếu quyết định; rời quỹ QD1 |
 | **A′**, **C′** | Tài khoản mẫu `demo26_001`, `demo26_002` (script seed tạo, [04](04-wallet-auth.md) §11) | Chỉ dùng cho phao (§5). Thu nhỏ, không chiếu |
 
@@ -41,7 +41,7 @@ Tên tài khoản là tên giả, gồm chữ, số, gạch dưới, 3–30 ký 
 
 **Vì sao phao dùng `demo26_001` và `demo26_002`.** Dữ liệu mẫu lấy người duyệt của sáu quỹ CLB cũ từ đầu danh sách tài khoản (`apps/backend/src/demoSeed.ts:258`), và quỹ ít người duyệt nhất có 2 người (`apps/backend/src/demoSeedPlan.ts:42`). Vì vậy hai tài khoản này là người duyệt của **mọi** quỹ CLB cũ.
 
-Mật khẩu tài khoản mẫu nằm ở `.demo/seed/` trên máy demo (`apps/backend/scripts/prepare-demo-seed.ts:14–16`, `apps/backend/src/demoSeedExport.ts:29`). Mật khẩu của `demo_a`, `demo_b`, `demo_c` do S5 đặt và ghi ở phiếu tập, ngoài repo. KHÔNG ĐƯỢC chiếu các mật khẩu này lên màn hình, KHÔNG ĐƯỢC commit.
+Mật khẩu tài khoản mẫu nằm ở `.demo/seed/` trên máy demo (`apps/backend/scripts/prepare-demo-seed.ts:14–16`, `apps/backend/src/demoSeedExport.ts:29`). Mật khẩu của `demo_a`, `demo_b`, `demo_c` được sinh ngẫu nhiên một lần vào `.demo/demo-accounts.json` (`apps/web/e2e/demo-setup.mjs:16`, `:22–25`, quyền `0o600`). File này nằm trong `.demo/`, nên git bỏ qua (`.gitignore:12`). KHÔNG ĐƯỢC chiếu các mật khẩu này lên màn hình, KHÔNG ĐƯỢC commit.
 
 ---
 
@@ -49,7 +49,7 @@ Mật khẩu tài khoản mẫu nằm ở `.demo/seed/` trên máy demo (`apps/b
 
 Luồng S5 tạo dữ liệu này ([07](07-plan.md) §5). Tên quỹ và loại quỹ lấy từ bảng dữ liệu mẫu ở [05](05-app.md) §4.4; thành viên, số tiền và trạng thái của QD1, QD2, QD3 do trang này quyết. Mọi số tiền tính bằng tUSD.
 
-A là thành viên của QD1, QD2, QD3, nên trang danh sách quỹ của A có đủ ba loại dùng trong demo (cảnh 0).
+A là thành viên của **8 quỹ** `SharedFund`: QD1, QD2, QD3 và 5 quỹ mẫu của 5 loại còn lại. Dữ liệu mẫu luôn đặt A là thành viên đầu tiên của mỗi quỹ nó tạo (`apps/backend/src/demoFunds.ts:274`; kiểu dữ liệu ở `apps/backend/src/demoSeedPlan.ts:173`). Vì vậy trang danh sách quỹ của A có đủ 8 loại, gồm ba loại dùng trong demo (cảnh 0).
 
 | Mã | Quỹ | Mẫu, loại | Thành viên, luật | Trạng thái lúc bắt đầu demo |
 |---|---|---|---|---|
@@ -76,9 +76,11 @@ Số của QD1 lấy đúng từ ví dụ [02](02-rules.md) §10.1, để ngư�
 5. Bằng tài khoản mẫu, qua script hoặc giao diện: ủng hộ QD1, QD2; tạo QD3 với ban duyệt gồm A và 2 tài khoản mẫu, rồi tạo các khoản chi của QD3 bằng phiếu của 2 tài khoản mẫu. Người ủng hộ là người ngoài, nên dùng tài khoản mẫu không ảnh hưởng câu nói ở cảnh 1.
 6. Từ A: đề xuất chi 900 ở QD1; A và B đồng ý. Chờ hơn 120 giây, kiểm QD1 hiện "Sẵn sàng thực thi".
 7. Trong hồ sơ K: thêm dấu trang tới trang QD1 và QD2. Địa chỉ két không đổi khi chép lại bản "đầu demo", nên dấu trang dùng được mãi.
-8. Dừng demo (Ctrl+C, chờ tắt hẳn để ảnh chụp chuỗi được ghi xong), rồi chép mọi thứ trong `.demo/`, trừ thư mục `backups/`, vào `.demo/backups/dau-demo/`. Đó là bản **"đầu demo"**. Bản này PHẢI nằm trong `.demo/` để git bỏ qua (`.gitignore:12`), vì nó chứa mật khẩu tài khoản mẫu ở `.demo/seed/`. KHÔNG ĐƯỢC chia sẻ hay commit nó ([07](07-plan.md) §6).
+8. Dừng demo (Ctrl+C, chờ tắt hẳn để ảnh chụp chuỗi được ghi xong), rồi chép mọi thứ trong `.demo/`, trừ thư mục `backups/`, vào `.demo/backups/dau-demo/`. Đó là bản **"đầu demo"**. Bản này PHẢI nằm trong `.demo/` để git bỏ qua (`.gitignore:12`), vì nó chứa mật khẩu tài khoản mẫu ở `.demo/seed/` và mật khẩu A, B, C ở `.demo/demo-accounts.json` (§1). KHÔNG ĐƯỢC chia sẻ hay commit nó ([07](07-plan.md) §6).
 
 Mỗi lần tập, và trước buổi demo thật: dừng demo, chép nội dung bản "đầu demo" đè lại `.demo/`, giữ nguyên thư mục `.demo/backups/`, rồi `pnpm demo`. Như vậy không phải tạo lại dữ liệu bằng tay. Lần nào cũng đăng ký lại `khach_1512` ở cảnh 1, vì bản "đầu demo" chưa có tài khoản này.
+
+**Đồng hồ chuỗi sau khi chép lại bản "đầu demo".** Từ commit `545b5c3`, mỗi lần khởi động, `pnpm demo` đặt đồng hồ chuỗi về giờ thật (`scripts/demo.mjs:184–199`). Hệ quả: chép lại bản "đầu demo" **sau hơn 1 giờ** kể từ lúc tạo nó thì đề xuất đang bỏ phiếu trong bản đó có thể đã hết hạn, vì hạn bỏ phiếu ngắn nhất là 3.600 giây ([03](03-contract.md) §2.1). Bản "đầu demo" tạo sau 21:00 thứ Hai 14/12 và dùng ở buổi demo thứ Ba 15/12, nên lần khôi phục trước buổi demo thật luôn cách lúc tạo hơn 1 giờ. Buổi tập PHẢI thử bước khôi phục này (§8 mục 6).
 
 
 ---
@@ -110,11 +112,13 @@ Hai vai: **người bấm** điều khiển máy; **người nói** nói và tr�
 
 Cột "Nói" là ý chính, không phải câu học thuộc. Không dùng các câu bị cấm ở `main:docs/architecture/21` §7.
 
+Chữ giao diện là tiếng Anh ([05](05-app.md) §6). Câu tiếng Việt trong ngoặc kép ở cột "Thao tác", ví dụ "Sẵn sàng thực thi", là nghĩa của chữ trên màn hình.
+
 ### Cảnh 0. Mở đầu (0:00–0:30)
 
 | Cửa sổ | Thao tác | Nói | Chứng minh |
 |---|---|---|---|
-| A | Trang danh sách quỹ của A: ba thẻ quỹ, ba loại (Nhóm bạn, Từ thiện, Môi trường) | "DFund là quỹ chung mà không ai, kể cả người lập quỹ hay chính DFund, rút được tiền một mình. Mỗi quỹ có một chủ đề, nhưng luật tiền chỉ có hai mẫu." | [01](01-product.md) §1; R-02, R-77 |
+| A | Trang danh sách quỹ của A: 8 thẻ quỹ, 8 loại (§2). Chỉ vào ba thẻ dùng trong demo: Nhóm bạn (QD1), Từ thiện (QD2), Môi trường (QD3) | "DFund là quỹ chung mà không ai, kể cả người lập quỹ hay chính DFund, rút được tiền một mình. Tám quỹ này có tám chủ đề, nhưng luật tiền chỉ có hai mẫu." | [01](01-product.md) §1; R-02, R-77 |
 
 ### Cảnh 1. Đăng ký, có ví ngay (0:30–1:15)
 
@@ -245,5 +249,6 @@ Tiêu chí này là một phần của quyết định phao ở Mốc 5 ([07](07
 3. Phiếu của C ở cảnh 3 xong trước 3:15 trong cả hai lần.
 4. Đã tập kịch bản phao §5 ít nhất một lần.
 5. Hai thành viên tự trả lời được H1–H5 bằng lời của mình.
+6. Đã thử khôi phục bản "đầu demo" ít nhất một lần, **sau hơn 1 giờ** kể từ lúc tạo bản đó (§2, đồng hồ chuỗi), rồi `pnpm demo` và kiểm lại §3 mục 8–9. Ghi vào phiếu tập những đề xuất đã đổi trạng thái sau khi khôi phục.
 
 **Đồng hồ khi chuỗi đứng yên (R-81).** Đã đo trên Anvil 1.8.1 ngày 8/12/2026: khi không có khối mới, `eth_call` ở `latest` dùng giờ của khối cuối; `eth_call` ở `pending` và `eth_estimateGas` dùng giờ thật của máy. Vì vậy đồng hồ và nhãn trạng thái tính bằng `Date.now()` so với `executableAt` đọc từ két; trước khi ký, app đọc `state(id)` với blockTag `pending`, không giả lập ở `latest` ([05](05-app.md) SC-08). Trong kịch bản, giao dịch cuối trước cảnh 6 là lúc C rời quỹ (khoảng 4:40), trước khi QD2 hết thời gian chờ (khoảng 5:15). **PHẢI kiểm khi tập lần đầu (trước Mốc 3):** đồng hồ về 0 mà không có giao dịch mới thì trang tự chuyển sang "Sẵn sàng thực thi", và K bấm Thực thi được ngay.

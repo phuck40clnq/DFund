@@ -37,10 +37,11 @@ Mốc 1–4 không có hạn giờ: việc chưa xong thì làm tiếp, không c
 3. **S1 là đường găng.** Chỉ **một** session sửa `contracts/`. Test két và mã két nằm trong cùng session đó.
 4. Không hai session cùng sửa một file, trừ các file ở §3 có ghi rõ phần được sửa và thứ tự gộp.
 5. Gộp vào `demo` bằng PR. Con người merge, AI không merge. Người điều phối đọc PR và merge khi đủ ba điều kiện "xong" ở §7. PR của luồng chỉ merge vào `demo` **sau khi PR #3 đã merge**: nhánh luồng tách từ `docs/plan-1112`, nên trước đó PR của luồng kéo theo cả commit tài liệu của PR #3. Trong lúc chờ, luồng nào cần việc của luồng khác (ví dụ S4 cần ABI viết tay của S3) thì người điều phối cho nhánh đó merge thẳng nhánh kia.
-6. Không session nào sửa `docs/plan-1112/`. Session thấy chỗ nối sai thì dừng và báo người điều phối. Người điều phối sửa tài liệu trên một nhánh tài liệu riêng (PR vào `demo`), rồi báo lại mọi session đang chạy.
+6. Không session nào sửa `docs/plan-1112/`, trừ session tài liệu do người điều phối giao, qua PR nháp vào `docs/plan-1112` (luật 10). Session thấy chỗ nối sai thì dừng và báo người điều phối. Người điều phối sửa tài liệu trên một nhánh tài liệu riêng (PR nháp vào `docs/plan-1112`, luật 10), rồi báo lại mọi session đang chạy.
 7. Khi gộp PR làm đổi file mà session khác đang dùng (ví dụ `App.tsx`, ABI), người điều phối báo session đó rebase trước khi làm tiếp.
 8. **Nhánh `demo` lúc nào cũng chạy được kịch bản [08](08-demo.md).** Trước khi `SharedFund` đủ tầng 1, "chạy được" nghĩa là: kịch bản phao ([08](08-demo.md) §5) trên quỹ CLB cũ chạy trọn, và mọi cảnh trên `SharedFund` đã chạy trước đó vẫn chạy. Mỗi PR vào `demo` PHẢI giữ điều này: chạy lại ở bàn tích hợp trước khi merge và ghi kết quả vào PR. PR làm hỏng một cảnh đang chạy thì không merge.
 9. **Session KHÔNG tự cắt việc.** Danh sách cắt (§6.1) và các dòng "Nếu phải cắt" ở §5 chỉ để tham khảo. Chỉ người điều phối quyết cắt.
+10. **Một nhánh chung (quyết định ngày 9/12/2026).** Code S1–S5 được làm trên **một** nhánh, `docs/plan-1112`, thay vì 5 nhánh riêng ở §2.2 và §5. Cả bộ được review chung qua PR #3 (`docs/plan-1112` → `demo`). Vì vậy luật 2, luật 5 và dòng "Worktree, nhánh" của các phiếu ở §5 không áp cho phần code đã có trên nhánh. Session AI không push thẳng vào `docs/plan-1112`: session làm trên nhánh riêng tách từ `docs/plan-1112`, rồi mở PR nháp vào `docs/plan-1112`.
 
 ### 2.2 Tạo một worktree (làm một lần cho mỗi luồng)
 
@@ -78,7 +79,7 @@ Mốc 1–4 không có hạn giờ: việc chưa xong thì làm tiếp, không c
 | `apps/web/src/accountWallet.ts`, `components/UnlockWallet.tsx`, `credentialValidation.ts`, file mới cho mật mã trình duyệt | S2 | Không ai | — |
 | `apps/web/package.json`, `pnpm-lock.yaml` | S2 (thêm `@noble/hashes`, `@noble/ciphers`, [06](06-gap.md) GAP-26) | Không luồng nào khác thêm thư viện tới 15/12 | — |
 | `apps/web/src/chain.ts`, `pages/**`, các component khác (gồm chuông thông báo), `App.css` | S4 | Không ai | — |
-| `docs/plan-1112/**` | Người điều phối | Không session nào | — |
+| `docs/plan-1112/**` | Người điều phối | Không session nào, trừ session tài liệu do người điều phối giao, qua PR nháp (§2.1 luật 6, luật 10) | — |
 
 Không có thư mục migration riêng: lược đồ CSDL nằm trong `apps/backend/src/db.ts` ([06](06-gap.md) GAP-17).
 
@@ -116,7 +117,7 @@ Theo thứ tự làm. Mục cuối bảng bị cắt trước (§6.1).
 | Cảnh báo khi người nhận khoản chi là người duyệt (R-73) | S4 | 1–2 |
 | Chế độ tối cho mọi màn hình | S4 | 3–4 |
 | Lưới thẻ quỹ và thanh "cần bạn" trên trang cộng đồng ([05](05-app.md) SC-11, [06](06-gap.md) GAP-27) | S4 | 1,5–2 |
-| Người ngoài quỹ xem được tab lịch sử của quỹ `SharedFund` (hôm nay API trả 403, [05](05-app.md) SC-03) | S3 + S4 | 1–2 |
+| Người ngoài quỹ xem được tab lịch sử của quỹ `SharedFund` (đã có trong code ngày 9/12, [05](05-app.md) SC-03) | S3 + S4 | 1–2 |
 | Chăm chút giao diện (khoảng cách, chữ, ảnh minh họa loại quỹ). Giới hạn cứng 4 giờ | S4 | 4 |
 | A6: tạo tài khoản chỉ bằng MetaMask (O12). Làm cuối | S2 | 6–8 |
 | **Tổng** | | **khoảng 46–54** |
@@ -173,7 +174,7 @@ Mỗi phiếu dùng được ngay làm lời giao việc cho một session AI. �
 | Mục tiêu | Chìa tạo và mở trong trình duyệt; máy chủ chỉ cất hộp chìa và băm `authKey` (A2). Sau đó A4. Tầng 2: A3 chỉ xong khi có test máy chủ ký thử thách bằng một tài khoản viem và đăng nhập được ([04](04-wallet-auth.md) §7); rồi A5; rồi A6 |
 | Được sửa | `apps/backend/src/auth.ts`, `passwords.ts`, `testWalletAuth.ts`, `helpers.ts`; phần `password_accounts`, `challenges` trong `db.ts`; chỗ ghi `password_hash` trong `demoSeed.ts`; `apps/web/src/accountWallet.ts`, `components/UnlockWallet.tsx`, `credentialValidation.ts`, file mới cho mật mã trình duyệt; chỗ gọi đăng nhập trong `App.tsx` (§3); test liên quan, gồm ba file test chèn thẳng vào `password_accounts` và phải ghi `hash_version` (`auth.test.ts`, `friendships.test.ts`, `fundFriendInvites.test.ts`; [04](04-wallet-auth.md) §2.4); `apps/web/package.json` (thêm `@noble/hashes`, `@noble/ciphers` đúng phiên bản trong lockfile, [06](06-gap.md) GAP-26) |
 | Dựa vào | [04](04-wallet-auth.md) §2–§8, §10 (API), §11 (làm mới, O5); [02](02-rules.md) R-60…R-69 |
-| Trước khi chạy code A2 lần đầu ở bàn tích hợp | Làm mới theo §2.3: sao lưu `.demo/` (§6), `pnpm demo:reset`, chạy lại `prepare-demo-seed.ts`, `pnpm demo`. CSDL mới trống, nên câu UPDATE chuyển dạng băm chạy trên 0 dòng ([04](04-wallet-auth.md) §2.4). Bản sao lưu chứa `authKey` thô của mọi tài khoản cũ: KHÔNG ĐƯỢC chia sẻ, KHÔNG ĐƯỢC commit, xóa khi không còn cần |
+| Trước khi chạy code A2 lần đầu ở bàn tích hợp | Làm mới theo §2.3: sao lưu `.demo/` (§6), `pnpm demo:reset`, chạy lại `prepare-demo-seed.ts`, `pnpm demo`. CSDL mới trống, nên câu UPDATE chuyển dạng băm chạy trên 0 dòng ([04](04-wallet-auth.md) §2.4). Bản sao lưu chứa `authKey` thô của mọi tài khoản cũ: KHÔNG ĐƯỢC chia sẻ, KHÔNG ĐƯỢC commit, giữ tới sau buổi demo 15/12 rồi xóa (§6) |
 | Xong khi | `pnpm --filter @dfund/backend test` và `pnpm --filter @dfund/web test` qua; mọi ô ở [04](04-wallet-auth.md) §13 của tầng đang làm có kết quả thật; `pnpm check` qua |
 | Phụ thuộc | Không phụ thuộc S1. S4 rebase sau khi S2 gộp `App.tsx`. S5 làm dữ liệu mẫu sau khi S2 gộp `demoSeed.ts` |
 | Ước lượng | Tầng 1: mật mã trình duyệt 3 giờ; máy chủ 4 giờ; chỗ ghi `password_hash` trong dữ liệu mẫu 1 giờ; giao diện 4 giờ; A4 2 giờ; test 3 giờ. Tổng khoảng 17 giờ. Tầng 2: A3 4 giờ, A5 3–4 giờ, A6 6–8 giờ |
@@ -245,10 +246,12 @@ Nếu người giữ code demo giúp được, chia lại sau. Đề xuất: ng�
 - Gặp lỗi chặn thì quay về commit gần nhất trên `demo` đã chạy trọn kịch bản [08](08-demo.md) (§2.1 luật 8).
 - Luồng CLB cũ là phao (D5): nó luôn chạy, vì két cũ không bị sửa.
 
-**Sao lưu trước việc rủi ro.** Trước mỗi việc dưới đây, sao lưu `.demo/` của bàn tích hợp vào một thư mục **nằm trong** `.demo/`, ghi ngày giờ vào tên, ví dụ `.demo/backups/2026-12-09-1400/`. Chép mọi thứ trong `.demo/` trừ chính thư mục `backups/`. KHÔNG ĐƯỢC đặt bản sao lưu cạnh `.demo/` (ví dụ `.demo-0912/`): git chỉ bỏ qua đúng `.demo/` (`.gitignore:12`), mà bản sao lưu chứa dữ liệu nhạy cảm (mật khẩu tài khoản mẫu ở `.demo/seed/`, `authKey` thô trước A2; [04](04-wallet-auth.md) §2.4). KHÔNG ĐƯỢC chia sẻ hay commit bản sao lưu:
+**Sao lưu trước việc rủi ro.** Trước mỗi việc dưới đây, sao lưu `.demo/` của bàn tích hợp vào một thư mục **nằm trong** `.demo/`, ghi ngày giờ vào tên, ví dụ `.demo/backups/2026-12-09-1400/`. Chép mọi thứ trong `.demo/` trừ chính thư mục `backups/`. KHÔNG ĐƯỢC đặt bản sao lưu cạnh `.demo/` (ví dụ `.demo-0912/`): git chỉ bỏ qua đúng `.demo/` (`.gitignore:12`), mà bản sao lưu chứa dữ liệu nhạy cảm (mật khẩu tài khoản mẫu ở `.demo/seed/`, mật khẩu `demo_a`, `demo_b`, `demo_c` ở `.demo/demo-accounts.json` ([08](08-demo.md) §1), `authKey` thô trước A2; [04](04-wallet-auth.md) §2.4). KHÔNG ĐƯỢC chia sẻ hay commit bản sao lưu:
 - mỗi lần chạy `pnpm demo:reset` (§2.3);
 - lần đầu chạy code A2;
 - Mốc 3, Mốc 4, Mốc 5.
+
+**Giữ bản sao lưu tới sau buổi demo 15/12 (O5).** KHÔNG ĐƯỢC xóa bản sao lưu nào trước buổi demo: đó là đường quay về nếu dữ liệu mới có vấn đề. Ví dụ: chuỗi cũ của bàn tích hợp có 1.920 giao dịch ([06](06-gap.md) F13); script seed chỉ tạo lại dữ liệu mẫu mới, không dựng lại được chuỗi đó. Sau buổi demo, xóa các bản sao lưu.
 
 **Quay video dự phòng.** Quay một lần trọn luồng hiện có trước khi gộp thay đổi lớn đầu tiên. Quay lại sau Mốc 3, và sau Mốc 5.
 
@@ -316,3 +319,17 @@ Sửa két sau Mốc 2 làm đổi ABI. Nếu buộc phải sửa, người đi�
 ## 9. Việc tài liệu sau khi code chạy
 
 Sau demo, trước khi gộp `demo` vào `main` (D10), người điều phối viết **một ADR đưa các quyết định O1–O16 vào `docs/` trên `main`**, kèm sửa các BR-, INV- liên quan (ví dụ BR-23, INV-39 theo O15; `45` theo O16). Sau bước này chỉ còn **một bộ luật**: `docs/` trên `main`. Chi tiết và thứ tự: [06](06-gap.md) §4 dòng 7.
+
+---
+
+## 10. Trạng thái tuần
+
+Người điều phối ghi trạng thái ở đây, kèm ngày. Lần cập nhật sau thêm một mục con mới ở cuối, không sửa mục cũ.
+
+### 10.1 Ngày 9/12/2026
+
+| Mục | Trạng thái |
+|---|---|
+| Code | Code S1–S5 đã lên nhánh `docs/plan-1112` (§2.1 luật 10): `58c0195` (S1), `b8fd172` (S3), `9c90534` (S2), `2c7397f` (S4), `8ff0677` và `545b5c3` (S5), `8d07f64` (sửa giao diện). **Chưa đạt Mốc 2** |
+| Ai đang làm gì | Người giữ code demo: sửa 6 lỗi từ review, cùng câu giải thích hai ngăn ([05](05-app.md) SC-03) và mức chính sách chọn sẵn theo mẫu (O14, [05](05-app.md) SC-02). Ba session AI: CI, két, tài liệu. Một session AI review |
+| CI | **Đỏ** vì test e2e cũ từ nhánh `demo`: job `ui` của PR #3 hỏng ở `apps/web/e2e/auth.test.mjs:80`. Lượt CI ngày 7/12, trước khi code S1–S5 vào nhánh, đã hỏng ở đúng dòng này. Nguyên nhân đã xác nhận ngày 9/12, gồm 5 chỗ test không khớp với thư viện và giao diện hiện tại: (1) test dùng tùy chọn `clickCount` (`auth.test.mjs:61`, `:76`), còn puppeteer-core 25.12.0 dùng `count`; (2) test chờ đúng 5 mục menu (`:86`), còn menu nay có thêm Notifications (`apps/web/src/components/Layout.tsx:83`); (3) form tạo quỹ nay chọn sẵn mẫu Nhóm bạn (`apps/web/src/pages/Home.tsx:304`); (4) câu lỗi khi mở khóa đã đổi; (5) ô tên đăng nhập trống sau khi tải lại trang |

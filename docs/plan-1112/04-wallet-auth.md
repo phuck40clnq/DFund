@@ -420,6 +420,11 @@ NÊN dùng định dạng SIWE (EIP-4361) qua `createSiweMessage` của `viem/si
 
 Tầng 2: làm sau Mốc 3, xong trước Mốc 4 (§1.1).
 
+**Trạng thái ngày 9/12/2026.**
+- Phần máy chủ **đã có**: `POST /auth/challenge` nhận `purpose: "login"` và `POST /auth/verify` mở phiên `'wallet'` (`apps/backend/src/testWalletAuth.ts:63`, `:115`). Test máy chủ ký bằng tài khoản viem: `apps/backend/src/auth.test.ts:299`.
+- Giao diện **chưa có** đăng nhập bằng MetaMask: web chỉ gọi `/auth/challenge` với `purpose: "register"` (`apps/web/src/accountKeys.ts:18–20`).
+- A3 vẫn ở tầng 2 và vẫn cắt được như cũ ([07](07-plan.md) §6.1 mục 8).
+
 1. **T** lấy địa chỉ từ MetaMask (§8). Không có MetaMask thì A3 không có lối vào trên giao diện. Phần máy chủ của A3 vẫn làm được độc lập.
 2. **T → M** `POST /auth/challenge` với `{purpose: "login", address}`. **M** trả `{message, expiresAt}`.
 3. **T** nhờ MetaMask ký (`personal_sign`).
@@ -523,7 +528,7 @@ Với tài khoản tạo **trước** A2, máy chủ đã từng thấy chìa. S
   - `ClientError` chỉ có câu báo và mã HTTP, không có mã lỗi riêng (`validation.ts:5–12`). Body lỗi là `{error: "<câu>"}` (`index.ts:50–53`).
   - Web KHÔNG ĐƯỢC rẽ nhánh theo câu báo, chỉ theo mã HTTP.
   - Câu báo của máy chủ viết bằng **tiếng Anh**, như mọi câu máy chủ hiện có (ví dụ `passwords.ts:52`, `auth.ts:24`, `testWalletAuth.ts:46`). Câu mới trong tài liệu này cũng vậy.
-  - Chữ hiện cho người dùng do giao diện chọn theo mã HTTP (như `App.tsx:123–125`, `UnlockWallet.tsx:45–46`), theo [05](05-app.md). Mọi câu tiếng Việt trong ngoặc kép ở tài liệu này là chữ giao diện, không phải câu của máy chủ.
+  - Chữ hiện cho người dùng do giao diện chọn theo mã HTTP (như `App.tsx:123–125`, `UnlockWallet.tsx:45–46`), theo [05](05-app.md). Mọi câu tiếng Việt trong ngoặc kép ở tài liệu này là **nghĩa** của chữ giao diện, không phải câu của máy chủ. Chữ giao diện thật là tiếng Anh ([05](05-app.md) §6).
 
 | Endpoint | Đổi | Request | Response 200 | Lỗi |
 |---|---|---|---|---|

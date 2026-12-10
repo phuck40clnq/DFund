@@ -59,7 +59,7 @@ Ví dụ tính tay dùng 1 tUSD = 1 đơn vị gốc cho dễ đọc. Thật ra 
 | R-24 | **Phần rút** của thành viên là phần của họ trên ngăn vốn: `⌊k × MC / S⌋`. Người giữ đơn vị sở hữu cuối cùng (`k = S`) nhận hết `MC`. Phần rút **không** gồm ngăn chung. Ví dụ (`main:docs/onchain/32` §7.1): A, B, C mỗi người góp 100; quỹ chi 270; A góp thêm 300 và nhận 3000 × 10⁶ đơn vị. B rời nhận **10**. Két cũ trả 55, trong đó 45 là tiền của A | Két | K1 | BR-24 |
 | R-25 | Khi ngăn vốn đã bị chi cạn (`MC = 0`, hoặc `S > MC × 10¹²`), lần góp kế tiếp xóa mọi đơn vị sở hữu cũ rồi mới phát hành mới. Phần vốn sót lại chuyển sang ngăn chung. Ví dụ: `main:docs/onchain/32` §7.3 | Két | K1 | BR-26 |
 | R-26 | Ứng dụng chỉ xin quyền dùng token (`approve`) **đúng bằng** số tiền góp hoặc ủng hộ, cho đúng địa chỉ két | Giao diện | K1, K2 | BR-28 |
-| R-27 | Mẫu Nhóm bạn gợi ý mọi người góp bằng nhau. Trước lần góp đầu tiên, giao diện giải thích cách khoản chi trừ vào phần góp (R-23). Góp bằng nhau thì trừ theo tỷ lệ và chia đều ra cùng kết quả. Ai muốn bao cả nhóm thì dùng "Ủng hộ".: tiền ủng hộ được tiêu trước (R-23) | Giao diện | K1 | — |
+| R-27 | Mẫu Nhóm bạn gợi ý mọi người góp bằng nhau. Trước lần góp đầu tiên, giao diện giải thích cách khoản chi trừ vào phần góp (R-23). Góp bằng nhau thì trừ theo tỷ lệ và chia đều ra cùng kết quả. Ai muốn bao cả nhóm thì dùng "Ủng hộ": tiền ủng hộ được tiêu trước (R-23) | Giao diện | K1 | — |
 
 ## 4. Đề xuất và bỏ phiếu
 

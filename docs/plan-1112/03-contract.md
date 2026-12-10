@@ -2,7 +2,7 @@
 
 | Thuộc tính | Giá trị |
 |---|---|
-| Trạng thái | Bản nháp. Chỗ nối (§3, §4, §7, §8, §9) PHẢI chốt trước khi luồng S1, S3, S4 bắt đầu, và **khóa ABI tối thứ Ba 8/12** ([07](07-plan.md)). Sau mốc đó, đổi chỗ nối cần cả hai thành viên đồng ý |
+| Trạng thái | O1–O16 **ĐÃ CHỐT** ngày 8/12/2026 ([README](README.md) §5). Chỗ nối (§3, §4, §7, §8, §9) khóa ở **Mốc 2** (khóa ABI): mốc theo điều kiện, không có ngày (D14; [07](07-plan.md) §1). Sau Mốc 2, đổi chỗ nối cần cả hai thành viên đồng ý |
 | Điểm đã chốt dùng ở đây | O2 (§6), O3 (§1), O4 (§7.8), O6 (§2), O7 (§7.6), O15 (§5.1) |
 | Liên quan | [02 Luật nghiệp vụ](02-rules.md) (luật `R-`), [05 App](05-app.md) (máy chủ, giao diện), [06 Bảng chỗ lệch](06-gap.md) §3 (so với `main`), [07 Kế hoạch](07-plan.md) (ai làm) |
 | Nguồn trên `main` | `main:docs/onchain/30-contract-spec.md`, `31-state-machines.md`, `32-share-accounting.md`, `33-events-and-errors.md`, `34-invariants.md` |
@@ -170,8 +170,8 @@ Thứ tự số theo `main:docs/onchain/31` §2.1. **Khác** két cũ (`Communit
 | Mã | Tên | Nhãn trên giao diện | Kết thúc? |
 |---|---|---|---|
 | 0 | `Active` | Đang bỏ phiếu | Không |
-| 1 | `Rejected` | Bị bác | Có |
-| 2 | `Expired` | Hết hạn bỏ phiếu (khi `approvedAt = 0`) **hoặc** Quá hạn thực thi (khi `approvedAt ≠ 0`) | Có |
+| 1 | `Rejected` | Bị bác | Có; chỉ có thể thành `Superseded` (§4.2) |
+| 2 | `Expired` | Hết hạn bỏ phiếu (khi `approvedAt = 0`) **hoặc** Quá hạn thực thi (khi `approvedAt ≠ 0`) | Có; chỉ có thể thành `Superseded` (§4.2) |
 | 3 | `Timelocked` | Đang chờ | Không |
 | 4 | `Executable` | Sẵn sàng thực thi | Không |
 | 5 | `Executed` | Đã thực thi | Có |
@@ -205,6 +205,7 @@ function state(id):
 - `N` là số thành viên hiện tại. `N` chỉ đổi khi `epoch` đổi, nên với đề xuất chưa bị thay thế, `N` bằng số thành viên lúc tạo.
 - Một đề xuất đã thực thi rồi mới tăng `epoch` (ví dụ `AddMember`) vẫn là `Executed`.
 - Sau khi thực thi `Dissolve`, `epoch` tăng, nên mọi đề xuất còn mở thành `Superseded` (R-54).
+- `epoch` được kiểm **trước** `Rejected` và `Expired`. Vì vậy một đề xuất `Rejected` hoặc `Expired` thành `Superseded` khi `epoch` tăng. Ví dụ: đề xuất #2 bị bác, `state(2) = 1`; sau đó một người rời quỹ, `epoch` tăng, và `state(2) = 8`. `Executed`, `Cancelled`, `Vetoed` được kiểm trước `epoch`, nên không đổi; `Superseded` giữ nguyên vì `epoch` chỉ tăng (INV-15, §10).
 
 ### 4.3 Mốc thời gian (dùng cho test biên)
 
@@ -246,6 +247,8 @@ stateDiagram-v2
     Active --> Superseded: epoch tăng
     Timelocked --> Superseded: epoch tăng
     Executable --> Superseded: epoch tăng
+    Rejected --> Superseded: epoch tăng
+    Expired --> Superseded: epoch tăng
 ```
 
 ---
@@ -263,7 +266,7 @@ Lấy từ `main:docs/onchain/32` §2–§4. Ký hiệu trước thao tác: `B` 
 | **Ủng hộ** `x` (R-21) | Không đổi `MC`, `S`, `k` của ai. `totalDonated += x` | — |
 | **Chi** `y` (R-23, ĐÃ CHỐT O15: ngăn chung trước), yêu cầu `y ≤ B`; `CP = B − MC` trước khi chi | `mp = (y > CP) ? y − CP : 0`; vì `y ≤ B = MC + CP` nên luôn có `mp ≤ MC`. Rồi `MC −= mp` | Không làm tròn: phép trừ đúng |
 | **Rời / bị loại** (R-24, R-50, R-51) | `p = (k = S) ? MC : mulDiv(k, MC, S)`; `sharesOf[m] ← 0`; `S −= k`; `MC −= p` | **Xuống**. Người giữ cuối cùng (`k = S`) nhận hết `MC` |
-| **Thay ví** (R-13) | `sharesOf[mới] ← sharesOf[cũ]`, `contributedBy[mới] ← contributedBy[cũ]`, xóa ở ví cũ. `S`, `MC` không đổi | — |
+| **Thay ví** (R-13) | `sharesOf[mới] ← sharesOf[cũ]` (ví mới chưa là thành viên nên có `sharesOf = 0`, INV-40), `contributedBy[mới] += contributedBy[cũ]` (cộng dồn, không gán: ví mới có thể từng là thành viên và đã góp; giữ INV-21), rồi đặt hai số của ví cũ về 0. `S`, `MC` không đổi. Ví dụ: ví mới từng góp 40, ví cũ góp 100 → `contributedBy[mới] = 140`. Sửa ngày 10/12/2026 cho khớp két | — |
 | **Nhận phần sau giải thể** (R-54, phương án (a) ở §6) | Nếu `N = 1`: `p = B`. Ngược lại: `p = (k = S) ? MC : mulDiv(k, MC, S)`. Rồi `sharesOf[m] ← 0`, `S −= k`, `MC −= min(p, MC)` | **Xuống**. Người nhận cuối cùng lấy hết số dư còn lại, kể cả tiền gửi thẳng tới sau khi đóng |
 
 Mọi phần làm tròn đều có lợi cho quỹ. Phần dư nằm lại và người cuối cùng nhận hết (`main:docs/onchain/32` §6 T7).
@@ -617,7 +620,7 @@ Viết theo `main:docs/onchain/34`, đổi tên biến cho khớp `SharedFund`. 
 | INV-09 | `votes[id][m]` đổi từ 0 sang 1 hoặc 2 tối đa một lần | H |
 | INV-10 | `approvals`, `rejections` bằng số phiếu 1 và 2 đã ghi; `approvals + rejections ≤ N` lúc tạo | H |
 | INV-13 | Khi mở: `2 ≤ N ≤ 20` lúc tạo, `1 ≤ N ≤ 20` sau đó, và `majority(N) ≤ M ≤ N`. Mọi đề xuất: `majority(N_p) ≤ required ≤ N_p` (thay ví: `required = N_p − 1`) | H |
-| INV-15 | Trạng thái kết thúc không bao giờ đổi | H |
+| INV-15 | `Executed`, `Cancelled`, `Vetoed`, `Superseded` không bao giờ đổi. `Rejected` và `Expired` chỉ có thể thành `Superseded` (§4.2). Không trạng thái kết thúc nào quay lại `Active`, `Timelocked`, `Executable`. Câu chữ sửa ngày 10/12/2026 cho khớp §4.2; két giữ nguyên | H |
 | INV-17 | `_members` không trùng, không có địa chỉ 0; khớp `isMember` | H |
 | INV-18 | Người vào sau không bỏ phiếu được cho đề xuất cũ | U |
 | INV-19 | `N`, `M`, chính sách hoặc `closed` đổi thì `epoch` tăng đúng 1 trong cùng giao dịch (trừ `claim`) | H |
