@@ -5,17 +5,27 @@ import { parseShareOrigin } from "./share-config.mjs";
 // Uses a running local app or shared HTTPS origin. Adds test data; never resets it.
 const root = resolve(import.meta.dirname, "..");
 try {
+  const share = process.argv.includes("--share");
   const base =
     process.env.UI_BASE ??
-    (process.argv.includes("--share")
+    (share
       ? parseShareOrigin(JSON.parse(readFileSync(resolve(root, ".demo/share.json"), "utf8")).origin)
       : "http://127.0.0.1:5173");
-  for (const suite of ["auth", "v2"]) {
+  // The shared suite also calls the API and reads the local deployment file. A shared demo serves
+  // the API from the page's own origin; the local demo serves it on port 3001.
+  const env = {
+    ...process.env,
+    UI_BASE: base,
+    API_BASE: process.env.API_BASE ?? (share ? base : "http://127.0.0.1:3001"),
+    LOCAL_DEPLOYMENT_FILE:
+      process.env.LOCAL_DEPLOYMENT_FILE ?? resolve(root, "deployments/local.json"),
+  };
+  for (const suite of ["auth", "shared", "v2"]) {
     console.log(`\nRunning ${suite} browser checks`);
     const child = spawn(process.execPath, [resolve(root, `apps/web/e2e/${suite}.test.mjs`)], {
       cwd: root,
       stdio: "inherit",
-      env: { ...process.env, UI_BASE: base },
+      env,
     });
     const code = await new Promise((resolveExit, reject) => {
       child.once("error", reject);
