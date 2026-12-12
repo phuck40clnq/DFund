@@ -73,7 +73,7 @@ export async function signInWithWallet(provider: Eip1193Provider): Promise<User>
     method: "POST",
     body: json(signed),
   });
-  connectSigner(injectedWallet(provider, signed.address, target));
+  connectSigner(injectedWallet(provider, signed.address, target), provider);
   return user;
 }
 
@@ -91,7 +91,7 @@ export async function createWalletAccount(
     method: "POST",
     body: json({ ...signed, displayName }),
   });
-  connectSigner(injectedWallet(provider, signed.address, target));
+  connectSigner(injectedWallet(provider, signed.address, target), provider);
   return user;
 }
 
@@ -101,7 +101,7 @@ export async function connectExistingWallet(user: User) {
   if (!provider) throw new Error("MetaMask was not found in this browser.");
   const address = await requestAccount(provider, user.address);
   await ensureChain(provider, target);
-  connectSigner(injectedWallet(provider, address, target));
+  connectSigner(injectedWallet(provider, address, target), provider);
 }
 
 export const restoreWalletSigner = (user: User) =>

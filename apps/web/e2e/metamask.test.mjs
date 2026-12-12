@@ -2,13 +2,26 @@
 import assert from "node:assert/strict";
 import { generatePrivateKey } from "viem/accounts";
 import { BASE, launchBrowser, waitText, clickText, fill, clearInput } from "./helpers.mjs";
-import { installExtension, mockExtension } from "./wallet-extension.mjs";
+import { emitExtension, installExtension, mockExtension } from "./wallet-extension.mjs";
 
 const browser = await launchBrowser();
 const errors = [];
 const password = "Extension check 123!";
 const suffix = Date.now().toString(36);
 const noUnlockPrompt = async (page) => assert.equal(await page.$("#unlock-password"), null);
+const switchedNotice = "MetaMask switched to another account, so DFund stopped using it.";
+const disconnectedNotice = "MetaMask disconnected or locked, so DFund stopped using it.";
+const signerNotice = (page, scope, text) =>
+  page.waitForFunction(
+    (selector, expected) =>
+      document
+        .querySelector(`${selector} [data-testid="signer-notice"]`)
+        ?.textContent.includes(expected),
+    {},
+    scope,
+    text,
+  );
+const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 async function register(page, username) {
   await page.goto(BASE);
@@ -160,6 +173,48 @@ try {
   await noUnlockPrompt(page);
   assert.ok(extension.sent.length > sent, "MetaMask signed the contribution");
 
+  // MetaMask switches to another account: DFund stops using it and never signs as that account.
+  extension.use(generatePrivateKey());
+  await emitExtension(page, "accountsChanged", [extension.account.address]);
+  await page.waitForFunction(() => localStorage.getItem("dfund.signer") === null);
+  sent = extension.sent.length;
+  await contribute(page, 4);
+  await page.waitForSelector("#unlock-password");
+  await signerNotice(page, ".wallet-unlock", switchedNotice);
+  await page.type("#unlock-password", password);
+  await clickText(page, ".modal button", "Unlock");
+  await waitText(page, "Contributed $4.");
+  assert.equal(extension.sent.length, sent, "the switched MetaMask account never signed");
+  await page.click(".account-menu > summary");
+  await page.click('.account-menu-panel a[href="/account"]');
+  await waitText(page, "This browser signs with your password-protected key.");
+  await signerNotice(page, "#root", switchedNotice);
+
+  // Disconnected or locked (no accounts): the same.
+  extension.use(key);
+  await clickText(page, "button", "Connect MetaMask");
+  await waitText(page, "MetaMask signs for this account.");
+  assert.equal(await page.$('[data-testid="signer-notice"]'), null, "connecting clears the notice");
+  await emitExtension(page, "accountsChanged", []);
+  await signerNotice(page, "#root", disconnectedNotice);
+  await waitText(page, "This browser signs with your password-protected key.");
+  assert.equal(await page.evaluate(() => localStorage.getItem("dfund.signer")), null);
+
+  // A network change keeps the same account, but catches an account switch it reveals.
+  await clickText(page, "button", "Connect MetaMask");
+  await waitText(page, "MetaMask signs for this account.");
+  extension.chainId = 1;
+  await emitExtension(page, "chainChanged", "0x1");
+  await pause(500);
+  await waitText(page, "MetaMask signs for this account.");
+  assert.equal(await page.$('[data-testid="signer-notice"]'), null, "same account: still MetaMask");
+  extension.use(generatePrivateKey());
+  await emitExtension(page, "chainChanged", "0x1");
+  await signerNotice(page, "#root", switchedNotice);
+  extension.use(key);
+  await clickText(page, "button", "Connect MetaMask");
+  await waitText(page, "MetaMask signs for this account.");
+
   // Back to the password key: MetaMask no longer signs.
   await page.goto(new URL("/account", BASE).href);
   await clickText(page, "button", "Stop using MetaMask");
@@ -289,7 +344,7 @@ try {
   await signOut(page);
   assert.deepEqual(errors, []);
   console.log(
-    "PASS: MetaMask sign-in refuses unknown and declined accounts, signs in an exported key, adds the local network, signs activation and a contribution without a password, reconnects after reload without a prompt, and forgets the extension on sign-out. A5: connects MetaMask to a password session only for the matching account, signs with it, stops using it, and switches to it from the password prompt. A6: creates a MetaMask-only account (refuses short names, known wallets and declines), no key export, activates and contributes with MetaMask, asks to connect MetaMask instead of a password, and signs in again with MetaMask.",
+    "PASS: MetaMask sign-in refuses unknown and declined accounts, signs in an exported key, adds the local network, signs activation and a contribution without a password, reconnects after reload without a prompt, and forgets the extension on sign-out. A5: connects MetaMask to a password session only for the matching account, signs with it, stops using it, and switches to it from the password prompt, and stops using it (with a notice, signing with the password key instead) when MetaMask switches account, disconnects, or reveals a switch on a network change. A6: creates a MetaMask-only account (refuses short names, known wallets and declines), no key export, activates and contributes with MetaMask, asks to connect MetaMask instead of a password, and signs in again with MetaMask.",
   );
 } finally {
   await browser.close();

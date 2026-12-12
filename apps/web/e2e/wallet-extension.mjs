@@ -96,6 +96,7 @@ export async function installExtension(page, wallet) {
     }
   });
   await page.evaluateOnNewDocument(() => {
+    const handlers = {};
     window.ethereum = {
       isMetaMask: true,
       async request(args) {
@@ -103,8 +104,20 @@ export async function installExtension(page, wallet) {
         if (error) throw Object.assign(new Error(error.message), { code: error.code });
         return result;
       },
-      on() {},
-      removeListener() {},
+      on(event, handler) {
+        (handlers[event] ??= new Set()).add(handler);
+      },
+      removeListener(event, handler) {
+        handlers[event]?.delete(handler);
+      },
+      __emit(event, payload) {
+        handlers[event]?.forEach((handler) => handler(payload));
+      },
     };
   });
+}
+
+/** Fires an EIP-1193 event in the page, as MetaMask does when the user switches account or network. */
+export async function emitExtension(page, event, payload) {
+  await page.evaluate((name, value) => window.ethereum.__emit(name, value), event, payload);
 }
