@@ -2,7 +2,12 @@ import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { parseEnv } from "node:util";
 import { privateKeyToAccount } from "viem/accounts";
-import type { Address, Hex } from "viem";
+import { formatEther, type Address, type Hex } from "viem";
+
+export const BASE_SEPOLIA_ID = 84532;
+const MAINNETS: Record<number, string> = { 1: "Ethereum mainnet", 8453: "Base mainnet" };
+/** A Base Sepolia fork rehearsal used 12.72M gas for the three contracts and the sample fund. */
+export const DEPLOY_GAS_BUDGET = 15_000_000n;
 
 export function loadDeploymentEnv(root: string, env = process.env) {
   for (const name of ["apps/backend/.env", ".env.deployer"]) {
@@ -23,15 +28,36 @@ export function deploymentAccount(key: string | undefined, label: string) {
   }
 }
 
+/** Runs a script and prints only the reason when it stops, never a stack with key material nearby. */
+export function runCli(main: () => Promise<void>) {
+  main().catch((error: unknown) => {
+    console.error(`STOPPED: ${error instanceof Error ? error.message : String(error)}`);
+    process.exitCode = 1;
+  });
+}
+
+/** Refuses every chain but Base Sepolia, with a plain message for mainnets. */
+export function chainProblem(chainId: number): string | null {
+  if (chainId === BASE_SEPOLIA_ID) return null;
+  const mainnet = MAINNETS[chainId];
+  return mainnet
+    ? `RPC points to ${mainnet} (${chainId}). DFund deploys only to Base Sepolia (84532), never to mainnet; nothing was sent`
+    : `RPC must point to Base Sepolia (84532), not chain ${chainId}; nothing was sent`;
+}
+
 export async function checkDeploymentNetwork(
   client: {
     getChainId(): Promise<number>;
     getBalance(input: { address: Address }): Promise<bigint>;
   },
   address: Address,
+  minimum = 1n,
 ) {
-  if ((await client.getChainId()) !== 84532)
-    throw new Error("RPC must point to Base Sepolia (84532); no deployment was sent");
-  if ((await client.getBalance({ address })) === 0n)
-    throw new Error(`Deployer ${address} needs Base Sepolia test ETH from a faucet`);
+  const problem = chainProblem(await client.getChainId());
+  if (problem) throw new Error(problem);
+  const balance = await client.getBalance({ address });
+  if (balance < minimum)
+    throw new Error(
+      `Deployer ${address} needs Base Sepolia test ETH from a faucet: has ${formatEther(balance)}, needs ${formatEther(minimum)}`,
+    );
 }
