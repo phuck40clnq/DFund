@@ -2316,8 +2316,10 @@ h2 {
   line-height: 1.45;
 }
 
+/* The confirmation may render on <body>; it keeps the workspace colours. */
 .workspace-shell,
-.public-audit-shell {
+.public-audit-shell,
+.modal-backdrop {
   --ink: light-dark(#15241b, #e9efe9);
   --muted: light-dark(#526259, #a9b8ae);
   --line: light-dark(#dce6dc, #354038);
