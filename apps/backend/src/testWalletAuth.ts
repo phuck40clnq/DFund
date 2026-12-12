@@ -11,6 +11,8 @@ import { usernameOf } from "./passwords.js";
 
 const testMode = () => process.env.NODE_ENV === "test" && process.env.DEMO_LOCAL === "1";
 const CHALLENGE_SECONDS = 300;
+// Live challenges kept per wallet and purpose; a new one drops the oldest beyond this.
+const LIVE_PER_PURPOSE = 5;
 const expired = "Verification expired. Please try again.";
 
 const allowTest = createRateLimiter(100, 60_000);
@@ -69,14 +71,8 @@ export function registerWalletAuth(app: FastifyInstance, openSession: Session) {
         throw new ClientError("Too many sign-in attempts. Try again in a minute.", 429);
       const address = addressOf(body.address);
       const nonce = randomBytes(16).toString("hex");
-      await db.query("DELETE FROM challenges WHERE expires_at <= now()");
-      await db.query(
-        `INSERT INTO challenges(address, nonce, expires_at, purpose, username, message)
-         VALUES($1,$2,now() + interval '5 minutes','test-wallet',NULL,NULL)
-         ON CONFLICT(address) DO UPDATE SET nonce=$2, expires_at=now() + interval '5 minutes',
-           purpose='test-wallet', username=NULL, message=NULL`,
-        [address.toLowerCase(), nonce],
-      );
+      const expiresAt = new Date(Date.now() + CHALLENGE_SECONDS * 1000);
+      await storeChallenge(address, nonce, expiresAt, "test-wallet", null, null);
       return { message: testMessage(address, nonce) };
     }
     if (
@@ -112,13 +108,7 @@ export function registerWalletAuth(app: FastifyInstance, openSession: Session) {
       issuedAt,
       expiresAt,
     });
-    await db.query("DELETE FROM challenges WHERE expires_at <= now()");
-    await db.query(
-      `INSERT INTO challenges(address, nonce, expires_at, purpose, username, message)
-       VALUES($1,$2,$3,$4,$5,$6)
-       ON CONFLICT(address) DO UPDATE SET nonce=$2, expires_at=$3, purpose=$4, username=$5, message=$6`,
-      [address.toLowerCase(), nonce, expiresAt.toISOString(), purpose, username, message],
-    );
+    await storeChallenge(address, nonce, expiresAt, purpose, username, message);
     return { message, expiresAt: expiresAt.toISOString() };
   });
 
@@ -131,9 +121,14 @@ export function registerWalletAuth(app: FastifyInstance, openSession: Session) {
     const body = bodyOf(request);
     const address = addressOf(body.address);
     const signature = hexOf(body.signature, 65, "Signature");
-    const row = await openChallenge(address, test ? ["test-wallet", "login"] : ["login"]);
-    const message = row.purpose === "login" ? (row.message ?? "") : testMessage(address, row.nonce);
-    await spendSigned(address, row, message, signature);
+    const rows = await openChallenges(address, test ? ["test-wallet", "login"] : ["login"]);
+    const row = await spendSigned(
+      address,
+      rows,
+      (open) =>
+        open.purpose === "login" ? (open.message ?? "") : testMessage(address, open.nonce),
+      signature,
+    );
 
     if (row.purpose === "test-wallet") {
       const displayName = textOf(body.displayName, 2, 60, "Display name");
@@ -179,39 +174,66 @@ type Challenge = {
   username: string | null;
 };
 
-/** The open challenge for `address`; reading it spends nothing. */
-async function openChallenge(address: string, purposes: string[]): Promise<Challenge> {
-  const challenge = await db.query<Challenge>(
-    `SELECT nonce, purpose, message, username FROM challenges
-      WHERE address = $1 AND expires_at > now() AND purpose = ANY($2)`,
-    [address.toLowerCase(), purposes],
+/** Adds a challenge keyed by its nonce: asking again never replaces another live one for this wallet. */
+async function storeChallenge(
+  address: string,
+  nonce: string,
+  expiresAt: Date,
+  purpose: string,
+  username: string | null,
+  message: string | null,
+) {
+  const wallet = address.toLowerCase();
+  await db.query("DELETE FROM challenges WHERE expires_at <= now()");
+  await db.query(
+    `INSERT INTO challenges(address, nonce, expires_at, purpose, username, message)
+     VALUES($1,$2,$3,$4,$5,$6)`,
+    [wallet, nonce, expiresAt.toISOString(), purpose, username, message],
   );
-  const row = challenge.rows[0];
-  if (!row) throw new ClientError(expired);
-  return row;
+  await db.query(
+    `DELETE FROM challenges WHERE address = $1 AND purpose = $2 AND nonce NOT IN (
+       SELECT nonce FROM challenges WHERE address = $1 AND purpose = $2
+        ORDER BY created_at DESC LIMIT ${LIVE_PER_PURPOSE})`,
+    [wallet, purpose],
+  );
 }
 
-/** Checks the signature first, so a junk one never burns the owner's challenge; then spends it exactly once. */
+/** The live challenges for `address`, newest first; reading them spends nothing. */
+async function openChallenges(address: string, purposes: string[]): Promise<Challenge[]> {
+  const challenge = await db.query<Challenge>(
+    `SELECT nonce, purpose, message, username FROM challenges
+      WHERE address = $1 AND expires_at > now() AND purpose = ANY($2) ORDER BY created_at DESC`,
+    [address.toLowerCase(), purposes],
+  );
+  if (!challenge.rows.length) throw new ClientError(expired);
+  return challenge.rows;
+}
+
+/** Finds the challenge this signature signed, then spends only that nonce, exactly once; junk spends nothing. */
 async function spendSigned(
   address: Address,
-  row: Challenge,
-  message: string,
+  rows: Challenge[],
+  messageOf: (row: Challenge) => string,
   signature: `0x${string}`,
-) {
-  if (!message || !(await verifyMessage({ address, message, signature })))
-    throw new ClientError("Invalid signature", 401);
-  const spent = await db.query(
-    `DELETE FROM challenges WHERE address = $1 AND nonce = $2 AND purpose = $3 AND expires_at > now()
-     RETURNING 1`,
-    [address.toLowerCase(), row.nonce, row.purpose],
-  );
-  if (!spent.rows.length) throw new ClientError(expired);
+): Promise<Challenge> {
+  for (const row of rows) {
+    const message = messageOf(row);
+    if (!message || !(await verifyMessage({ address, message, signature }))) continue;
+    const spent = await db.query(
+      `DELETE FROM challenges WHERE nonce = $1 AND address = $2 AND purpose = $3 AND expires_at > now()
+       RETURNING 1`,
+      [row.nonce, address.toLowerCase(), row.purpose],
+    );
+    if (!spent.rows.length) throw new ClientError(expired);
+    return row;
+  }
+  throw new ClientError("Invalid signature", 401);
 }
 
 /** Spends a MetaMask-only registration challenge (A6) once the wallet's signature checks out. */
 export async function consumeWalletRegisterChallenge(address: Address, signature: `0x${string}`) {
-  const row = await openChallenge(address, ["wallet-register"]);
-  await spendSigned(address, row, row.message ?? "", signature);
+  const rows = await openChallenges(address, ["wallet-register"]);
+  await spendSigned(address, rows, (row) => row.message ?? "", signature);
 }
 
 /** Spends a registration challenge issued for `username` once the signature checks out (§3 step 9.4–9.5). */
@@ -220,7 +242,9 @@ export async function consumeRegisterChallenge(
   username: string,
   signature: `0x${string}`,
 ) {
-  const row = await openChallenge(address, ["register"]);
-  if (!row.message || row.username !== username) throw new ClientError(expired);
-  await spendSigned(address, row, row.message, signature);
+  const rows = (await openChallenges(address, ["register"])).filter(
+    (row) => row.message && row.username === username,
+  );
+  if (!rows.length) throw new ClientError(expired);
+  await spendSigned(address, rows, (row) => row.message ?? "", signature);
 }

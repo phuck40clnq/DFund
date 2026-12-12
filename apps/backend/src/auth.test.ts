@@ -417,6 +417,55 @@ test("wallet challenges: a bad signature never spends one, and a good one works 
   assert.deepEqual(accounts.map((result) => result.statusCode).sort(), [200, 400, 400]);
 });
 
+test("challenges are kept per nonce: nobody can replace yours, and a wallet keeps at most 5", async () => {
+  const user = await registerInBrowser(app, "nonce_owner", password);
+  const owner = privateKeyToAccount(user.privateKey);
+  const ask = async () => {
+    const response = await post("/auth/challenge", { purpose: "login", address: user.address });
+    assert.equal(response.statusCode, 200, response.body);
+    return response.json().message as string;
+  };
+  const verify = async (message: string) =>
+    (
+      await post("/auth/verify", {
+        address: user.address,
+        signature: await owner.signMessage({ message }),
+      })
+    ).statusCode;
+
+  // An attacker asks for new challenges for this wallet: the owner's challenge still works.
+  const mine = await ask();
+  for (let i = 0; i < 3; i++) await ask();
+  const otherPurpose = await post("/auth/challenge", {
+    purpose: "register",
+    username: "nonce_squatter",
+    address: user.address,
+  });
+  assert.equal(otherPurpose.statusCode, 200);
+  assert.equal(await verify(mine), 200);
+  // Used once, never twice: it no longer matches any open challenge.
+  assert.equal(await verify(mine), 401);
+
+  // A 6th live challenge for the same wallet and purpose drops the oldest.
+  const issued: string[] = [];
+  for (let i = 0; i < 6; i++) issued.push(await ask());
+  const at = (i: number) => issued[i] ?? "";
+  assert.equal(
+    (
+      await db.query(
+        "SELECT count(*)::int AS n FROM challenges WHERE address=$1 AND purpose='login'",
+        [user.address.toLowerCase()],
+      )
+    ).rows[0]?.n,
+    5,
+  );
+  assert.equal(await verify(at(0)), 401, "the oldest was dropped");
+  assert.equal(await verify(at(1)), 200);
+  assert.equal(await verify(at(5)), 200);
+  assert.equal(await verify(at(5)), 401);
+  assert.equal(await verify(at(2)), 200, "the others stay usable");
+});
+
 test("MetaMask-only accounts (A6): refused without a fresh challenge signed by that wallet", async () => {
   const existing = await registerInBrowser(app, "has_password", password);
   assert.equal(
@@ -445,11 +494,11 @@ test("MetaMask-only accounts (A6): refused without a fresh challenge signed by t
   });
   assert.equal(issued.statusCode, 200, issued.body);
   assert.match(issued.json().message, /Create a DFund account with this wallet/);
-  // It cannot be spent as a sign-in either.
+  // It cannot be spent as a sign-in either: it matches no open login challenge.
   const signature = await wallet.signMessage({ message: issued.json().message });
   assert.equal(
     (await post("/auth/verify", { address: wallet.address, signature })).statusCode,
-    400,
+    401,
   );
 
   const again = await post("/auth/challenge", {
@@ -625,6 +674,21 @@ test("authentication attempts are rate limited", async () => {
       payload: { username: "invalid" },
     });
   assert.equal(response?.statusCode, 429);
+  // Challenge creation is limited per IP too.
+  const wallet = privateKeyToAccount(generatePrivateKey()).address;
+  const asked = [];
+  for (let i = 0; i < 21; i++)
+    asked.push(
+      (
+        await app.inject({
+          method: "POST",
+          url: "/auth/challenge",
+          remoteAddress: "10.9.9.10",
+          payload: { purpose: "login", address: wallet },
+        })
+      ).statusCode,
+    );
+  assert.deepEqual([asked[0], asked[19], asked[20]], [200, 200, 429]);
 });
 
 test("no password, authKey or key ever reaches the log", () => {
