@@ -7,7 +7,9 @@ export function requestOriginAllowed(
   sharedLocal = false,
 ) {
   const origin = request.headers.origin;
-  if (!origin || origin === expectedOrigin) return true;
+  if (origin === expectedOrigin) return true;
+  // Browsers always send Origin on POST/PUT/PATCH/DELETE; in production a missing one is not a browser.
+  if (!origin) return process.env.NODE_ENV !== "production";
   if (!sharedLocal) return false;
   const expected = new URL(expectedOrigin);
   if (expected.protocol !== "https:" || !expected.hostname.endsWith(".devtunnels.ms")) return false;

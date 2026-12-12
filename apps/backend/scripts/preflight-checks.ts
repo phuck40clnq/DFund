@@ -3,6 +3,7 @@ import { privateKeyToAccount } from "viem/accounts";
 import { DEPLOY_GAS_BUDGET, chainProblem } from "./deploy-config.js";
 import { manifestProblems, type Manifest } from "./base-sepolia.js";
 import { gasDripConfig } from "../src/testGasConfig.js";
+import { proxySecret } from "../src/proxyGate.js";
 
 export type Check = { label: string; ok: boolean; detail: string };
 type Env = Record<string, string | undefined>;
@@ -97,6 +98,12 @@ export function serverChecks(
   const database = url(env.DATABASE_URL);
   const origin = url(env.WEB_ORIGIN);
   const faucet = addressOfKey(env.FAUCET_PRIVATE_KEY);
+  let proxied = false;
+  try {
+    proxied = proxySecret(env) !== null;
+  } catch {
+    /* reported below */
+  }
   let limits = "";
   try {
     const { amount, dailyCap } = gasDripConfig(env);
@@ -158,6 +165,12 @@ export function serverChecks(
         origin.pathname === "/" &&
         !origin.search,
       detail: "WEB_ORIGIN = the https Cloudflare Pages address, no path",
+    },
+    {
+      label: "Proxy secret",
+      ok: proxied,
+      detail:
+        "NODE_ENV=production, no SERVE_WEB, PROXY_SECRET = 32+ letters, digits, - or _ (same as Cloudflare)",
     },
     {
       label: "Faucet limits",

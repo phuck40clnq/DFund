@@ -34,6 +34,9 @@ services:
       # Server test wallet (K-11): tUSD issuer and test-ETH drip. Never the deployer key.
       - key: FAUCET_PRIVATE_KEY
         sync: false
+      # Shared with the Cloudflare Pages secret; without it every call except /health gets 403 (ADR-014 #10).
+      - key: PROXY_SECRET
+        sync: false
       - key: FAUCET_DRIP_WEI
         value: "1000000000000000"
       - key: FAUCET_DAILY_CAP

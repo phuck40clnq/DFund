@@ -24,8 +24,12 @@ export function backendOrigin(value: string | undefined): URL | null {
   }
 }
 
-/** Copies a browser request to the backend. The client IP comes only from Cloudflare, never the caller. */
-export async function toBackend(request: Request, origin: URL): Promise<Request> {
+/** PROXY_SECRET as the backend checks it (apps/backend/src/proxyGate.ts), or null. */
+export const proxySecret = (value: string | undefined) =>
+  value && /^[A-Za-z0-9_-]{32,128}$/.test(value) ? value : null;
+
+/** Copies a browser request to the backend, with the secret and the client IP Cloudflare saw (ADR-014 #10). */
+export async function toBackend(request: Request, origin: URL, secret: string): Promise<Request> {
   const incoming = new URL(request.url);
   const target = new URL(incoming.pathname + incoming.search, origin);
   const headers = new Headers(request.headers);
@@ -33,8 +37,10 @@ export async function toBackend(request: Request, origin: URL): Promise<Request>
   headers.delete("x-forwarded-for");
   headers.delete("x-forwarded-host");
   headers.delete("x-real-ip");
+  headers.delete("x-dfund-client-ip");
+  headers.set("x-dfund-proxy", secret);
   const client = request.headers.get("cf-connecting-ip");
-  if (client) headers.set("x-forwarded-for", client);
+  if (client) headers.set("x-dfund-client-ip", client);
   headers.set("x-forwarded-proto", "https");
   const body =
     request.method === "GET" || request.method === "HEAD" ? undefined : await request.arrayBuffer();
@@ -43,6 +49,9 @@ export async function toBackend(request: Request, origin: URL): Promise<Request>
 
 export const notConfigured = () =>
   Response.json(
-    { error: "The DFund API is not configured on this site yet. Set BACKEND_ORIGIN." },
+    {
+      error:
+        "The DFund API is not configured on this site yet. Set BACKEND_ORIGIN and PROXY_SECRET.",
+    },
     { status: 503 },
   );

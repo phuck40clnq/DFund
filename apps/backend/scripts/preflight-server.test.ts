@@ -37,6 +37,8 @@ const ready = {
   SHARED_FACTORY_ADDRESS: at(3),
   FAUCET_PRIVATE_KEY: faucetKey,
   WEB_ORIGIN: "https://dfund.pages.dev",
+  NODE_ENV: "production",
+  PROXY_SECRET: "p".repeat(43),
 };
 const failing = (env: Record<string, string | undefined>, record: Manifest | null = manifest) =>
   serverChecks(env, { nodeMajor: 24, manifest: record })
@@ -52,8 +54,9 @@ test("each unsafe or missing server setting is named", () => {
     "Faucet key",
     "Deployer key stays off the server",
   ]);
-  for (const flag of ["DEMO_LOCAL", "DEMO_SHARE", "FALLBACK_MODE"])
+  for (const flag of ["DEMO_SHARE", "FALLBACK_MODE"])
     assert.deepEqual(failing({ ...ready, [flag]: "1" }), ["Demo modes off"]);
+  assert.deepEqual(failing({ ...ready, DEMO_LOCAL: "1" }), ["Demo modes off", "Proxy secret"]);
   assert.deepEqual(failing({ ...ready, DATABASE_URL: "postgresql://u:p@localhost:5432/db" }), [
     "Database",
   ]);
@@ -65,6 +68,9 @@ test("each unsafe or missing server setting is named", () => {
   assert.deepEqual(failing({ ...ready, SHARED_FACTORY_ADDRESS: at(9) }), ["Factories"]);
   assert.deepEqual(failing({ ...ready, FAUCET_DAILY_CAP: "0" }), ["Faucet limits"]);
   assert.deepEqual(failing({ ...ready, FAUCET_PRIVATE_KEY: undefined }), ["Faucet key"]);
+  for (const value of [undefined, "short"])
+    assert.deepEqual(failing({ ...ready, PROXY_SECRET: value }), ["Proxy secret"]);
+  assert.deepEqual(failing({ ...ready, SERVE_WEB: "1" }), ["Proxy secret"]);
   assert.deepEqual(failing(ready, { ...manifest, status: "partial" }), [
     "Deployment record",
     "Factories",
@@ -77,6 +83,7 @@ test("server checks never print a key", () => {
     serverChecks({ ...ready, RELAYER_PRIVATE_KEY: deployerKey }, { nodeMajor: 24, manifest }),
   );
   assert.ok(!text.includes(faucetKey.slice(2)) && !text.includes(deployerKey.slice(2)));
+  assert.ok(!text.includes(ready.PROXY_SECRET));
 });
 
 function chain(chainId: number, issuer: Address, faucetBalance: bigint) {

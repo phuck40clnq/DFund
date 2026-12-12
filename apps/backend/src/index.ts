@@ -11,6 +11,7 @@ import { db, initializeDatabase } from "./db.js";
 import { ClientError, requireAddress } from "./helpers.js";
 import { registerDemoRpc } from "./demoRpc.js";
 import { registerOriginGuard } from "./origin.js";
+import { proxySecret, registerProxyGate } from "./proxyGate.js";
 import { registerEvidenceRoutes } from "./evidence.js";
 import { registerHistoryRoutes, syncAllFunds } from "./indexer.js";
 import { registerRelayRoutes, relayerAddress } from "./relayer.js";
@@ -59,6 +60,10 @@ await app.register(cors, {
 });
 await app.register(cookie);
 await initializeDatabase();
+
+// Public API: only the Cloudflare Pages proxy may call it (ADR-014 #10).
+const gate = proxySecret();
+if (gate) registerProxyGate(app, gate);
 
 // API and RPC share the same origin policy, including Dev Tunnels header rewriting.
 registerOriginGuard(app, webOrigin, share);
