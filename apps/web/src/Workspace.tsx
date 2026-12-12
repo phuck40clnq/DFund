@@ -42,7 +42,7 @@ export function Workspace({
         <Route path="/audit/:address?" element={<AuditPage signedIn />} />
         <Route path="/create" element={<CreateDraft />} />
         <Route path="/organizations" element={<Organizations />} />
-        <Route path="/organizations/:id" element={<OrganizationPage />} />
+        <Route path="/organizations/:id" element={<OrganizationPage wallet={wallet} />} />
         <Route path="/organization-invites/:token" element={<OrganizationInvite />} />
         <Route path="/requests/:id" element={<RequestPage wallet={wallet} />} />
         <Route path="/draft/:id" element={<DraftPage wallet={wallet} />} />

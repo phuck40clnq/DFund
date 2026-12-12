@@ -124,7 +124,10 @@ export async function assertLayout(page) {
     const backdrop = document.querySelector(".modal-backdrop");
     if (visible(backdrop)) {
       const top = document.elementFromPoint(5, 5);
-      if (!backdrop.contains(top)) failures.push("confirmation covered by another element");
+      if (!backdrop.contains(top))
+        failures.push(
+          `confirmation covered by ${top ? `${top.tagName}.${top.className} "${top.textContent.trim().slice(0, 60)}"` : "nothing"}`,
+        );
     }
     return failures;
   });
