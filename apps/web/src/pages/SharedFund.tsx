@@ -58,6 +58,7 @@ import {
   sharedFundTabs,
   toggledRequestsView,
 } from "../sharedFundTabs";
+import { GoalBar } from "../components/GoalBar";
 import { History } from "./Fund";
 import { Requests } from "./Requests";
 
@@ -464,6 +465,20 @@ export function SharedFundPage({ address, wallet }: { address: Address; wallet: 
               </div>
             )}
           </section>
+
+          {!info.closed && (
+            <GoalBar
+              address={address}
+              goal={profile?.goal ?? null}
+              raised={info.totalContributed + info.totalDonated}
+              nowSeconds={now}
+              // The goal lives on the fund's app record, so a fund unknown to the app has none.
+              canEdit={isMember && profile !== null}
+              onChange={(goal) =>
+                setProfile((previous) => (previous ? { ...previous, goal } : previous))
+              }
+            />
+          )}
 
           {info.closed ? (
             <section className="card form-card">
