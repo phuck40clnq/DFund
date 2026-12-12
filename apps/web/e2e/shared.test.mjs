@@ -23,6 +23,10 @@ const fundAbi = parseAbi([
   "function previewExit(address) view returns (uint256)",
   "function commonPool() view returns (uint256)",
 ]);
+// The old fund (CommunityFund), for R-73 on the old proposal page.
+const legacyFundAbi = parseAbi([
+  "function createProposal(uint8 kind,address target,uint256 value,string description) returns (uint256 id)",
+]);
 const password = "Shared fund 123!";
 const stamp = Date.now() % 1_000_000;
 
@@ -184,6 +188,56 @@ try {
   await waitText(page, "Notifications");
   await go("/account");
   await waitText(page, "Export private key");
+
+  // R-73 on an old fund: a spend to B, an approving member, carries the note on the proposal page and
+  // in the vote confirmation; a spend to an outside wallet does not.
+  const legacy = await mined(
+    await bWallet.writeContract({
+      address: deployment.factoryAddress,
+      abi: factoryAbi,
+      functionName: "createFund",
+      args: [
+        `Old UI check ${stamp}`,
+        [a, b.address],
+        2n,
+        3600n,
+        { largeSpendBps: 0, largeThreshold: 0, timelock: 0, vetoThreshold: 0 },
+      ],
+    }),
+  );
+  const oldFund = `0x${legacy.logs.find((log) => log.address.toLowerCase() === deployment.factoryAddress.toLowerCase()).topics[1].slice(26)}`;
+  for (const [target, description] of [
+    [privateKeyToAccount(generatePrivateKey()).address, "Printing at the copy shop"],
+    [b.address, "Pay back B for snacks"],
+  ])
+    await mined(
+      await bWallet.writeContract({
+        address: oldFund,
+        abi: legacyFundAbi,
+        functionName: "createProposal",
+        args: [0, target, 10_000_000n, description],
+      }),
+    );
+  await go(`/fund/${oldFund}/proposal/0`);
+  await waitText(page, "Printing at the copy shop");
+  await waitText(page, "Approver votes");
+  assert.equal(
+    await page.evaluate(() =>
+      document.body.innerText.includes("The recipient is an approving member."),
+    ),
+    false,
+    "no note for an outside recipient",
+  );
+  await go(`/fund/${oldFund}/proposal/1`);
+  await waitText(page, "Pay back B for snacks");
+  await waitText(page, "The recipient is an approving member.");
+  await clickText(page, "button", "Approve");
+  await page.waitForSelector(".modal");
+  assert.match(
+    await page.$eval(".modal .review-grid", (grid) => grid.innerText),
+    /Note\s+The recipient is an approving member\./,
+  );
+  await clickText(page, ".modal button", "Cancel");
 
   assert.deepEqual(errors, []);
   console.log("SharedFund browser checks passed.");
