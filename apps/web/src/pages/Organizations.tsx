@@ -1,11 +1,15 @@
 import { fundDisplayName } from "../fundDisplayName";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { createSearchParams, Link, useNavigate, useParams } from "react-router-dom";
-import { api, json } from "../api";
+import { api, json, type Draft } from "../api";
+import { type EvmWallet } from "../chain";
 import { Notice, CopyButton, AddressDetails } from "../ui";
 import { Breadcrumbs } from "../components/Breadcrumbs";
 import { MemberCount } from "../components/MemberCount";
 import { FundArt } from "../components/FundArt";
+import { AttentionBar } from "../components/AttentionBar";
+import { FundCard } from "../components/FundCard";
+import { useFundStats } from "../fundStats";
 
 type Organization = {
   id: string;
@@ -93,17 +97,40 @@ export function Organizations() {
   );
 }
 
+type OrganizationFund = Draft & { fund_address: string };
+const noFunds: OrganizationFund[] = [];
+
 type OrganizationData = {
   organization: Organization;
   role: string;
   members: { address: string; role: string; display_name: string }[];
 };
-export function OrganizationPage() {
+export function OrganizationPage({ wallet }: { wallet: EvmWallet }) {
   const { id } = useParams();
   const [data, setData] = useState<OrganizationData | null>(null),
     [error, setError] = useState(""),
     [invite, setInvite] = useState(""),
-    [busy, setBusy] = useState(false);
+    [busy, setBusy] = useState(false),
+    [funds, setFunds] = useState<OrganizationFund[] | null>(null),
+    [fundsError, setFundsError] = useState(false);
+  const stats = useFundStats(funds ?? noFunds);
+  // SC-11 (GAP-27): the funds of this organization, same filter as the workspace view.
+  useEffect(() => {
+    let cancelled = false;
+    api<{ funds: OrganizationFund[] }>("/funds")
+      .then(({ funds: all }) => {
+        if (!cancelled) setFunds(all.filter((fund) => fund.organization_id === id));
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setFunds(noFunds);
+          setFundsError(true);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [id]);
   const load = useCallback(
     async () => setData(await api<OrganizationData>(`/organizations/${id}`)),
     [id],
@@ -145,6 +172,27 @@ export function OrganizationPage() {
         </Link>
       </header>
       {error && <Notice message={error} kind="error" />}
+      {funds && funds.length > 0 && <AttentionBar funds={funds} wallet={wallet} />}
+      <section className="fund-workspace organization-funds" aria-labelledby="organization-funds">
+        <h2 id="organization-funds">Funds</h2>
+        {funds === null ? (
+          <div className="cards" aria-label="Loading funds" role="status">
+            {[0, 1, 2].map((index) => (
+              <div className="fund-card skeleton" key={index} aria-hidden="true" />
+            ))}
+          </div>
+        ) : funds.length ? (
+          <div className="cards">
+            {funds.map((fund) => (
+              <FundCard fund={fund} stats={stats[fund.fund_address]} key={fund.id} />
+            ))}
+          </div>
+        ) : (
+          <p className="workspace-empty muted">
+            {fundsError ? "Funds unavailable." : "No funds in this organization yet."}
+          </p>
+        )}
+      </section>
       <section className="card form-card organization-members">
         <div className="section-title">
           <h2>Members ({data.members.length})</h2>

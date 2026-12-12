@@ -259,9 +259,19 @@ try {
     ),
     false,
   );
-  await page.bringToFront();
+  // SC-11: the community page lists the fund and says the owner's vote is needed (05-app §5.7).
+  await open(page, orgPath, orgName);
+  await page.waitForSelector(`.organization-funds a.fund-card[href="${fundPath}"]`);
+  await page.waitForFunction(
+    () => document.querySelector(".attention-bar")?.textContent.includes("Your vote is needed"),
+    { timeout: 30000 },
+  );
+  await clickText(page, ".attention-bar a", "Open →");
+  await waitText(page, "Votes");
+  assert.equal(new URL(page.url()).pathname, proposalPath);
   await clickText(page, "button", "Approve");
-  await confirm(page, "Sign and approve");
+  // The page was reloaded above, so the wallet asks for the password again.
+  await confirm(page, "Sign and approve", true);
   await waitText(page, "Your approval was recorded.");
   await open(approver.page, proposalPath, "Votes");
   await clickText(approver.page, "button", "Approve");
@@ -309,7 +319,9 @@ try {
   await page.waitForSelector(".fund-card-stats");
   await layoutShots(page, "workspace");
   await open(page, orgPath, orgName);
-  assert.equal(await page.$(`main a[href="${fundPath}"]`), null);
+  await page.waitForSelector(
+    `.organization-funds a.fund-card[href="${fundPath}"] .fund-card-stats`,
+  );
   await layoutShots(page, "organization");
   await clickText(page, "a", "View funds");
   await page.waitForSelector(".workspace-fund-scope");

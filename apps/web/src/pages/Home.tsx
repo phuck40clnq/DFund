@@ -1,21 +1,16 @@
-import { fundDisplayDescription, fundDisplayName } from "../fundDisplayName";
+import { fundDisplayName } from "../fundDisplayName";
 import { useEffect, useState, type FormEvent } from "react";
 import { createSearchParams, Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Notice } from "../ui";
 import { api, fetchConfig, json, type Draft } from "../api";
-import { getAddress } from "viem";
-import { fundThemes, ProposalState, type FundTemplate, type FundTheme } from "@dfund/shared";
+import { fundThemes, type FundTemplate, type FundTheme } from "@dfund/shared";
 import { startingPolicy, startingPreset } from "../startingPolicy";
-import { proposalStates } from "../proposalData";
-import { MemberCount } from "../components/MemberCount";
-import { FundArt } from "../components/FundArt";
 import { WorkspaceIcon } from "../components/WorkspaceIcon";
-import { money, readFund } from "../chain";
-import { isSharedFund, sharedOpenStates } from "../sharedChain";
-import { ThemePill } from "../components/ThemePill";
+import { FundArt } from "../components/FundArt";
+import { FundCard } from "../components/FundCard";
+import { displayBalance, useFundStats } from "../fundStats";
 
 type Fund = Draft & { fund_address: string };
-type FundStats = { balance: bigint; token: string; open?: number };
 type FundOrganization = { id: string; name: string; role: string };
 type Filter = "all" | "active" | "drafts";
 
@@ -24,28 +19,6 @@ const filters: { value: Filter; label: string }[] = [
   { value: "active", label: "Active" },
   { value: "drafts", label: "Drafts" },
 ];
-
-function displayBalance(value: bigint) {
-  return money(value).replace(/\d+/, (whole) => BigInt(whole).toLocaleString("en-US"));
-}
-
-function FundBalance({ stats }: { stats: FundStats | null | undefined }) {
-  if (stats == null)
-    return (
-      <span className="muted">{stats === null ? "Balance unavailable" : "Loading balance…"}</span>
-    );
-
-  return (
-    <div className="fund-card-stats">
-      <div className="fund-balance">{displayBalance(stats.balance)}</div>
-      {stats.open !== undefined && stats.open > 0 && (
-        <span className="pill amber">
-          {stats.open} open {stats.open === 1 ? "proposal" : "proposals"}
-        </span>
-      )}
-    </div>
-  );
-}
 
 export function Home() {
   const [searchParams] = useSearchParams();
@@ -69,11 +42,11 @@ function FundWorkspace({
   const [funds, setFunds] = useState<Fund[]>([]);
   const [drafts, setDrafts] = useState<Draft[]>([]);
   const [organization, setOrganization] = useState<FundOrganization | null>(null);
-  const [stats, setStats] = useState<Partial<Record<string, FundStats | null>>>({});
   const [error, setError] = useState("");
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
   const [loading, setLoading] = useState(true);
+  const stats = useFundStats(funds);
   const search = query.trim().toLocaleLowerCase("en");
   const allFunds = [...drafts, ...funds].sort((a, b) => b.created_at.localeCompare(a.created_at));
   const visibleFunds = allFunds.filter(
@@ -123,44 +96,6 @@ function FundWorkspace({
       cancelled = true;
     };
   }, [organizationId]);
-
-  useEffect(() => {
-    let cancelled = false;
-    for (const { fund_address: address } of funds) {
-      const update = (data: FundStats | null) => {
-        if (!cancelled) setStats((previous) => ({ ...previous, [address]: data }));
-      };
-      void Promise.resolve()
-        .then(async () => {
-          const fund = getAddress(address);
-          return { fund, ...(await readFund(fund)) };
-        })
-        .then(
-          async ({ fund, balance, token, proposalCount }) => {
-            if (cancelled) return;
-            update({ balance, token });
-            try {
-              const states = await proposalStates(fund, proposalCount);
-              const shared = await isSharedFund(fund);
-              const open = states.filter(({ state }) =>
-                shared
-                  ? sharedOpenStates.includes(state)
-                  : state === ProposalState.Active ||
-                    state === ProposalState.Approved ||
-                    state === ProposalState.Queued,
-              );
-              update({ balance, token, open: open.length });
-            } catch {
-              // A failed proposal read should not hide the confirmed balance.
-            }
-          },
-          () => update(null),
-        );
-    }
-    return () => {
-      cancelled = true;
-    };
-  }, [funds]);
 
   return (
     <div className="fund-workspace">
@@ -241,31 +176,11 @@ function FundWorkspace({
           ) : visibleFunds.length ? (
             <div className="cards">
               {visibleFunds.map((fund) => (
-                <Link
-                  className={fund.theme ? "fund-card themed" : "fund-card"}
-                  data-theme={fund.theme ?? undefined}
-                  to={fund.fund_address ? "/fund/" + fund.fund_address : "/draft/" + fund.id}
+                <FundCard
+                  fund={fund}
+                  stats={fund.fund_address ? stats[fund.fund_address] : undefined}
                   key={fund.id}
-                >
-                  <FundArt seed={fund.fund_address ?? fund.id} theme={fund.theme} />
-                  <div className="workspace-card-body">
-                    <ThemePill theme={fund.theme} />
-                    <h3>{fundDisplayName(fund.name)}</h3>
-                    {fund.description && (
-                      <p className="fund-card-description">
-                        {fundDisplayDescription(fund.description)}
-                      </p>
-                    )}
-                    {fund.fund_address ? (
-                      <FundBalance stats={stats[fund.fund_address]} />
-                    ) : (
-                      <span className="pill">Draft</span>
-                    )}
-                    <div className="fund-card-footer">
-                      <MemberCount count={fund.member_count} />
-                    </div>
-                  </div>
-                </Link>
+                />
               ))}
             </div>
           ) : (
