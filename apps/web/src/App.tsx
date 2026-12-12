@@ -3,6 +3,9 @@ import { useLocation } from "react-router-dom";
 import { AuditGate } from "./AuditGate";
 import { accountWallet } from "./accountWallet";
 import { UnlockWallet } from "./components/UnlockWallet";
+import { WalletSignIn } from "./components/WalletSignIn";
+import { disconnectSigner } from "./injectedWallet.ts";
+import { restoreWalletSigner } from "./walletSession.ts";
 import { PasswordInput } from "./components/PasswordInput";
 import { BrandMark } from "./components/BrandMark";
 import { FieldError } from "./components/FieldError";
@@ -67,6 +70,7 @@ function App() {
     setError("");
     try {
       const data = await api<{ user: User | null }>("/me");
+      if (data.user) await restoreWalletSigner(data.user);
       if (current !== version.current) return;
       if (data.user) openSession(data.user);
       applied = true;
@@ -137,6 +141,7 @@ function App() {
       await api("/auth/logout", { method: "POST" });
       version.current++;
       cancelUnlock();
+      disconnectSigner();
       setSession(null);
       setError("");
     } catch {
@@ -305,6 +310,15 @@ function App() {
         >
           {mode === "login" ? "Create an account" : "Already have an account? Sign in"}
         </button>
+        {mode === "login" && (
+          <WalletSignIn
+            disabled={busy}
+            onSignedIn={(user) => {
+              cancelUnlock();
+              openSession(user);
+            }}
+          />
+        )}
       </form>
     </main>
   );
