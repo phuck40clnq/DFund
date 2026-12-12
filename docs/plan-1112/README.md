@@ -73,7 +73,7 @@ Hai mẫu chỉ là **cài đặt sẵn** trên cùng một két mới tên `Sha
 | Mã | Quyết định | Trạng thái |
 |---|---|---|
 | D1 | Xây tiếp trên `origin/demo`, không viết lại từ đầu | Đã quyết |
-| D2 | Đích 15/12 là **gần production**, chia ba tầng (§6). Đăng nhập bằng tên và mật khẩu (A2) là bắt buộc; MetaMask ở tầng 2; Google ở tầng 3. Trả gas hộ, chạy cả app trên Base Sepolia, tiền thật, mainnet: sau 15/12 | Đã quyết (sửa 8/12) |
+| D2 | Đích 15/12 là **gần production**, chia ba tầng (§6). Đăng nhập bằng tên và mật khẩu (A2) là bắt buộc; MetaMask ở tầng 2; Google ở tầng 3. Chạy cả app trên Base Sepolia (bản công khai): **trước 15/12**, theo ADR-014, nếu xong trước Mốc 5; trục trặc thì không chặn video, vì video quay trên máy local. Trả gas hộ, tiền thật, mainnet: sau 15/12 | Đã quyết (sửa 8/12; sửa 12/12 bởi người điều phối: thêm bản công khai) |
 | D3 | Tính năng nào liên quan blockchain thì phải đủ. Ví dụ: đăng nhập xong là có ngay một ví thật, xuất chìa sang MetaMask ra đúng địa chỉ đó | Đã quyết |
 | D4 | Một nền két, hai mẫu quỹ: Nhóm bạn và CLB | Đã quyết |
 | D5 | Giữ luồng CLB hiện có làm phao, không sửa đè lên nó ([§4](#4-chế-độ-phao)) | Đã quyết |
@@ -173,7 +173,7 @@ Hướng: **gần production**. Ước lượng giờ cho từng mục và danh 
 
 **Để sau 15/12** (đổi két, hoặc cần dịch vụ, khóa hay đối tác mới):
 - Đổi két, nên không kéo vào sau Mốc 2: người ủng hộ bầu ban hoặc phủ quyết khoản chi; quỹ có mục tiêu kèm hoàn tiền trên chuỗi; rút một phần mà vẫn ở lại (D13); chi cho nhiều người nhận (K7); rời quỹ chỉ hủy đề xuất mà người rời đã bỏ phiếu (O8). Vì sao chưa làm cách cuối: tiền đổi khi có người rời (4 người góp 100, khoản chi 200 thì mỗi người gánh 50; D rời mang 100 đi, khoản 200 vẫn chạy thì 3 người còn lại mỗi người gánh khoảng 67), và phải code thêm trên luồng gấp nhất (S1).
-- Cần đối tác, dịch vụ hoặc khóa mới: xác minh tổ chức (KYC); chạy cả app trên Base Sepolia (cần khóa phát tiền thử và máy chủ công khai); trả gas hộ.
+- Cần đối tác, dịch vụ hoặc khóa mới: xác minh tổ chức (KYC); trả gas hộ. Riêng chạy cả app trên Base Sepolia đã kéo lên trước 15/12 (D2, sửa 12/12).
 - Chi tiết: [01 Sản phẩm](01-product.md) §7.
 
 ---
