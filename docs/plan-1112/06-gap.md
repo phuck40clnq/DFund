@@ -129,16 +129,16 @@ Cột "Đích 15/12" trỏ tới mã luật ở [02](02-rules.md), tính năng �
 
 ---
 
-## 4. Gộp demo vào main sau 15/12
+## 4. Gộp demo vào main
 
-D10 (**đề xuất, chưa xác nhận**): gộp `demo` vào `main` **một lần, sau 15/12**, bằng merge commit. Repo hiện cho phép cả squash và rebase (F15), nên người mở PR PHẢI chọn "Create a merge commit". Cả hai thành viên đọc PR. Người merge là con người, không phải AI.
+D10 (**đã quyết** ngày 12/12/2026): gộp `demo` vào `main` **một lần, ngay sau Mốc 5**, trước khi đưa web lên mạng và quay video, bằng merge commit. Repo hiện cho phép cả squash và rebase (F15), nên người mở PR PHẢI chọn "Create a merge commit". Cả hai thành viên đọc PR. Người merge là con người, không phải AI.
 
 | Bước | Khi | Việc | Ai |
 |---|---|---|---|
 | 1 | Khi PR #3 merge | Merge PR #3 rồi đặt tag `pre-1112` lên `demo` ([07](07-plan.md) §1). Các luồng không chờ bước này: chúng tách nhánh từ đầu nhánh `docs/plan-1112` ([07](07-plan.md) §2.2). Repo chưa có tag nào (kiểm ngày 7/12). Tag là điểm quay về của luật dừng ([07](07-plan.md)) | Người giữ code demo |
 | 2 | Từ Mốc 1 tới Mốc 5 (thứ Hai 14/12) | Mỗi việc một nhánh nhỏ tách từ `demo`, gộp vào `demo` khi test qua và demo chạy trọn ([07](07-plan.md)) | Người được giao từng luồng |
-| 3 | Sau buổi demo 15/12 | Đặt tag lên đúng commit đã demo, ví dụ `demo-1512` | Người giữ code demo |
-| 4 | Sau 15/12 | Tạo nhánh từ `main`, merge `origin/demo` vào (không squash). Giải 4 xung đột đã biết (F14) cùng các xung đột mới từ Mốc 1 tới Mốc 5. Nguyên tắc: thiết kế dài hạn trong `docs/` của `main` giữ nguyên; tài liệu V1 sai (GAP-23) chuyển vào `docs/prototype/` kèm nhãn lỗi thời; `README.md`, `TODO.md` gộp tay | Người giữ thiết kế |
-| 5 | Cùng PR | Với mỗi dòng ở §2 và §3: hoặc mở việc sửa, hoặc viết ADR mới thay thế. Bắt buộc với các dòng "Trái DECIDED" (GAP-01, GAP-03, GAP-18, GAP-19, GAP-25), với GAP-24, GAP-26 và GAP-28 | Người giữ thiết kế viết; cả hai duyệt |
+| 3 | Ngay sau Mốc 5 | Chạy trọn kịch bản [08](08-demo.md) hai lần trên `demo`, rồi làm bước 4 và 6. Đặt tag `demo-1512-rc` lên commit merge trên `main` | Người điều phối |
+| 4 | Ngay sau Mốc 5 | Tạo nhánh từ `main`, merge `origin/demo` vào (không squash). Giải 4 xung đột đã biết (F14) cùng các xung đột mới từ Mốc 1 tới Mốc 5. Nguyên tắc: thiết kế dài hạn trong `docs/` của `main` giữ nguyên; tài liệu V1 sai (GAP-23) chuyển vào `docs/prototype/` kèm nhãn lỗi thời; `README.md`, `TODO.md` gộp tay | Người giữ thiết kế |
+| 5 | Sau 15/12, PR riêng vào `main` | Với mỗi dòng ở §2 và §3: hoặc mở việc sửa, hoặc viết ADR mới thay thế. Bắt buộc với các dòng "Trái DECIDED" (GAP-01, GAP-03, GAP-18, GAP-19, GAP-25), với GAP-24, GAP-26 và GAP-28 | Người giữ thiết kế viết; cả hai duyệt |
 | 6 | Cùng PR | Mở PR nháp vào `main`. Mô tả ghi: đã kiểm gì, chưa kiểm gì. Hai thành viên đọc rồi merge bằng merge commit | Cả hai |
-| 7 | Sau khi code chạy, cùng PR | **Viết ADR đưa các quyết định O1–O16 vào `docs/` trên `main`**, kèm sửa BR-, INV- liên quan (ví dụ BR-23, INV-39 theo O15; `45` theo O16). Sau bước này chỉ còn **một bộ luật**: `docs/` trên `main`. `docs/plan-1112/` chuyển thành tài liệu lưu trữ | Người giữ thiết kế viết; cả hai duyệt |
+| 7 | Sau 15/12, PR riêng vào `main` | **Viết ADR đưa các quyết định O1–O16 vào `docs/` trên `main`**, kèm sửa BR-, INV- liên quan (ví dụ BR-23, INV-39 theo O15; `45` theo O16). Sau bước này chỉ còn **một bộ luật**: `docs/` trên `main`. `docs/plan-1112/` chuyển thành tài liệu lưu trữ | Người giữ thiết kế viết; cả hai duyệt |
