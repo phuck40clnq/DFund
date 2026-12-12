@@ -27,7 +27,7 @@ try {
     FAIL_SCREENSHOT:
       process.env.FAIL_SCREENSHOT ?? resolve(screens, `shared-failure-${Date.now()}.png`),
   };
-  for (const suite of ["auth", "shared", "v2"]) {
+  for (const suite of ["auth", "shared", "v2", "metamask", "google"]) {
     console.log(`\nRunning ${suite} browser checks`);
     const child = spawn(process.execPath, [resolve(root, `apps/web/e2e/${suite}.test.mjs`)], {
       cwd: root,

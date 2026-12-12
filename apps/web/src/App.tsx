@@ -3,6 +3,9 @@ import { useLocation } from "react-router-dom";
 import { AuditGate } from "./AuditGate";
 import { accountWallet } from "./accountWallet";
 import { UnlockWallet } from "./components/UnlockWallet";
+import { SignInOptions } from "./components/SignInOptions";
+import { disconnectSigner } from "./injectedWallet.ts";
+import { restoreWalletSigner } from "./walletSession.ts";
 import { PasswordInput } from "./components/PasswordInput";
 import { BrandMark } from "./components/BrandMark";
 import { FieldError } from "./components/FieldError";
@@ -22,8 +25,8 @@ function App() {
   type UnlockRequest = { resolve: (key: Hex) => void; reject: (cause: Error) => void };
   const pendingUnlock = useRef<UnlockRequest | null>(null);
   const [unlockRequest, setUnlockRequest] = useState<UnlockRequest | null>(null);
-  const cancelUnlock = useCallback(() => {
-    pendingUnlock.current?.reject(new Error("Wallet unlock cancelled. Nothing was signed."));
+  const cancelUnlock = useCallback((reason = "Wallet unlock cancelled. Nothing was signed.") => {
+    pendingUnlock.current?.reject(new Error(reason));
     pendingUnlock.current = null;
     setUnlockRequest(null);
   }, []);
@@ -67,6 +70,7 @@ function App() {
     setError("");
     try {
       const data = await api<{ user: User | null }>("/me");
+      if (data.user) await restoreWalletSigner(data.user);
       if (current !== version.current) return;
       if (data.user) openSession(data.user);
       applied = true;
@@ -137,6 +141,7 @@ function App() {
       await api("/auth/logout", { method: "POST" });
       version.current++;
       cancelUnlock();
+      disconnectSigner();
       setSession(null);
       setError("");
     } catch {
@@ -305,6 +310,15 @@ function App() {
         >
           {mode === "login" ? "Create an account" : "Already have an account? Sign in"}
         </button>
+        <SignInOptions
+          key={`wallet-${mode}`}
+          mode={mode}
+          disabled={busy}
+          onSignedIn={(user, key) => {
+            cancelUnlock();
+            openSession(user, key);
+          }}
+        />
       </form>
     </main>
   );

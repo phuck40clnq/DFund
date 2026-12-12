@@ -471,7 +471,8 @@ export type AuditReport = {
   checks: AuditCheck[];
 };
 
-async function firstBlockWithCode(client: PublicClient, fund: Address, latest: bigint) {
+/** First block where `fund` has code: its deployment block. Falls back to 0 on nodes without old state. */
+export async function firstBlockWithCode(client: PublicClient, fund: Address, latest: bigint) {
   try {
     let low = 0n;
     let high = latest;

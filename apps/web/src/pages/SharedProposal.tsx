@@ -30,6 +30,7 @@ import {
   type SharedProposalInfo,
 } from "../sharedChain";
 import { sharedProposalSummary } from "../sharedText";
+import { paysApprover, RECIPIENT_IS_APPROVER } from "../recipientNote";
 
 // SC-08 of docs/plan-1112/05-app.md for a SharedFund proposal.
 
@@ -200,7 +201,7 @@ export function SharedProposalPage({
     proposal.recipient.toLowerCase() === me.toLowerCase();
   const recipientIsMember =
     (proposal.kind === SharedKind.Spend || proposal.kind === SharedKind.Dissolve) &&
-    fund.members.some((member) => member.toLowerCase() === proposal.recipient.toLowerCase());
+    paysApprover(proposal.recipient, fund.members);
   const requestBlocked = requestProof !== null && !requestProof.verified;
   const canVote = isMember && myVote === 0 && view.state === SharedState.Active;
   const canVeto =
@@ -222,6 +223,7 @@ export function SharedProposalPage({
       rows: [
         ["Proposal", sharedProposalSummary(proposal, nameOf)],
         ["Approvals", `${proposal.approvals} of ${value!.required} needed`],
+        ...(recipientIsMember ? ([["Note", RECIPIENT_IS_APPROVER]] as [string, string][]) : []),
       ],
       confirmLabel: approve ? "Sign and approve" : "Sign and reject",
     });
@@ -309,7 +311,7 @@ export function SharedProposalPage({
               policySentences(proposal.amount, fund.members.length, fund.threshold).map((line) => (
                 <p key={line}>{line}</p>
               ))}
-            {recipientIsMember && <Notice message="The recipient is an approving member." />}
+            {recipientIsMember && <Notice message={RECIPIENT_IS_APPROVER} />}
           </section>
           {requestProof && (
             <section className="card form-card">

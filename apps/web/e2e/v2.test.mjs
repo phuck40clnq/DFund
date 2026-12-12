@@ -2,7 +2,16 @@
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
-import { BASE, launchBrowser, waitText, clickText, field, fill, assertLayout } from "./helpers.mjs";
+import {
+  BASE,
+  launchBrowser,
+  waitText,
+  clickText,
+  expectAuditPassed,
+  field,
+  fill,
+  assertLayout,
+} from "./helpers.mjs";
 
 const shots = resolve(import.meta.dirname, "../../../.demo/screens-v2", String(Date.now()));
 mkdirSync(shots, { recursive: true });
@@ -208,8 +217,35 @@ try {
   await clickText(page, "button", "Contribute");
   await confirm(page, "Sign and contribute");
   await waitText(page, "Contributed $80");
+  // M1 (05-app §5.6): a member sets a goal; progress is read from the fund (80 of 160).
+  await clickText(page, "button", "Set goal");
+  await fill(page, "Goal amount ($)", "160");
+  await page.$eval(
+    ".goal-form input[type=date]",
+    (input, value) => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(input, value);
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    },
+    new Date(Date.now() + 7 * 86_400_000).toISOString().slice(0, 10),
+  );
+  await clickText(page, "button", "Save goal");
+  await page.waitForFunction(() =>
+    document
+      .querySelector("[role=progressbar]")
+      ?.getAttribute("aria-valuetext")
+      ?.startsWith("$80 / $160 · 50% · "),
+  );
   await layoutShots(page, "fund");
 
+  // R-79: someone who is not a member on-chain sees the goal but cannot change it.
+  await open(member.page, fundPath, "Contribution goal");
+  await member.page.waitForSelector("[role=progressbar]");
+  assert.equal(
+    await member.page.$$eval("button", (buttons) =>
+      buttons.some((button) => /^(Set|Change|Remove) goal$/.test(button.textContent.trim())),
+    ),
+    false,
+  );
   await open(member.page, fundPath + "?tab=requests", "Funding requests");
   await clickText(member.page, "button", "New request");
   await fill(member.page, "Title", "Workshop materials");
@@ -361,18 +397,10 @@ try {
     ),
     "Activity",
   );
-  // A SharedFund has no automatic verification yet. Its page shows this line in place of the
-  // verification link, and /audit shows it for the fund's address (plan 05-app SC-13, R-75).
-  const unsupported = "Automatic verification is not yet supported for this kind of fund.";
+  // A SharedFund links to its verification, and /audit runs the SharedFund checks (B6, SC-13).
   await clickText(page, ".fund-navigation button", "Overview");
-  await waitText(page, unsupported);
-  assert.equal(
-    await page.$$eval("main a", (links) =>
-      links.some((link) => link.textContent.trim() === "Run verification"),
-    ),
-    false,
-  );
-  await open(page, `/audit/${fundPath.split("/").at(-1)}`, unsupported);
+  await clickText(page, "main a", "Run verification");
+  await expectAuditPassed(page);
   await page.waitForSelector('.workspace-sidebar a[href="/audit"][aria-current="page"]');
   await layoutShots(page, "audit");
   await clickText(page, ".workspace-sidebar nav a", "Workspace");

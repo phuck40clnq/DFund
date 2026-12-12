@@ -318,7 +318,7 @@ Sửa két sau Mốc 2 làm đổi ABI. Nếu buộc phải sửa, người đi�
 
 ## 9. Việc tài liệu sau khi code chạy
 
-Sau demo, trước khi gộp `demo` vào `main` (D10), người điều phối viết **một ADR đưa các quyết định O1–O16 vào `docs/` trên `main`**, kèm sửa các BR-, INV- liên quan (ví dụ BR-23, INV-39 theo O15; `45` theo O16). Sau bước này chỉ còn **một bộ luật**: `docs/` trên `main`. Chi tiết và thứ tự: [06](06-gap.md) §4 dòng 7.
+Sau 15/12, khi `demo` đã gộp vào `main` (D10), người điều phối viết **một ADR đưa các quyết định O1–O16 vào `docs/` trên `main`**, kèm sửa các BR-, INV- liên quan (ví dụ BR-23, INV-39 theo O15; `45` theo O16). Sau bước này chỉ còn **một bộ luật**: `docs/` trên `main`. Chi tiết và thứ tự: [06](06-gap.md) §4 dòng 7.
 
 ---
 
