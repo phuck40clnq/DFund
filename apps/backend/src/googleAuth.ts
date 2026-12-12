@@ -3,7 +3,7 @@
 import { createPublicKey, verify, type JsonWebKey, type KeyObject } from "node:crypto";
 import { ClientError } from "./validation.js";
 
-export type GoogleIdentity = { sub: string; email: string };
+export type GoogleIdentity = { sub: string; email: string; nonce: string };
 type KeySet = { keys: (JsonWebKey & { kid?: string })[]; maxAgeSeconds: number };
 
 const issuers = new Set(["accounts.google.com", "https://accounts.google.com"]);
@@ -21,8 +21,10 @@ async function fetchGoogleKeys(): Promise<KeySet> {
   };
 }
 
+// An unknown `kid` refetches at most this often, so junk tokens cannot make us hammer Google.
+const REFETCH_MS = 5 * 60_000;
 let source: () => Promise<KeySet> = fetchGoogleKeys;
-let cache: { keys: Map<string, KeyObject>; expires: number } | undefined;
+let cache: { keys: Map<string, KeyObject>; expires: number; fetched: number } | undefined;
 
 /** Tests only: replace Google's key endpoint. */
 export function setGoogleKeySource(next: () => Promise<KeySet>) {
@@ -31,13 +33,15 @@ export function setGoogleKeySource(next: () => Promise<KeySet>) {
 }
 
 async function keyFor(kid: string): Promise<KeyObject | undefined> {
-  if (!cache || cache.expires <= Date.now() || !cache.keys.has(kid)) {
+  const now = Date.now();
+  const rotated = cache && !cache.keys.has(kid) && now - cache.fetched >= REFETCH_MS;
+  if (!cache || cache.expires <= now || rotated) {
     const set = await source();
     const keys = new Map<string, KeyObject>();
     for (const jwk of set.keys)
       if (jwk.kid && jwk.kty === "RSA")
         keys.set(jwk.kid, createPublicKey({ key: jwk, format: "jwk" }));
-    cache = { keys, expires: Date.now() + Math.min(set.maxAgeSeconds, 86_400) * 1000 };
+    cache = { keys, expires: now + Math.min(set.maxAgeSeconds, 86_400) * 1000, fetched: now };
   }
   return cache.keys.get(kid);
 }
@@ -45,7 +49,7 @@ async function keyFor(kid: string): Promise<KeyObject | undefined> {
 const decode = (part: string) =>
   JSON.parse(Buffer.from(part, "base64url").toString("utf8")) as Record<string, unknown>;
 
-/** Signature (RS256, Google's keys by `kid`), `iss`, `aud`, `exp` and `email_verified`; anything wrong is 401. */
+/** Signature (RS256, Google's keys by `kid`), `iss`, `aud`, `exp`, `email_verified` and a `nonce`; else 401. */
 export async function verifyGoogleIdToken(
   token: unknown,
   clientId: string,
@@ -78,8 +82,10 @@ export async function verifyGoogleIdToken(
     (claims.email_verified !== true && claims.email_verified !== "true") ||
     typeof claims.sub !== "string" ||
     !claims.sub ||
-    typeof claims.email !== "string"
+    typeof claims.email !== "string" ||
+    typeof claims.nonce !== "string" ||
+    !claims.nonce
   )
     throw failed();
-  return { sub: claims.sub, email: claims.email.toLowerCase() };
+  return { sub: claims.sub, email: claims.email.toLowerCase(), nonce: claims.nonce };
 }

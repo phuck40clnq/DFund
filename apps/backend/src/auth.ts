@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import type { FastifyInstance, FastifyRequest, FastifyReply } from "fastify";
 import { getAddress } from "viem";
-import { db, transaction } from "./db.js";
+import { db, transaction, type QueryClient } from "./db.js";
 import {
   ClientError,
   addressOf,
@@ -35,6 +35,9 @@ import { googleClientId, verifyGoogleIdToken } from "./googleAuth.js";
 
 const outdated = "The app has been updated. Reload the page.";
 const wrongCredentials = "Incorrect username or password.";
+const googleExpired = "Google sign-in expired. Please try again.";
+// A Google nonce is a challenge row of its own purpose, keyed apart from wallet addresses.
+const googleNonceKey = (nonce: string) => `google:${nonce}`;
 
 type PublicUser = {
   address: string;
@@ -104,7 +107,22 @@ export function registerAuthRoutes(app: FastifyInstance) {
     if (!google) throw new ClientError("Google sign-in is not enabled.");
     if (!allowGoogle(request.ip))
       throw new ClientError("Too many attempts. Try again in a minute.", 429);
-    return verifyGoogleIdToken(token, google);
+    const identity = await verifyGoogleIdToken(token, google);
+    // ADR-013 #9: only a nonce this server issued and nobody has spent yet (no token replay).
+    const open = await db.query(
+      "SELECT 1 FROM challenges WHERE address=$1 AND purpose='google' AND expires_at > now()",
+      [googleNonceKey(identity.nonce)],
+    );
+    if (!open.rows.length) throw new ClientError(googleExpired, 401);
+    return identity;
+  }
+  /** Spends the token's nonce once; the loser of a race gets 401. */
+  async function spendGoogleNonce(client: QueryClient, nonce: string) {
+    const spent = await client.query(
+      "DELETE FROM challenges WHERE address=$1 AND purpose='google' AND expires_at > now() RETURNING 1",
+      [googleNonceKey(nonce)],
+    );
+    if (!spent.rows.length) throw new ClientError(googleExpired, 401);
   }
   async function googleTaken(sub: string) {
     const linked = await db.query("SELECT 1 FROM google_identities WHERE sub=$1", [sub]);
@@ -112,6 +130,19 @@ export function registerAuthRoutes(app: FastifyInstance) {
       throw new ClientError("This Google account already has a DFund account.", 409);
   }
   app.get("/auth/config", async () => ({ googleClientId: google }));
+  if (google)
+    app.post("/auth/google/nonce", async (request) => {
+      if (!allowGoogle(request.ip))
+        throw new ClientError("Too many attempts. Try again in a minute.", 429);
+      const nonce = randomBytes(16).toString("hex");
+      await db.query("DELETE FROM challenges WHERE expires_at <= now()");
+      await db.query(
+        `INSERT INTO challenges(address, nonce, expires_at, purpose)
+         VALUES($1,$2,now() + interval '10 minutes','google')`,
+        [googleNonceKey(nonce), nonce],
+      );
+      return { nonce };
+    });
 
   app.post("/auth/salt", async (request) => {
     if (!allowSalt(request.ip))
@@ -154,12 +185,14 @@ export function registerAuthRoutes(app: FastifyInstance) {
              wallet_cipher,wallet_iv,wallet_tag) VALUES($1,$2,$3,$4,2,false,$5,$6,$7)`,
           [username, address.toLowerCase(), salt, authKeyHash(authKey), cipher, iv, tag],
         );
-        if (identity)
+        if (identity) {
+          await spendGoogleNonce(client, identity.nonce);
           await client.query("INSERT INTO google_identities(sub,address,email) VALUES($1,$2,$3)", [
             identity.sub,
             address.toLowerCase(),
             identity.email,
           ]);
+        }
       });
     } catch (error) {
       if (typeof error === "object" && error && "code" in error && error.code === "23505")
@@ -246,7 +279,9 @@ export function registerAuthRoutes(app: FastifyInstance) {
         [identity.sub],
       );
       const row = result.rows[0];
+      // A 404 keeps the nonce: the same token then starts the sign-up.
       if (!row) throw new ClientError("This Google account has no DFund account.", 404);
+      await spendGoogleNonce(db, identity.nonce);
       await session(request, reply, row.address, "google");
       return {
         user: userOf(row.address, row.username, row.display_name, row.key_seen_by_server ?? false),
@@ -265,17 +300,24 @@ export function registerAuthRoutes(app: FastifyInstance) {
         [address.toLowerCase()],
       );
       if (!verifyAuthKey(authKey, result.rows[0])) throw new ClientError(wrongCredentials, 401);
-      await googleTaken(identity.sub);
-      const own = await db.query("SELECT 1 FROM google_identities WHERE address=$1", [
-        address.toLowerCase(),
-      ]);
-      if (own.rows.length)
-        throw new ClientError("This account is already linked to a Google account.", 409);
-      await db.query("INSERT INTO google_identities(sub,address,email) VALUES($1,$2,$3)", [
-        identity.sub,
-        address.toLowerCase(),
-        identity.email,
-      ]);
+      // The unique keys on sub and address decide, so two links racing cannot both win.
+      try {
+        await transaction(async (client) => {
+          await spendGoogleNonce(client, identity.nonce);
+          await client.query("INSERT INTO google_identities(sub,address,email) VALUES($1,$2,$3)", [
+            identity.sub,
+            address.toLowerCase(),
+            identity.email,
+          ]);
+        });
+      } catch (error) {
+        if (typeof error === "object" && error && "code" in error && error.code === "23505")
+          throw new ClientError(
+            "This Google account or this DFund account is already linked.",
+            409,
+          );
+        throw error;
+      }
       return { ok: true, email: identity.email };
     });
   }

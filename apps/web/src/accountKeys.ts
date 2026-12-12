@@ -2,6 +2,7 @@ import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import type { Hex } from "viem";
 import { api, json, type User } from "./api";
 import { deriveKeys, newSalt, openWallet, sealWallet, type WalletBox } from "./walletCrypto";
+import { noteKeyUse } from "./pageIsolation.ts";
 
 // Browser side of docs/plan-1112/04-wallet-auth.md §3–§5. The key and the password never leave this page:
 // the server gets the signature, the salt, the locked box and the first half of the scrypt output.
@@ -14,6 +15,7 @@ export async function createAccount(
   password: string,
   googleIdToken?: string,
 ): Promise<{ user: User; key: Hex }> {
+  noteKeyUse();
   const key = generatePrivateKey();
   const account = privateKeyToAccount(key);
   const challenge = await api<{ message: string }>("/auth/challenge", {
@@ -55,6 +57,7 @@ export async function signIn(
   username: string,
   password: string,
 ): Promise<{ user: User; key: Hex }> {
+  noteKeyUse();
   const keys = await keysFor(username, password);
   const { user, wallet } = await api<{ user: User; wallet: WalletBox }>("/auth/login", {
     method: "POST",
@@ -70,6 +73,7 @@ export async function signIn(
 
 /** §5: the password again, for a session restored from its cookie. */
 export async function unlockKey(user: User, password: string): Promise<Hex> {
+  noteKeyUse();
   if (!user.username) throw new Error("This account has no password. Sign in again.");
   const keys = await keysFor(user.username, password);
   const { wallet } = await api<{ wallet: WalletBox }>("/auth/unlock", {

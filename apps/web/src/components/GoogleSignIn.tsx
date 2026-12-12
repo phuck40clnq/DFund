@@ -4,9 +4,100 @@ import type { Hex } from "viem";
 import { ApiError, type User } from "../api";
 import { createAccount } from "../accountKeys";
 import { confirmationIssue, passwordIssue, usernameIssue } from "../credentialValidation";
-import { googleClientId, renderGoogleButton, signInWithGoogle } from "../googleSignIn.ts";
+import {
+  goTo,
+  googleClientId,
+  googleStep,
+  heldGoogleToken,
+  holdGoogleToken,
+  leaveGoogleStep,
+  renderGoogleButton,
+  signInWithGoogle,
+} from "../googleSignIn.ts";
 import { PasswordInput } from "./PasswordInput";
 import { FieldError } from "./FieldError";
+
+/** Google's own button, alone in a modal, in a page load of its own (ADR-013 #8). */
+export function GoogleStepDialog({
+  title,
+  clientId,
+  back,
+  onToken,
+}: {
+  title: string;
+  clientId: string;
+  back: string;
+  onToken: (idToken: string) => Promise<void>;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const button = useRef<HTMLDivElement>(null);
+  const [error, setError] = useState("");
+  const [attempt, setAttempt] = useState(0);
+  const latest = useRef(onToken);
+  useEffect(() => {
+    latest.current = onToken;
+  });
+  useEffect(() => {
+    const element = dialog.current;
+    element?.showModal();
+    return () => element?.close();
+  }, []);
+  useEffect(() => {
+    const element = button.current;
+    if (!element) return;
+    let current = true;
+    element.replaceChildren();
+    renderGoogleButton(
+      element,
+      clientId,
+      (idToken) => {
+        setError("");
+        latest.current(idToken).catch((cause: unknown) => {
+          setError(cause instanceof Error ? cause.message : "Google sign-in failed.");
+          // Each try needs a fresh nonce.
+          setAttempt((value) => value + 1);
+        });
+      },
+      () => current,
+    ).catch((cause: unknown) =>
+      setError(cause instanceof Error ? cause.message : "Google sign-in did not load."),
+    );
+    return () => {
+      current = false;
+    };
+  }, [clientId, attempt]);
+  return createPortal(
+    <dialog
+      ref={dialog}
+      className="card modal wallet-unlock google-step"
+      aria-labelledby="google-step-title"
+      onCancel={(event) => {
+        event.preventDefault();
+        goTo(back);
+      }}
+    >
+      <div className="form-card">
+        <h2 id="google-step-title">{title}</h2>
+        <p>
+          Google only confirms who you are. This page then reloads, and your wallet password is
+          typed only after that reload.
+        </p>
+        <div ref={button} className="google-button" />
+        {error && (
+          <p className="notice error" role="alert">
+            {error}
+          </p>
+        )}
+        <div className="modal-actions">
+          <button type="button" className="secondary" onClick={() => goTo(back)}>
+            Back
+          </button>
+        </div>
+      </div>
+    </dialog>,
+    document.body,
+  );
+}
 
 /** "Continue with Google" (A7, ADR-013). Hidden unless the server has GOOGLE_CLIENT_ID. */
 export function GoogleSignIn({
@@ -16,14 +107,11 @@ export function GoogleSignIn({
   disabled?: boolean;
   onSignedIn: (user: User, key?: Hex) => void;
 }) {
-  const button = useRef<HTMLDivElement>(null);
+  const step = googleStep();
   const [clientId, setClientId] = useState<string | null>(null);
-  const [error, setError] = useState("");
-  const [signUpToken, setSignUpToken] = useState<string | null>(null);
-  const latest = useRef(onSignedIn);
-  useEffect(() => {
-    latest.current = onSignedIn;
-  });
+  const [signUpToken, setSignUpToken] = useState(() =>
+    step === "signup" ? heldGoogleToken("signup") : null,
+  );
   useEffect(() => {
     let active = true;
     void googleClientId().then((id) => {
@@ -33,44 +121,50 @@ export function GoogleSignIn({
       active = false;
     };
   }, []);
-  useEffect(() => {
-    if (!clientId || !button.current) return;
-    renderGoogleButton(button.current, clientId, (idToken) => {
-      setError("");
-      signInWithGoogle(idToken)
-        .then((user) => latest.current(user))
-        .catch((cause: unknown) => {
-          if (cause instanceof ApiError && cause.status === 404) setSignUpToken(idToken);
-          else if (cause instanceof ApiError && cause.status === 401)
-            setError("Google sign-in failed. Please try again.");
-          else setError(cause instanceof Error ? cause.message : "Google sign-in failed.");
-        });
-    }).catch((cause: unknown) =>
-      setError(cause instanceof Error ? cause.message : "Google sign-in did not load."),
-    );
-  }, [clientId]);
   if (!clientId) return null;
   return (
     <>
-      <div
-        ref={button}
-        className="google-button"
-        aria-disabled={disabled}
-        style={disabled ? { pointerEvents: "none", opacity: 0.6 } : undefined}
-      />
-      {error && (
-        <p className="notice error" role="alert">
-          {error}
-        </p>
+      <button
+        type="button"
+        className="secondary google-start"
+        disabled={disabled}
+        onClick={() => goTo("/?google=signin")}
+      >
+        Continue with Google
+      </button>
+      {step === "signin" && (
+        <GoogleStepDialog
+          title="Continue with Google"
+          clientId={clientId}
+          back="/"
+          onToken={async (idToken) => {
+            try {
+              await signInWithGoogle(idToken);
+              // The session cookie is set; a fresh page without Google's script opens it.
+              goTo("/");
+            } catch (cause) {
+              if (cause instanceof ApiError && cause.status === 404) {
+                holdGoogleToken("signup", idToken);
+                goTo("/?google=signup");
+              } else if (cause instanceof ApiError && cause.status === 401)
+                throw new Error("Google sign-in failed. Please try again.", { cause });
+              else throw cause;
+            }
+          }}
+        />
       )}
       {signUpToken &&
         createPortal(
           <GoogleSignUp
             idToken={signUpToken}
-            onCancel={() => setSignUpToken(null)}
-            onCreated={(user, key) => {
+            onCancel={() => {
+              leaveGoogleStep("/");
               setSignUpToken(null);
-              latest.current(user, key);
+            }}
+            onCreated={(user, key) => {
+              leaveGoogleStep("/");
+              setSignUpToken(null);
+              onSignedIn(user, key);
             }}
           />,
           document.body,

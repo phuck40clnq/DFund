@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { after, test } from "node:test";
+import { after, mock, test } from "node:test";
 import { createSign, generateKeyPairSync } from "node:crypto";
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -38,6 +38,7 @@ function idToken(
     email_verified: true,
     iat: Math.floor(Date.now() / 1000),
     exp: Math.floor(Date.now() / 1000) + 3600,
+    nonce: "not-issued-by-dfund",
     ...claims,
   });
   const head = encode({ alg, kid, typ: "JWT" });
@@ -88,10 +89,21 @@ const post = (url: string, payload: unknown, cookieHeader?: string, target = app
 const password = "Wallet passphrase 42!";
 const tokens: string[] = [];
 const remember = (token: string) => (tokens.push(token), token);
+/** A token carrying a one-use nonce that the server issued, like the web passes it to Google. */
+async function issued(claims: Record<string, unknown> = {}) {
+  const response = await post("/auth/google/nonce", {});
+  assert.equal(response.statusCode, 200, response.body);
+  const { nonce } = response.json() as { nonce: string };
+  assert.match(nonce, /^[0-9a-f]{32}$/);
+  return remember(idToken({ ...claims, nonce }));
+}
 
 test("ID tokens: only Google's signature, issuer, audience, lifetime and a verified email pass", async () => {
-  const valid = await verifyGoogleIdToken(idToken({ sub: "abc", email: "A@B.com" }), clientId);
-  assert.deepEqual(valid, { sub: "abc", email: "a@b.com" });
+  const valid = await verifyGoogleIdToken(
+    idToken({ sub: "abc", email: "A@B.com", nonce: "n1" }),
+    clientId,
+  );
+  assert.deepEqual(valid, { sub: "abc", email: "a@b.com", nonce: "n1" });
   assert.equal(
     (await verifyGoogleIdToken(idToken({ iss: "accounts.google.com" }), clientId)).sub.length > 0,
     true,
@@ -105,6 +117,8 @@ test("ID tokens: only Google's signature, issuer, audience, lifetime and a verif
     idToken({ exp: Math.floor(Date.now() / 1000) - 1 }),
     idToken({ email_verified: false }),
     idToken({ sub: "" }),
+    idToken({ nonce: undefined }),
+    idToken({ nonce: 7 }),
     "not.a.token",
     "a.b",
   ];
@@ -121,6 +135,41 @@ test("ID tokens: only Google's signature, issuer, audience, lifetime and a verif
   });
 });
 
+test("unknown key IDs refetch Google's keys at most once per 5 minutes", async () => {
+  const rotated = generateKeyPairSync("rsa", { modulusLength: 2048 });
+  const rotatedJwk = {
+    ...rotated.publicKey.export({ format: "jwk" }),
+    kid: "rotated",
+    alg: "RS256",
+  };
+  let fetches = 0;
+  let published = [jwk];
+  setGoogleKeySource(async () => (fetches++, { keys: published, maxAgeSeconds: 3600 }));
+  mock.timers.enable({ apis: ["Date"], now: Date.now() });
+  try {
+    await verifyGoogleIdToken(idToken(), clientId);
+    assert.equal(fetches, 1);
+    published = [jwk, rotatedJwk];
+    for (let i = 0; i < 5; i++)
+      await assert.rejects(
+        verifyGoogleIdToken(idToken({}, { kid: "rotated", key: rotated.privateKey }), clientId),
+        { statusCode: 401 },
+      );
+    assert.equal(fetches, 1, "a flood of unknown kids does not hit Google");
+    mock.timers.tick(5 * 60_000 + 1);
+    const accepted = idToken({}, { kid: "rotated", key: rotated.privateKey });
+    assert.ok((await verifyGoogleIdToken(accepted, clientId)).sub, "a rotated key is picked up");
+    assert.equal(fetches, 2);
+    await assert.rejects(verifyGoogleIdToken(idToken({}, { kid: "nope" }), clientId), {
+      statusCode: 401,
+    });
+    assert.equal(fetches, 2);
+  } finally {
+    mock.timers.reset();
+    setGoogleKeySource(async () => ({ keys: [jwk], maxAgeSeconds: 3600 }));
+  }
+});
+
 test("without GOOGLE_CLIENT_ID every Google route is off and the button stays hidden", async () => {
   assert.deepEqual((await disabled.inject({ url: "/auth/config" })).json(), {
     googleClientId: null,
@@ -133,6 +182,7 @@ test("without GOOGLE_CLIENT_ID every Google route is off and the button stays hi
     (await post("/auth/google/link", { idToken: idToken() }, undefined, disabled)).statusCode,
     404,
   );
+  assert.equal((await post("/auth/google/nonce", {}, undefined, disabled)).statusCode, 404);
   const { body } = await registrationBody(disabled, "no_google", password);
   assert.ok(body);
   const result = await post(
@@ -148,12 +198,19 @@ test("without GOOGLE_CLIENT_ID every Google route is off and the button stays hi
 });
 
 test("an unlinked Google account cannot sign in; a bad token creates nothing", async () => {
-  const unknown = await post("/auth/google", { idToken: idToken() });
+  const unknown = await post("/auth/google", { idToken: await issued() });
   assert.equal(unknown.statusCode, 404);
   assert.equal(unknown.json().error, "This Google account has no DFund account.");
   assert.equal(unknown.cookies.length, 0);
-  assert.equal((await post("/auth/google", { idToken: idToken({ aud: "x" }) })).statusCode, 401);
+  assert.equal(
+    (await post("/auth/google", { idToken: await issued({ aud: "x" }) })).statusCode,
+    401,
+  );
   assert.equal((await post("/auth/google", {})).statusCode, 400);
+  // A valid Google token whose nonce DFund never issued (or already spent) is refused.
+  const foreign = await post("/auth/google", { idToken: idToken() });
+  assert.equal(foreign.statusCode, 401);
+  assert.equal(foreign.json().error, "Google sign-in expired. Please try again.");
 
   const { body } = await registrationBody(app, "bad_google", password);
   assert.ok(body);
@@ -162,6 +219,8 @@ test("an unlinked Google account cannot sign in; a bad token creates nothing", a
     googleIdToken: idToken({}, { key: other.privateKey }),
   });
   assert.equal(refused.statusCode, 401);
+  const notIssued = await post("/auth/register", { ...body, googleIdToken: idToken() });
+  assert.equal(notIssued.statusCode, 401);
   assert.equal(
     (await db.query("SELECT 1 FROM password_accounts WHERE username='bad_google'")).rows.length,
     0,
@@ -171,7 +230,9 @@ test("an unlinked Google account cannot sign in; a bad token creates nothing", a
 });
 
 test("sign-up with Google links the account; Google sign-in opens a session but never the box", async () => {
-  const token = remember(idToken({ sub: "sub-alice", email: "alice@example.com" }));
+  const token = await issued({ sub: "sub-alice", email: "alice@example.com" });
+  // The first sign-in finds no account; that 404 leaves the token usable for the sign-up.
+  assert.equal((await post("/auth/google", { idToken: token })).statusCode, 404);
   const { body } = await registrationBody(app, "g_alice", password);
   assert.ok(body);
   const created = await post("/auth/register", { ...body, googleIdToken: token });
@@ -183,8 +244,17 @@ test("sign-up with Google links the account; Google sign-in opens a session but 
     [{ sub: "sub-alice", address: user.address.toLowerCase(), email: "alice@example.com" }],
   );
 
-  const signedIn = await post("/auth/google", { idToken: remember(idToken({ sub: "sub-alice" })) });
+  assert.equal(
+    (await post("/auth/google", { idToken: token })).statusCode,
+    401,
+    "the sign-up spent its nonce",
+  );
+  const signInToken = await issued({ sub: "sub-alice" });
+  const signedIn = await post("/auth/google", { idToken: signInToken });
   assert.equal(signedIn.statusCode, 200, signedIn.body);
+  const replayed = await post("/auth/google", { idToken: signInToken });
+  assert.equal(replayed.statusCode, 401, "a stolen ID token cannot be replayed");
+  assert.equal(replayed.cookies.length, 0);
   assert.deepEqual(signedIn.json(), {
     user: {
       address: user.address,
@@ -226,7 +296,7 @@ test("sign-up with Google links the account; Google sign-in opens a session but 
   assert.ok(second.body);
   const duplicate = await post("/auth/register", {
     ...second.body,
-    googleIdToken: idToken({ sub: "sub-alice" }),
+    googleIdToken: await issued({ sub: "sub-alice" }),
   });
   assert.equal(duplicate.statusCode, 409);
   assert.equal(duplicate.json().error, "This Google account already has a DFund account.");
@@ -239,32 +309,52 @@ test("sign-up with Google links the account; Google sign-in opens a session but 
 test("a password account links Google only with its session and its password", async () => {
   const bob = await registerInBrowser(app, "g_bob", password);
   const { authKey } = await authKeyFor(app, "g_bob", password);
-  const token = () => remember(idToken({ sub: "sub-bob", email: "bob@example.com" }));
-  assert.equal((await post("/auth/google/link", { idToken: token(), authKey })).statusCode, 401);
+  const token = () => issued({ sub: "sub-bob", email: "bob@example.com" });
+  assert.equal(
+    (await post("/auth/google/link", { idToken: await token(), authKey })).statusCode,
+    401,
+  );
   const wrong = await authKeyFor(app, "g_bob", "Wrong passphrase 1");
   assert.equal(
-    (await post("/auth/google/link", { idToken: token(), authKey: wrong.authKey }, bob.cookie))
-      .statusCode,
+    (
+      await post(
+        "/auth/google/link",
+        { idToken: await token(), authKey: wrong.authKey },
+        bob.cookie,
+      )
+    ).statusCode,
     401,
   );
   assert.equal(
     (await db.query("SELECT 1 FROM google_identities WHERE sub='sub-bob'")).rows.length,
     0,
   );
-  const linked = await post("/auth/google/link", { idToken: token(), authKey }, bob.cookie);
+  assert.equal(
+    (await post("/auth/google/link", { idToken: idToken({ sub: "sub-bob" }), authKey }, bob.cookie))
+      .statusCode,
+    401,
+    "a nonce DFund never issued",
+  );
+  const linkToken = await token();
+  const linked = await post("/auth/google/link", { idToken: linkToken, authKey }, bob.cookie);
   assert.equal(linked.statusCode, 200, linked.body);
-  const signedIn = await post("/auth/google", { idToken: token() });
+  assert.equal(
+    (await post("/auth/google/link", { idToken: linkToken, authKey }, bob.cookie)).statusCode,
+    401,
+    "the link token works once",
+  );
+  const signedIn = await post("/auth/google", { idToken: await token() });
   assert.equal(signedIn.json().user.address, bob.address, "the wallet address does not change");
   // Already linked: to this account, or another Google account to it.
   assert.equal(
-    (await post("/auth/google/link", { idToken: token(), authKey }, bob.cookie)).statusCode,
+    (await post("/auth/google/link", { idToken: await token(), authKey }, bob.cookie)).statusCode,
     409,
   );
   assert.equal(
     (
       await post(
         "/auth/google/link",
-        { idToken: idToken({ sub: "sub-bob-2" }), authKey },
+        { idToken: await issued({ sub: "sub-bob-2" }), authKey },
         bob.cookie,
       )
     ).statusCode,
@@ -273,10 +363,41 @@ test("a password account links Google only with its session and its password", a
   const carol = await registerInBrowser(app, "g_carol", password);
   const carolKey = await authKeyFor(app, "g_carol", password);
   assert.equal(
-    (await post("/auth/google/link", { idToken: token(), authKey: carolKey.authKey }, carol.cookie))
-      .statusCode,
+    (
+      await post(
+        "/auth/google/link",
+        { idToken: await token(), authKey: carolKey.authKey },
+        carol.cookie,
+      )
+    ).statusCode,
     409,
   );
+});
+
+test("two accounts linking one Google account at once: one wins, the other gets 409, never 500", async () => {
+  const people = await Promise.all(
+    [1, 2, 3, 4].map(async (n) => {
+      const account = await registerInBrowser(app, `g_race_${n}`, password);
+      const { authKey } = await authKeyFor(app, `g_race_${n}`, password);
+      return { ...account, authKey, idToken: await issued({ sub: "sub-race" }) };
+    }),
+  );
+  const results = await Promise.all(
+    people.map((person) =>
+      post(
+        "/auth/google/link",
+        { idToken: person.idToken, authKey: person.authKey },
+        person.cookie,
+      ),
+    ),
+  );
+  assert.deepEqual(
+    results.map((result) => result.statusCode).sort(),
+    [200, 409, 409, 409],
+    results.map((result) => result.body).join("\n"),
+  );
+  for (const result of results.filter((r) => r.statusCode === 409))
+    assert.match(result.json().error, /already/);
 });
 
 test("no ID token ever reaches the log", () => {
