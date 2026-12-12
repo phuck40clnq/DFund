@@ -144,13 +144,26 @@ export function registerWalletAuth(app: FastifyInstance, openSession: Session) {
       await openSession(request, reply, address, "test-wallet");
       return { address, displayName };
     }
-    const user = await db.query<{ display_name: string }>(
-      "SELECT display_name FROM users WHERE address = $1",
+    const user = await db.query<{
+      display_name: string;
+      username: string | null;
+      key_seen_by_server: boolean | null;
+    }>(
+      `SELECT u.display_name, p.username, p.key_seen_by_server
+         FROM users u LEFT JOIN password_accounts p ON p.address = u.address WHERE u.address = $1`,
       [address.toLowerCase()],
     );
-    if (!user.rows[0]) throw new ClientError("This wallet has no DFund account.", 404);
+    const account = user.rows[0];
+    if (!account) throw new ClientError("This wallet has no DFund account.", 404);
     await openSession(request, reply, address, "wallet");
-    return { address: getAddress(address), displayName: user.rows[0].display_name };
+    return {
+      user: {
+        address: getAddress(address),
+        username: account.username,
+        displayName: account.display_name,
+        keySeenByServer: account.key_seen_by_server ?? false,
+      },
+    };
   });
 }
 

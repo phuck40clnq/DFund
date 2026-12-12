@@ -306,6 +306,13 @@ test("wallet sign-in (A3): a viem account signs a login challenge and gets a ses
   });
   const signed = await post("/auth/verify", { address: user.address, signature });
   assert.equal(signed.statusCode, 200, signed.body);
+  // Same `user` shape as /auth/login and /me (§10), so the web opens the session the same way.
+  assert.deepEqual(signed.json().user, {
+    address: user.address,
+    username: "wallet_user",
+    displayName: "wallet_user",
+    keySeenByServer: false,
+  });
   const session = signed.cookies[0];
   assert.ok(session);
   const me = await app.inject({
