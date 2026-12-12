@@ -305,9 +305,14 @@ try {
   await clickText(page, ".attention-bar a", "Open →");
   await waitText(page, "Votes");
   assert.equal(new URL(page.url()).pathname, proposalPath);
+  // A confirmation opened during the route fade must still cover the sidebar.
+  await page.evaluate(() => {
+    document.querySelector("main.page").animate([{ opacity: 0.36 }, { opacity: 1 }], 60000);
+  });
   await clickText(page, "button", "Approve");
   // The page was reloaded above, so the wallet asks for the password again.
   await confirm(page, "Sign and approve", true);
+  await page.evaluate(() => document.getAnimations().forEach((animation) => animation.cancel()));
   await waitText(page, "Your approval was recorded.");
   await open(approver.page, proposalPath, "Votes");
   await clickText(approver.page, "button", "Approve");
