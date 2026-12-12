@@ -1,6 +1,7 @@
 // MetaMask flows (04-wallet-auth.md §7.3, §8) with a stand-in extension. Adds data; never resets it.
 import assert from "node:assert/strict";
-import { BASE, launchBrowser, waitText, clickText, fill } from "./helpers.mjs";
+import { generatePrivateKey } from "viem/accounts";
+import { BASE, launchBrowser, waitText, clickText, fill, clearInput } from "./helpers.mjs";
 import { installExtension, mockExtension } from "./wallet-extension.mjs";
 
 const browser = await launchBrowser();
@@ -17,6 +18,11 @@ async function register(page, username) {
   await page.type("#confirmation", password);
   await clickText(page, "button", "Create account");
   await waitText(page, "Workspace");
+}
+async function contribute(page, amount) {
+  await fill(page, "Contribution ($)", String(amount));
+  await clickText(page, "button", "Contribute");
+  await clickText(page, ".modal button", "Sign and contribute");
 }
 async function signOut(page) {
   await page.click(".account-menu > summary");
@@ -121,19 +127,70 @@ try {
     );
     return label && label.nextElementSibling?.textContent.trim() !== "$0";
   });
-  await fill(page, "Contribution ($)", "10");
-  await clickText(page, "button", "Contribute");
-  await clickText(page, ".modal button", "Sign and contribute");
-  await waitText(page, "Contributed $10");
+  await contribute(page, 10);
+  await waitText(page, "Contributed $10.");
   await noUnlockPrompt(page);
   assert.ok(extension.sent.length >= 2);
 
   // Signing out forgets the extension; the next sign-in starts from the form again.
+  const fundUrl = page.url();
   await signOut(page);
   assert.equal(await page.evaluate(() => localStorage.getItem("dfund.signer")), null);
+
+  // A5: a password session connects MetaMask from the Account page; only the matching account.
+  await clearInput(await page.$("#username"));
+  await page.type("#username", owner);
+  await page.type("#password", password);
+  await clickText(page, "form button.primary", "Sign in");
+  await waitText(page, "Workspace");
+  await page.click(".account-menu > summary");
+  await page.click('.account-menu-panel a[href="/account"]');
+  await waitText(page, "This browser signs with your password-protected key.");
+  extension.use(generatePrivateKey());
+  await clickText(page, "button", "Connect MetaMask");
+  await waitText(page, "This MetaMask account is not this DFund account's wallet.");
+  extension.use(key);
+  await clickText(page, "button", "Connect MetaMask");
+  await waitText(page, "MetaMask signs for this account.");
+  let sent = extension.sent.length;
+  await page.goto(fundUrl);
+  await waitText(page, "Fund balance");
+  await contribute(page, 5);
+  await waitText(page, "Contributed $5.");
+  await noUnlockPrompt(page);
+  assert.ok(extension.sent.length > sent, "MetaMask signed the contribution");
+
+  // Back to the password key: MetaMask no longer signs.
+  await page.goto(new URL("/account", BASE).href);
+  await clickText(page, "button", "Stop using MetaMask");
+  await waitText(page, "This browser signs with your password-protected key.");
+  sent = extension.sent.length;
+  await page.goto(fundUrl);
+  await waitText(page, "Fund balance");
+  await contribute(page, 6);
+  await page.waitForSelector("#unlock-password");
+  await page.type("#unlock-password", password);
+  await clickText(page, ".modal button", "Unlock");
+  await waitText(page, "Contributed $6.");
+  assert.equal(extension.sent.length, sent, "the in-tab key signed, not MetaMask");
+
+  // From the password prompt, switch to MetaMask; the retry signs there.
+  await page.reload();
+  await waitText(page, "Fund balance");
+  await contribute(page, 7);
+  await page.waitForSelector("#unlock-password");
+  await clickText(page, ".modal button", "Use MetaMask instead");
+  await waitText(page, "MetaMask is connected. Press the button again to sign with MetaMask.");
+  await noUnlockPrompt(page);
+  await clickText(page, "button", "Contribute");
+  await clickText(page, ".modal button", "Sign and contribute");
+  await waitText(page, "Contributed $7.");
+  await noUnlockPrompt(page);
+  assert.ok(extension.sent.length > sent, "MetaMask signed after the switch");
+  await signOut(page);
   assert.deepEqual(errors, []);
   console.log(
-    "PASS: MetaMask sign-in refuses unknown and declined accounts, signs in an exported key, adds the local network, signs activation and a contribution without a password, reconnects after reload without a prompt, and forgets the extension on sign-out.",
+    "PASS: MetaMask sign-in refuses unknown and declined accounts, signs in an exported key, adds the local network, signs activation and a contribution without a password, reconnects after reload without a prompt, and forgets the extension on sign-out. A5: connects MetaMask to a password session only for the matching account, signs with it, stops using it, and switches to it from the password prompt.",
   );
 } finally {
   await browser.close();
