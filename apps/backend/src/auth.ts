@@ -12,6 +12,7 @@ import {
   requireAddress,
   hash,
   hexOf,
+  textOf,
 } from "./helpers.js";
 import {
   authKeyHash,
@@ -21,7 +22,11 @@ import {
   verifyAuthKey,
   type StoredAccount,
 } from "./passwords.js";
-import { consumeRegisterChallenge, registerWalletAuth } from "./testWalletAuth.js";
+import {
+  consumeRegisterChallenge,
+  consumeWalletRegisterChallenge,
+  registerWalletAuth,
+} from "./testWalletAuth.js";
 import { publicClient } from "./chain.js";
 
 // Accounts per docs/plan-1112/04-wallet-auth.md (A2): the browser creates, locks and opens the key. The
@@ -137,6 +142,29 @@ export function registerAuthRoutes(app: FastifyInstance) {
     }
     await session(request, reply, address);
     return { user: userOf(address, username, username, false) };
+  });
+
+  // A6 (O12): an account with no password; MetaMask keeps the key and signs everything.
+  app.post("/auth/register-wallet", async (request, reply) => {
+    limit(request);
+    const body = bodyOf(request);
+    rejectOldClient(body);
+    const address = addressOf(body.address);
+    const displayName = textOf(body.displayName, 2, 60, "Display name");
+    const signature = hexOf(body.signature, 65, "Signature");
+    await consumeWalletRegisterChallenge(address, signature);
+    try {
+      await db.query("INSERT INTO users(address,display_name) VALUES($1,$2)", [
+        address.toLowerCase(),
+        displayName,
+      ]);
+    } catch (error) {
+      if (typeof error === "object" && error && "code" in error && error.code === "23505")
+        throw new ClientError("This wallet already has a DFund account.", 409);
+      throw error;
+    }
+    await session(request, reply, address, "wallet");
+    return { user: userOf(address, null, displayName, false) };
   });
 
   app.post("/auth/login", async (request, reply) => {

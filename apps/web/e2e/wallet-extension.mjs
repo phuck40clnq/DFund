@@ -13,6 +13,7 @@ export function mockExtension(key = generatePrivateKey()) {
     chainId: 1,
     known: new Set([1]),
     reject: false,
+    locked: false,
     added: null,
     calls: [],
     sent: [],
@@ -28,8 +29,10 @@ export function mockExtension(key = generatePrivateKey()) {
     wallet.calls.push(method);
     switch (method) {
       case "eth_requestAccounts":
-      case "eth_accounts":
+        wallet.locked = false;
         return [wallet.account.address];
+      case "eth_accounts":
+        return wallet.locked ? [] : [wallet.account.address];
       case "eth_chainId":
         return `0x${wallet.chainId.toString(16)}`;
       case "wallet_switchEthereumChain": {

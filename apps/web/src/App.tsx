@@ -310,15 +310,15 @@ function App() {
         >
           {mode === "login" ? "Create an account" : "Already have an account? Sign in"}
         </button>
-        {mode === "login" && (
-          <WalletSignIn
-            disabled={busy}
-            onSignedIn={(user) => {
-              cancelUnlock();
-              openSession(user);
-            }}
-          />
-        )}
+        <WalletSignIn
+          key={`wallet-${mode}`}
+          mode={mode}
+          disabled={busy}
+          onSignedIn={(user) => {
+            cancelUnlock();
+            openSession(user);
+          }}
+        />
       </form>
     </main>
   );
