@@ -25,8 +25,8 @@ function App() {
   type UnlockRequest = { resolve: (key: Hex) => void; reject: (cause: Error) => void };
   const pendingUnlock = useRef<UnlockRequest | null>(null);
   const [unlockRequest, setUnlockRequest] = useState<UnlockRequest | null>(null);
-  const cancelUnlock = useCallback(() => {
-    pendingUnlock.current?.reject(new Error("Wallet unlock cancelled. Nothing was signed."));
+  const cancelUnlock = useCallback((reason = "Wallet unlock cancelled. Nothing was signed.") => {
+    pendingUnlock.current?.reject(new Error(reason));
     pendingUnlock.current = null;
     setUnlockRequest(null);
   }, []);

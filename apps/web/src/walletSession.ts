@@ -2,6 +2,7 @@ import { api, json, ApiError, type User } from "./api";
 import { chain, explorer } from "./chain";
 import {
   connectSigner,
+  ensureChain,
   injectedProvider,
   injectedWallet,
   requestAccount,
@@ -59,6 +60,15 @@ export async function signInWithWallet(provider: Eip1193Provider): Promise<User>
   });
   connectSigner(wallet);
   return user;
+}
+
+/** A5: lets MetaMask sign for the signed-in account; refuses any other MetaMask account (§8.1). */
+export async function connectExistingWallet(user: User) {
+  const provider = injectedProvider();
+  if (!provider) throw new Error("MetaMask was not found in this browser.");
+  const address = await requestAccount(provider, user.address);
+  await ensureChain(provider, target);
+  connectSigner(injectedWallet(provider, address, target));
 }
 
 export const restoreWalletSigner = (user: User) =>

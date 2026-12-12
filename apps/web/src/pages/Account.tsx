@@ -3,6 +3,7 @@ import { getAddress } from "viem";
 import type { User } from "../api";
 import { AddressDetails, Notice } from "../ui";
 import { ExportKey } from "../components/ExportKey";
+import { ConnectWallet } from "../components/ConnectWallet";
 
 // SC-10 of docs/plan-1112/05-app.md: wallet address, names, the R-66 label and key export (A4).
 export function AccountPage({ user }: { user: User }) {
@@ -24,6 +25,7 @@ export function AccountPage({ user }: { user: User }) {
           <Notice message="The server has seen this account's key. Create a new account for real use." />
         )}
       </section>
+      <ConnectWallet user={user} />
       {user.username && (
         <section className="card form-card">
           <h2>Export private key</h2>
