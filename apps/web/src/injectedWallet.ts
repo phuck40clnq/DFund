@@ -1,4 +1,5 @@
 import { getAddress, stringToHex, type Address } from "viem";
+import { parseSiweMessage } from "viem/siwe";
 import type { EvmWallet } from "./chain";
 
 // A browser wallet extension such as MetaMask, through its EIP-1193 provider (04-wallet-auth.md §7.3, §8).
@@ -47,6 +48,28 @@ export async function requestAccount(
   if (expected && selected.toLowerCase() !== expected.toLowerCase())
     throw new Error(walletMismatch);
   return getAddress(selected);
+}
+
+/** Verify-before-sign for a server challenge (EIP-4361): this site, this chain, this wallet, still valid. */
+export function checkChallenge(
+  message: string,
+  expected: { address: string; domain: string; chainId: number },
+) {
+  const fields = parseSiweMessage(message);
+  let uriHost: string | undefined;
+  try {
+    uriHost = fields.uri ? new URL(fields.uri).host : undefined;
+  } catch {
+    uriHost = undefined;
+  }
+  if (fields.domain !== expected.domain || uriHost !== expected.domain)
+    throw new Error("This sign-in message is for another site. Nothing was signed.");
+  if (fields.chainId !== expected.chainId)
+    throw new Error("This sign-in message is for another network. Nothing was signed.");
+  if (fields.address?.toLowerCase() !== expected.address.toLowerCase())
+    throw new Error(walletMismatch);
+  if (!fields.expirationTime || fields.expirationTime.getTime() <= Date.now())
+    throw new Error("Verification expired. Please try again.");
 }
 
 /** Puts the extension on the app's chain, adding the network if it does not know it (§8.1 step 3). */

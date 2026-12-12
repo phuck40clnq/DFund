@@ -131,16 +131,9 @@ export function registerWalletAuth(app: FastifyInstance, openSession: Session) {
     const body = bodyOf(request);
     const address = addressOf(body.address);
     const signature = hexOf(body.signature, 65, "Signature");
-    const challenge = await db.query<{ nonce: string; purpose: string; message: string | null }>(
-      `DELETE FROM challenges WHERE address = $1 AND expires_at > now() AND purpose = ANY($2)
-       RETURNING nonce, purpose, message`,
-      [address.toLowerCase(), test ? ["test-wallet", "login"] : ["login"]],
-    );
-    const row = challenge.rows[0];
-    if (!row) throw new ClientError(expired);
+    const row = await openChallenge(address, test ? ["test-wallet", "login"] : ["login"]);
     const message = row.purpose === "login" ? (row.message ?? "") : testMessage(address, row.nonce);
-    if (!(await verifyMessage({ address, message, signature })))
-      throw new ClientError("Invalid signature", 401);
+    await spendSigned(address, row, message, signature);
 
     if (row.purpose === "test-wallet") {
       const displayName = textOf(body.displayName, 2, 60, "Display name");
@@ -179,30 +172,55 @@ export function registerWalletAuth(app: FastifyInstance, openSession: Session) {
   });
 }
 
-/** Consumes a MetaMask-only registration challenge (A6) and checks the wallet signed it. */
-export async function consumeWalletRegisterChallenge(address: Address, signature: `0x${string}`) {
-  const challenge = await db.query<{ message: string | null }>(
-    "DELETE FROM challenges WHERE address = $1 AND purpose = 'wallet-register' AND expires_at > now() RETURNING message",
-    [address.toLowerCase()],
+type Challenge = {
+  nonce: string;
+  purpose: string;
+  message: string | null;
+  username: string | null;
+};
+
+/** The open challenge for `address`; reading it spends nothing. */
+async function openChallenge(address: string, purposes: string[]): Promise<Challenge> {
+  const challenge = await db.query<Challenge>(
+    `SELECT nonce, purpose, message, username FROM challenges
+      WHERE address = $1 AND expires_at > now() AND purpose = ANY($2)`,
+    [address.toLowerCase(), purposes],
   );
-  const message = challenge.rows[0]?.message;
-  if (!message) throw new ClientError(expired);
-  if (!(await verifyMessage({ address, message, signature })))
-    throw new ClientError("Invalid signature", 401);
+  const row = challenge.rows[0];
+  if (!row) throw new ClientError(expired);
+  return row;
 }
 
-/** Consumes a registration challenge for `address` and checks it was issued for `username` (§3 step 9.4–9.5). */
+/** Checks the signature first, so a junk one never burns the owner's challenge; then spends it exactly once. */
+async function spendSigned(
+  address: Address,
+  row: Challenge,
+  message: string,
+  signature: `0x${string}`,
+) {
+  if (!message || !(await verifyMessage({ address, message, signature })))
+    throw new ClientError("Invalid signature", 401);
+  const spent = await db.query(
+    `DELETE FROM challenges WHERE address = $1 AND nonce = $2 AND purpose = $3 AND expires_at > now()
+     RETURNING 1`,
+    [address.toLowerCase(), row.nonce, row.purpose],
+  );
+  if (!spent.rows.length) throw new ClientError(expired);
+}
+
+/** Spends a MetaMask-only registration challenge (A6) once the wallet's signature checks out. */
+export async function consumeWalletRegisterChallenge(address: Address, signature: `0x${string}`) {
+  const row = await openChallenge(address, ["wallet-register"]);
+  await spendSigned(address, row, row.message ?? "", signature);
+}
+
+/** Spends a registration challenge issued for `username` once the signature checks out (§3 step 9.4–9.5). */
 export async function consumeRegisterChallenge(
   address: Address,
   username: string,
   signature: `0x${string}`,
 ) {
-  const challenge = await db.query<{ message: string | null; username: string | null }>(
-    "DELETE FROM challenges WHERE address = $1 AND purpose = 'register' AND expires_at > now() RETURNING message, username",
-    [address.toLowerCase()],
-  );
-  const row = challenge.rows[0];
-  if (!row?.message || row.username !== username) throw new ClientError(expired);
-  if (!(await verifyMessage({ address, message: row.message, signature })))
-    throw new ClientError("Invalid signature", 401);
+  const row = await openChallenge(address, ["register"]);
+  if (!row.message || row.username !== username) throw new ClientError(expired);
+  await spendSigned(address, row, row.message, signature);
 }
