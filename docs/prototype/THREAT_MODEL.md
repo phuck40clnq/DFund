@@ -1,5 +1,7 @@
 # DFund — mô hình đe dọa
 
+> **Lỗi thời (ghi khi gộp `demo` vào `main`, 13/12/2026).** Tài liệu này có câu không còn đúng với code hiện tại ([06 Bảng chỗ lệch](../plan-1112/06-gap.md) F22, GAP-23). Giữ lại để tra cứu; KHÔNG dùng để trình bày. Luật và kịch bản hiện hành tới 15/12/2026: [docs/plan-1112/](../plan-1112/README.md). Thiết kế dài hạn: [bộ thiết kế](../README.md).
+
 Tài liệu này trả lời câu hỏi: _ai có thể làm gì sai với một quỹ DFund, và cái gì ngăn họ?_ Chi tiết kỹ thuật của contract nằm ở [contracts/SECURITY_REVIEW.md](../../contracts/SECURITY_REVIEW.md).
 
 ## Tài sản cần bảo vệ

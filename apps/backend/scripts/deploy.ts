@@ -1,71 +1,73 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { resolve } from "node:path";
-import { createPublicClient, createWalletClient, http, type Abi, type Hex } from "viem";
-import { privateKeyToAccount } from "viem/accounts";
+import { mkdirSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { createPublicClient, createWalletClient, http, type Address } from "viem";
 import { baseSepolia } from "viem/chains";
+import {
+  DEPLOY_GAS_BUDGET,
+  chainProblem,
+  checkDeploymentNetwork,
+  deploymentAccount,
+  loadDeploymentEnv,
+  runCli,
+} from "./deploy-config.js";
+import {
+  checkRoles,
+  deployAll,
+  explorerAddress,
+  readArtifacts,
+  readManifest,
+  writeManifest,
+} from "./base-sepolia.js";
 
-const root = resolve(import.meta.dirname, "../../..");
-const walletFile = resolve(root, ".env.deployer");
-const output = resolve(root, "deployments/base-sepolia.json");
-if (!existsSync(walletFile)) throw new Error("Run scripts/create-deployer.ts first");
-if (existsSync(output))
-  throw new Error("Deployment record already exists; refusing to redeploy automatically");
-process.loadEnvFile(walletFile);
-const privateKey = process.env.DEPLOYER_PRIVATE_KEY;
-if (!privateKey || !/^0x[0-9a-fA-F]{64}$/.test(privateKey))
-  throw new Error("Invalid deployer private key");
-const account = privateKeyToAccount(privateKey as Hex);
-const rpc = process.env.RPC_URL ?? "https://sepolia.base.org";
-const transport = http(rpc);
-const publicClient = createPublicClient({ chain: baseSepolia, transport });
-const walletClient = createWalletClient({ chain: baseSepolia, transport, account });
-const balance = await publicClient.getBalance({ address: account.address });
-if (balance === 0n)
-  throw new Error(`Deployer ${account.address} needs Base Sepolia test ETH from a faucet`);
-
-type Artifact = { abi: Abi; bytecode: { object: Hex } };
-const artifact = (name: string) =>
-  JSON.parse(
-    readFileSync(resolve(root, `contracts/out/${name}.sol/${name}.json`), "utf8"),
-  ) as Artifact;
-const tokenArtifact = artifact("TestUSD");
-const factoryArtifact = artifact("FundFactory");
-
-const tokenHash = await walletClient.deployContract({
-  abi: tokenArtifact.abi,
-  bytecode: tokenArtifact.bytecode.object,
-});
-const tokenReceipt = await publicClient.waitForTransactionReceipt({ hash: tokenHash });
-if (tokenReceipt.status !== "success" || !tokenReceipt.contractAddress)
-  throw new Error("TestUSD deployment failed");
-const tokenAddress = tokenReceipt.contractAddress;
-console.log(`TestUSD deployed: ${tokenAddress}`);
-
-const factoryHash = await walletClient.deployContract({
-  abi: factoryArtifact.abi,
-  bytecode: factoryArtifact.bytecode.object,
-  args: [tokenAddress],
-});
-const factoryReceipt = await publicClient.waitForTransactionReceipt({ hash: factoryHash });
-if (factoryReceipt.status !== "success" || !factoryReceipt.contractAddress)
-  throw new Error("FundFactory deployment failed");
-
-mkdirSync(resolve(root, "deployments"), { recursive: true });
-writeFileSync(
-  output,
-  JSON.stringify(
-    {
-      chainId: baseSepolia.id,
-      deployer: account.address,
-      tokenAddress,
-      factoryAddress: factoryReceipt.contractAddress,
-      tokenHash,
-      factoryHash,
+// B1: tUSD + TreasuryFactory + SharedFundFactory + one sample fund on Base Sepolia (infra/README.md).
+runCli(async () => {
+  const root = resolve(import.meta.dirname, "../../..");
+  loadDeploymentEnv(root);
+  const output = resolve(root, process.env.DEPLOYMENT_FILE ?? "deployments/base-sepolia.json");
+  const account = deploymentAccount(process.env.DEPLOYER_PRIVATE_KEY, "DEPLOYER_PRIVATE_KEY");
+  const { faucet, member } = checkRoles(
+    account.address,
+    process.env.FAUCET_ADDRESS,
+    process.env.SAMPLE_FUND_MEMBER,
+  );
+  const artifacts = readArtifacts(root);
+  const transport = http(process.env.DEPLOY_RPC_URL ?? "https://sepolia.base.org", {
+    timeout: 30_000,
+    retryCount: 2,
+  });
+  const publicClient = createPublicClient({ chain: baseSepolia, transport });
+  const walletClient = createWalletClient({ chain: baseSepolia, transport, account });
+  const problem = chainProblem(await publicClient.getChainId());
+  if (problem) throw new Error(problem);
+  const gasPrice = await publicClient.getGasPrice();
+  await checkDeploymentNetwork(publicClient, account.address, DEPLOY_GAS_BUDGET * gasPrice * 2n);
+  const previous = readManifest(output);
+  mkdirSync(dirname(output), { recursive: true });
+  const manifest = await deployAll({
+    clients: {
+      account: account.address,
+      getChainId: () => publicClient.getChainId(),
+      getCode: (input) => publicClient.getCode(input),
+      readContract: (input) => publicClient.readContract(input),
+      waitForTransactionReceipt: (input) =>
+        publicClient.waitForTransactionReceipt({ ...input, timeout: 180_000 }),
+      deployContract: (input) => walletClient.deployContract(input),
+      writeContract: (input) => walletClient.writeContract(input),
     },
-    null,
-    2,
-  ) + "\n",
-  { flag: "wx" },
-);
-console.log(`FundFactory deployed: ${factoryReceipt.contractAddress}`);
-console.log(`Addresses saved in ${output}`);
+    artifacts,
+    faucet,
+    member,
+    previous,
+    save: (next) => writeManifest(output, next),
+    log: (message) => console.log(message),
+  });
+  console.log(`\nSaved ${output}`);
+  for (const [label, address] of [
+    ["Test token (tUSD)", manifest.tokenAddress],
+    ["Old club factory (FACTORY_ADDRESS)", manifest.factoryAddress],
+    ["SharedFundFactory (SHARED_FACTORY_ADDRESS)", manifest.sharedFactoryAddress],
+    ["Sample fund", manifest.sampleFund?.address],
+  ] as const)
+    console.log(`${label}: ${explorerAddress(address as Address).replace("#code", "")}`);
+  console.log("Next: verify the source on Basescan with scripts/verify-contracts.ts.");
+});

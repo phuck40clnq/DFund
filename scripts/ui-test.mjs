@@ -1,45 +1,46 @@
-import { spawn, spawnSync } from "node:child_process";
+import { spawn } from "node:child_process";
 import { resolve } from "node:path";
-
-// Starts a clean demo stack, drives it with a real browser (apps/web/e2e/ui.test.mjs), stops it.
+import { mkdirSync, readFileSync } from "node:fs";
+import { parseShareOrigin } from "./share-config.mjs";
+// Uses a running local app or shared HTTPS origin. Adds test data; never resets it.
 const root = resolve(import.meta.dirname, "..");
-const windows = process.platform === "win32";
-const node = process.execPath;
-
-spawnSync(node, [resolve(root, "scripts/demo-reset.mjs")], { stdio: "inherit" });
-const stack = spawn(node, [resolve(root, "scripts/demo.mjs")], {
-  cwd: root,
-  stdio: ["ignore", "pipe", "inherit"],
-});
-let ready = false;
-stack.stdout.on("data", (chunk) => {
-  const text = chunk.toString();
-  if (process.env.UI_TEST_VERBOSE) process.stdout.write(text);
-  if (text.includes("DFund demo is ready")) ready = true;
-});
-const exited = new Promise((done) => stack.once("exit", () => done("exit")));
-
-let code = 1;
 try {
-  const started = Date.now();
-  while (!ready) {
-    if (stack.exitCode !== null) throw new Error("Demo stack stopped during startup");
-    if (Date.now() - started > 240_000) throw new Error("Demo stack did not become ready");
-    await new Promise((wait) => setTimeout(wait, 500));
+  const share = process.argv.includes("--share");
+  const base =
+    process.env.UI_BASE ??
+    (share
+      ? parseShareOrigin(JSON.parse(readFileSync(resolve(root, ".demo/share.json"), "utf8")).origin)
+      : "http://127.0.0.1:5173");
+  // The shared suite also calls the API, reads the local deployment file and sends transactions to
+  // Anvil at RPC_URL (default http://127.0.0.1:8545), so it only runs on the machine that runs the
+  // demo, with --share too. A shared demo serves the API from the page's own origin; the local demo
+  // serves it on port 3001. A failing shared run saves a screenshot in .demo/screens-v2/, which CI
+  // uploads with the v2 screenshots.
+  const screens = resolve(root, ".demo/screens-v2");
+  mkdirSync(screens, { recursive: true });
+  const env = {
+    ...process.env,
+    UI_BASE: base,
+    API_BASE: process.env.API_BASE ?? (share ? base : "http://127.0.0.1:3001"),
+    LOCAL_DEPLOYMENT_FILE:
+      process.env.LOCAL_DEPLOYMENT_FILE ?? resolve(root, "deployments/local.json"),
+    FAIL_SCREENSHOT:
+      process.env.FAIL_SCREENSHOT ?? resolve(screens, `shared-failure-${Date.now()}.png`),
+  };
+  for (const suite of ["auth", "shared", "v2", "metamask", "google"]) {
+    console.log(`\nRunning ${suite} browser checks`);
+    const child = spawn(process.execPath, [resolve(root, `apps/web/e2e/${suite}.test.mjs`)], {
+      cwd: root,
+      stdio: "inherit",
+      env,
+    });
+    const code = await new Promise((resolveExit, reject) => {
+      child.once("error", reject);
+      child.once("exit", resolveExit);
+    });
+    if (code !== 0) throw new Error(`${suite} browser checks failed (exit ${code}).`);
   }
-  // Asynchronous on purpose: the stack's stdout is a pipe, and a blocked event loop stops us
-  // reading it, which fills the pipe and freezes Anvil mid-request.
-  const test = spawn(
-    windows ? "pnpm.cmd" : "pnpm",
-    ["--filter", "@dfund/web", "exec", "node", "e2e/ui.test.mjs"],
-    { cwd: root, stdio: "inherit", shell: windows },
-  );
-  code = await new Promise((done) => test.once("exit", (status) => done(status ?? 1)));
 } catch (error) {
   console.error(error.message);
-} finally {
-  stack.kill();
-  await Promise.race([exited, new Promise((wait) => setTimeout(wait, 4000))]);
-  spawnSync(node, [resolve(root, "scripts/demo-stop.mjs")], { stdio: "inherit" });
+  process.exitCode = 1;
 }
-process.exit(code);

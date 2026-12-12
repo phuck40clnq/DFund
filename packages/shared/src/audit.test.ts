@@ -63,6 +63,38 @@ const proposalAt = (snapshot: FundSnapshot, index: number) => {
 const failing = (checks: ReturnType<typeof checkFund>) =>
   checks.filter((check) => !check.ok).map((check) => check.id);
 
+test("organization treasury donations are not restricted to approvers", () => {
+  const events = [at({ name: "Contribution", member: X, amount: 100n })];
+  const snapshot: FundSnapshot = {
+    treasury: true,
+    members: [A, B],
+    threshold: 2n,
+    balance: 100n,
+    totalContributions: 100n,
+    contributions: new Map([[X.toLowerCase(), 100n]]),
+    proposals: [],
+  };
+  assert.deepEqual(failing(checkFund(snapshot, events)), []);
+  assert.ok(failing(checkFund({ ...snapshot, treasury: false }, events)).length > 0);
+});
+
+test("organization treasury verification detects a refund on approver removal", () => {
+  const events = [
+    at({ name: "Contribution", member: X, amount: 100n }),
+    at({ name: "MemberRemoved", member: C, refund: 10n, voluntary: false }),
+  ];
+  const snapshot: FundSnapshot = {
+    treasury: true,
+    members: [A, B],
+    threshold: 2n,
+    balance: 90n,
+    totalContributions: 100n,
+    contributions: new Map([[X.toLowerCase(), 100n]]),
+    proposals: [],
+  };
+  assert.ok(failing(checkFund(snapshot, events)).length > 0);
+});
+
 test("an honest history passes every check", () => {
   const { events, snapshot } = honest();
   assert.deepEqual(failing(checkFund(snapshot, events)), []);
@@ -82,7 +114,10 @@ test("tokens sent straight to the fund are reported, not flagged as fraud", () =
   const { events, snapshot } = honest();
   const checks = checkFund({ ...snapshot, balance: 80n }, events);
   assert.deepEqual(failing(checks), []);
-  assert.match(checks.find((check) => check.id === "balance")?.detail ?? "", /chuyển thẳng/);
+  assert.match(
+    checks.find((check) => check.id === "balance")?.detail ?? "",
+    /transferred directly/,
+  );
 });
 
 test("a vote count that differs from the vote events is caught", () => {
@@ -362,9 +397,9 @@ test("the contribution record follows the replaced wallet", () => {
 test("evidence from a non-member or for a missing proposal is caught", () => {
   const { events, snapshot } = honest();
   const digest = `0x${"ab".repeat(32)}` as Hex;
-  const fine = at({ name: "EvidenceAttached", id: 0n, member: A, digest, label: "Hóa đơn" });
+  const fine = at({ name: "EvidenceAttached", id: 0n, member: A, digest, label: "Invoice" });
   assert.deepEqual(failing(checkFund(snapshot, [...events, fine])), []);
-  const stranger = at({ name: "EvidenceAttached", id: 0n, member: X, digest, label: "Lạ" });
+  const stranger = at({ name: "EvidenceAttached", id: 0n, member: X, digest, label: "Unknown" });
   assert.ok(failing(checkFund(snapshot, [...events, stranger])).includes("actors"));
   const missing = at({ name: "EvidenceAttached", id: 9n, member: A, digest, label: "Ma" });
   assert.ok(failing(checkFund(snapshot, [...events, missing])).includes("evidence"));

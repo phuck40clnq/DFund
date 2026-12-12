@@ -16,27 +16,27 @@ export const hash = (value: string) => createHash("sha256").update(value).digest
 
 export function addressOf(value: unknown): Address {
   if (typeof value !== "string" || !isAddress(value))
-    throw new ClientError("Địa chỉ ví không hợp lệ");
+    throw new ClientError("Invalid wallet address");
   return getAddress(value);
 }
 
 export function textOf(value: unknown, min: number, max: number, label: string): string {
   if (typeof value !== "string" || value.trim().length < min || value.trim().length > max) {
-    throw new ClientError(`${label} phải có từ ${min} đến ${max} ký tự`);
+    throw new ClientError(`${label} must contain between ${min} and ${max} characters`);
   }
   return value.trim();
 }
 
 export function numberOf(value: unknown, min: number, max: number, label: string): number {
   if (typeof value !== "number" || !Number.isInteger(value) || value < min || value > max) {
-    throw new ClientError(`${label} phải trong khoảng ${min}–${max}`);
+    throw new ClientError(`${label} must be between ${min}–${max}`);
   }
   return value;
 }
 
 export function hexOf(value: unknown, bytes: number, label: string): Hex {
   if (typeof value !== "string" || !new RegExp(`^0x[0-9a-fA-F]{${bytes * 2}}$`).test(value))
-    throw new ClientError(`${label} không hợp lệ`);
+    throw new ClientError(`${label} is invalid`);
   return value as Hex;
 }
 

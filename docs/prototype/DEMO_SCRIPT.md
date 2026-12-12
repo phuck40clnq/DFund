@@ -1,5 +1,7 @@
 # DFund — kịch bản trình bày và câu hỏi thường gặp
 
+> **Lỗi thời (ghi khi gộp `demo` vào `main`, 13/12/2026).** Tài liệu này có câu không còn đúng với code hiện tại ([06 Bảng chỗ lệch](../plan-1112/06-gap.md) F22, GAP-23). Giữ lại để tra cứu; KHÔNG dùng để trình bày. Luật và kịch bản hiện hành tới 15/12/2026: [docs/plan-1112/](../plan-1112/README.md). Thiết kế dài hạn: [bộ thiết kế](../README.md).
+
 Thời lượng gợi ý: 10–12 phút. Chuẩn bị: `pnpm demo:reset` rồi `pnpm demo`, chờ dòng `DFund demo is ready`, mở `http://127.0.0.1:5173`. Mở sẵn một tab thứ hai để dùng ở bước 7.
 
 ## Mở đầu (1 phút): vì sao cần blockchain

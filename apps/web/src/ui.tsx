@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import { explorer, localDemo, shortAddress, type TxStage } from "./chain";
+import { explorer, localDemo, type TxStage } from "./chain";
 import { copyText } from "./clipboard";
-import { currentConfirm, settleConfirm, subscribeConfirm } from "./confirm";
+import { currentConfirm, settleConfirm, subscribeConfirm, type ConfirmRequest } from "./confirm";
 
 /** Mounted once; renders whatever `askConfirm` asked for. */
 export function ConfirmHost() {
   const request = useSyncExternalStore(subscribeConfirm, currentConfirm);
   const confirmRef = useRef<HTMLButtonElement>(null);
+  const [acknowledged, setAcknowledged] = useState<ConfirmRequest | null>(null);
   useEffect(() => {
     if (!request) return;
     confirmRef.current?.focus();
@@ -26,7 +27,7 @@ export function ConfirmHost() {
         aria-labelledby="confirm-title"
         onMouseDown={(event) => event.stopPropagation()}
       >
-        <span className="eyebrow">XÁC NHẬN TRƯỚC KHI KÝ</span>
+        <span className="eyebrow">REVIEW BEFORE SIGNING</span>
         <h2 id="confirm-title">{request.title}</h2>
         {request.rows && (
           <div className="review-grid">
@@ -39,16 +40,27 @@ export function ConfirmHost() {
           </div>
         )}
         {request.message && <Notice message={request.message} />}
+        {request.acknowledge && (
+          <label className="acknowledge">
+            <input
+              type="checkbox"
+              checked={acknowledged === request}
+              onChange={(event) => setAcknowledged(event.target.checked ? request : null)}
+            />
+            <span>{request.acknowledge}</span>
+          </label>
+        )}
         <div className="modal-actions">
           <button className="secondary" onClick={() => settleConfirm(false)}>
-            Hủy
+            Cancel
           </button>
           <button
             ref={confirmRef}
             className={request.tone === "danger" ? "primary danger" : "primary"}
+            disabled={Boolean(request.acknowledge) && acknowledged !== request}
             onClick={() => settleConfirm(true)}
           >
-            {request.confirmLabel ?? "Ký giao dịch"}
+            {request.confirmLabel ?? "Sign transaction"}
           </button>
         </div>
       </div>
@@ -57,10 +69,10 @@ export function ConfirmHost() {
 }
 
 const txSteps = [
-  ["checking", "Kiểm tra"],
-  ["signing", localDemo ? "Ký bằng ví demo" : "Cần ký"],
-  ["confirming", "Đã gửi, chờ xác nhận"],
-  ["done", "Hoàn tất"],
+  ["checking", "Review"],
+  ["signing", "Signature required"],
+  ["confirming", "Sent, waiting for confirmation"],
+  ["done", "Complete"],
 ] as const;
 
 /** The four transaction states from the spec, with the hash as soon as there is one. */
@@ -94,7 +106,7 @@ export function TxProgress({ stage, label }: { stage: TxStage | null; label?: st
       {failed && <p className="tx-error">✕ {stage.message}</p>}
       {hash && (
         <ExplorerLink type="tx" value={hash}>
-          {localDemo ? undefined : "Xem giao dịch trên explorer"}
+          {localDemo ? undefined : "View transaction"}
         </ExplorerLink>
       )}
     </div>
@@ -117,7 +129,7 @@ export function Notice({
 
 export function CopyButton({
   value,
-  label = "Sao chép",
+  label = "Copy",
   className = "text-button",
 }: {
   value: string;
@@ -137,8 +149,32 @@ export function CopyButton({
         })
       }
     >
-      {state === "done" ? "✓ Đã sao chép" : state === "failed" ? "Không sao chép được" : label}
+      {state === "done" ? "✓ Copied" : state === "failed" ? "Could not copy" : label}
     </button>
+  );
+}
+
+/** Technical wallet/contract identifiers stay available without dominating a page. */
+export function AddressDetails({
+  value,
+  label = "Wallet details",
+}: {
+  value: string;
+  label?: string;
+}) {
+  return (
+    <details className="address-details">
+      <summary>{label}</summary>
+      <div className="address-details-content">
+        <code>{value}</code>
+        <CopyButton value={value} label="Copy address" />
+        {explorer && (
+          <ExplorerLink type="address" value={value}>
+            View on explorer
+          </ExplorerLink>
+        )}
+      </div>
+    </details>
   );
 }
 
@@ -155,15 +191,12 @@ export function ExplorerLink({
     return (
       <span className="copy-inline">
         {children && <span className="copy-label">{children}</span>}
-        <CopyButton
-          value={value}
-          label={children ? "Sao chép" : `${shortAddress(value)} · Sao chép`}
-        />
+        <CopyButton value={value} label={type === "tx" ? "Copy hash" : "Copy address"} />
       </span>
     );
   return (
     <a href={`${explorer}/${type}/${value}`} target="_blank" rel="noreferrer">
-      {children ?? shortAddress(value)} ↗
+      {children ?? (type === "tx" ? "View transaction" : "View address")} ↗
     </a>
   );
 }

@@ -8,16 +8,38 @@ import { isAddress } from "viem";
 import { registerAuthRoutes } from "./auth.js";
 import { registerDraftRoutes } from "./drafts.js";
 import { db, initializeDatabase } from "./db.js";
-import { ClientError } from "./helpers.js";
+import { ClientError, requireAddress } from "./helpers.js";
+import { registerDemoRpc } from "./demoRpc.js";
+import { registerOriginGuard } from "./origin.js";
 import { registerEvidenceRoutes } from "./evidence.js";
 import { registerHistoryRoutes, syncAllFunds } from "./indexer.js";
 import { registerRelayRoutes, relayerAddress } from "./relayer.js";
-import { chain } from "./chain.js";
+import { registerOrganizationRoutes } from "./organizations.js";
+import { registerFriendshipRoutes } from "./friendships.js";
+import { registerFundFriendInviteRoutes } from "./fundFriendInvites.js";
+import { registerTestFundingRoutes } from "./testFunding.js";
+import { registerRequestRoutes } from "./requests.js";
+import {
+  assertFactoryConfig,
+  chain,
+  creationFactoryAddress,
+  fallbackMode,
+  legacyFactoryAddress,
+  rpcUrl,
+  sharedFactoryAddress,
+} from "./chain.js";
+import { registerFundProfileRoutes } from "./fundProfile.js";
+import { registerNotificationRoutes } from "./notifications.js";
+import { registerWebNavigation } from "./webNavigation.js";
 
 const local = process.env.DEMO_LOCAL === "1";
 const serveWeb = process.env.SERVE_WEB === "1";
+const share = process.env.DEMO_SHARE === "1";
+if (share && (!local || !serveWeb || process.env.NODE_ENV !== "production"))
+  throw new Error("DEMO_SHARE requires local mode, SERVE_WEB and production cookie settings");
 if (!local && !isAddress(process.env.FACTORY_ADDRESS ?? ""))
   throw new Error("FACTORY_ADDRESS must be a deployed fund factory address");
+assertFactoryConfig();
 const webOrigin =
   process.env.WEB_ORIGIN ??
   (serveWeb && process.env.RENDER_EXTERNAL_URL
@@ -28,18 +50,19 @@ const app = Fastify({
   bodyLimit: 32_768,
   trustProxy: !local,
 });
-await app.register(cors, { origin: webOrigin, credentials: true });
+// @fastify/cors allows only GET, HEAD and POST unless told otherwise; the app also sends PATCH,
+// PUT and DELETE from another port when the web server and the API run apart (`pnpm demo`).
+await app.register(cors, {
+  origin: webOrigin,
+  credentials: true,
+  methods: ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"],
+});
 await app.register(cookie);
 await initializeDatabase();
 
-// The session cookie is SameSite=None in production, so a state-changing request must also
-// prove it came from the web app. Browsers always send Origin on cross-site POST/PATCH/DELETE.
-app.addHook("onRequest", async (request) => {
-  if (["GET", "HEAD", "OPTIONS"].includes(request.method)) return;
-  const origin = request.headers.origin;
-  if (origin && origin !== webOrigin)
-    throw new ClientError("Yêu cầu không đến từ ứng dụng DFund", 403);
-});
+// API and RPC share the same origin policy, including Dev Tunnels header rewriting.
+registerOriginGuard(app, webOrigin, share);
+if (serveWeb) registerWebNavigation(app);
 
 app.setErrorHandler((error, _request, reply) => {
   if (error instanceof ClientError) {
@@ -49,26 +72,38 @@ app.setErrorHandler((error, _request, reply) => {
     typeof error === "object" && error && "statusCode" in error ? Number(error.statusCode) : 500;
   if (status >= 400 && status < 500) {
     // Fastify's own validation failures, such as a malformed JSON body.
-    return reply.code(status).send({ error: "Yêu cầu không hợp lệ" });
+    return reply.code(status).send({ error: "Invalid request" });
   }
   app.log.error(error);
-  return reply.code(500).send({ error: "Máy chủ gặp lỗi. Vui lòng thử lại." });
+  return reply.code(500).send({ error: "Something went wrong on the server. Please try again." });
 });
 app.get("/health", async () => {
   await db.query("SELECT 1");
   return { status: "ok", service: "dfund-backend" };
 });
+// 05-app.md §2.3: `factoryAddress` is the factory for new funds; the relayer only serves old funds.
 app.get("/config", async () => ({
   chainId: chain.id,
-  factoryAddress: process.env.FACTORY_ADDRESS ?? null,
+  factoryAddress: creationFactoryAddress(),
+  sharedFactoryAddress: sharedFactoryAddress(),
+  legacyFactoryAddress: legacyFactoryAddress(),
+  fallbackMode: fallbackMode(),
   explorer: local ? null : "https://sepolia.basescan.org",
   relayer: relayerAddress !== null,
 }));
 registerAuthRoutes(app);
+registerOrganizationRoutes(app);
+registerFriendshipRoutes(app);
+registerFundFriendInviteRoutes(app);
+registerRequestRoutes(app);
+registerTestFundingRoutes(app);
 registerDraftRoutes(app);
 registerHistoryRoutes(app);
 registerEvidenceRoutes(app);
 registerRelayRoutes(app);
+registerFundProfileRoutes(app);
+registerNotificationRoutes(app);
+if (share) registerDemoRpc(app, { origin: webOrigin, rpcUrl, authorize: requireAddress });
 
 if (serveWeb) {
   const webRoot = resolve(import.meta.dirname, "../../web/dist");
@@ -78,11 +113,23 @@ if (serveWeb) {
   app.setNotFoundHandler((request, reply) => {
     if (request.method === "GET" && request.headers.accept?.includes("text/html"))
       return reply.sendFile("index.html");
-    return reply.code(404).send({ error: "Không tìm thấy trang" });
+    return reply.code(404).send({ error: "Page not found" });
   });
 }
 
 await app.listen({ port: Number(process.env.PORT ?? 3001), host: process.env.HOST ?? "127.0.0.1" });
+if (local) {
+  const { applyPendingDemoSeed } = await import("./demoSeed.js");
+  const log = (message: string) => console.log(message);
+  // The dataset import opens seed keys and signs for old club funds, which R-66 allows. The demo funds
+  // (plan-1112 S5) sign SharedFund transactions, so the server never runs them (R-74): they are a one-off
+  // step that scripts/demo.mjs runs before the server starts.
+  void applyPendingDemoSeed(log).catch(() => {
+    console.error(
+      "Demo dataset import could not write its checkpoint. Existing app data is preserved.",
+    );
+  });
+}
 void syncAllFunds(app);
 // Anvil mines instantly, so poll often in the demo; public RPCs get a gentler interval.
 setInterval(() => void syncAllFunds(app), local ? 3_000 : 30_000).unref();

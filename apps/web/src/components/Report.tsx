@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { formatUnits, type Address } from "viem";
-import { TOKEN_DECIMALS, formatToken } from "@dfund/shared";
+import { TOKEN_DECIMALS, TOKEN_SYMBOL, formatToken } from "@dfund/shared";
 import { Notice } from "../ui";
 import { api } from "../api";
 
@@ -19,29 +19,33 @@ type Point = { time: number; balance: number; label: string };
 async function loadAll(fund: Address): Promise<HistoryEvent[]> {
   const all: HistoryEvent[] = [];
   let cursor: string | null = null;
-  for (let page = 0; page < 25; page++) {
+  const visited = new Set<string>();
+  for (;;) {
     const result: { events: HistoryEvent[]; nextCursor: string | null } = await api(
       `/funds/${fund}/history${cursor ? `?before=${encodeURIComponent(cursor)}` : ""}`,
     );
     all.push(...result.events);
     cursor = result.nextCursor;
     if (!cursor) break;
+    if (visited.has(cursor))
+      throw new Error("The activity cursor did not advance. Please try again.");
+    visited.add(cursor);
   }
   return all.reverse();
 }
 
 const units = (value: bigint) => Number(formatUnits(value, TOKEN_DECIMALS));
-const csvCell = (value: string) => `"${value.replaceAll('"', '""')}"`;
+const formatAmount = (value: number) => `${value < 0 ? "-" : ""}${TOKEN_SYMBOL}${Math.abs(value)}`;
+const csvCell = (value: string) =>
+  `"${(/^[\s]*[=+@-]/.test(value) ? "'" + value : value).replaceAll('"', '""')}"`;
 
 /** Totals, a contribution chart and a balance-over-time chart, all derived from on-chain events. */
 export function ReportTab({
   fund,
   nameOf,
-  contributions,
 }: {
   fund: Address;
   nameOf: (address: string) => string;
-  contributions: Map<string, bigint>;
 }) {
   const [events, setEvents] = useState<HistoryEvent[] | null>(null);
   const [error, setError] = useState("");
@@ -55,12 +59,13 @@ export function ReportTab({
     if (!events) return null;
     const kinds = new Map<string, number>();
     const descriptions = new Map<string, string>();
+    const contributions = new Map<string, bigint>();
     let balance = 0n;
     let spent = 0n;
     let raised = 0n;
     const series: Point[] = [];
     const rows: string[][] = [
-      ["Thời gian", "Sự kiện", "Người thực hiện", "Số tiền (tUSD)", "Đề xuất", "Giao dịch"],
+      ["Time", "Activity", "Actor", `Amount (${TOKEN_SYMBOL})`, "Proposal", "Transaction"],
     ];
     for (const event of events) {
       const a = event.args;
@@ -76,6 +81,7 @@ export function ReportTab({
         amount = BigInt(String(a.amount));
         delta = amount;
         raised += amount;
+        contributions.set(who.toLowerCase(), (contributions.get(who.toLowerCase()) ?? 0n) + amount);
       } else if (event.event_name === "ProposalExecuted" && kinds.get(id) === 0) {
         amount = BigInt(String(a.amount));
         delta = -amount;
@@ -90,7 +96,7 @@ export function ReportTab({
         series.push({
           time: new Date(event.block_time).getTime(),
           balance: units(balance),
-          label: new Date(event.block_time).toLocaleString("vi-VN"),
+          label: new Date(event.block_time).toLocaleString("en-GB"),
         });
       rows.push([
         event.block_time ?? "",
@@ -101,7 +107,7 @@ export function ReportTab({
         event.transaction_hash,
       ]);
     }
-    return { series, rows, raised, spent, balance };
+    return { series, rows, raised, spent, balance, contributions };
   }, [events, nameOf]);
 
   function exportCsv() {
@@ -110,39 +116,35 @@ export function ReportTab({
     const url = URL.createObjectURL(new Blob([text], { type: "text/csv;charset=utf-8" }));
     const link = document.createElement("a");
     link.href = url;
-    link.download = `quy-${fund.slice(0, 8)}.csv`;
+    link.download = `fund-${fund.slice(0, 8)}.csv`;
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 10_000);
   }
 
   if (error) return <Notice message={error} kind="error" />;
-  if (!model) return <p>Đang dựng báo cáo từ lịch sử trên blockchain…</p>;
-  const people = [...contributions.entries()].sort((a, b) => (b[1] > a[1] ? 1 : -1));
+  if (!model) return <p>Building your report…</p>;
+  const people = [...model.contributions.entries()].sort((a, b) => (b[1] > a[1] ? 1 : -1));
   const top = Math.max(...people.map(([, value]) => units(value)), 1);
   const barWidth = (value: bigint) => Math.max(2, (units(value) / top) * 330);
   return (
     <div className="two-columns">
       <section className="card form-card">
-        <h2>Tổng kết</h2>
+        <h2>Summary</h2>
         <div className="review-grid">
-          <span>Tổng đã góp</span>
+          <span>Total contributions</span>
           <strong>{formatToken(model.raised)}</strong>
-          <span>Tổng đã chi</span>
+          <span>Total payments</span>
           <strong>{formatToken(model.spent)}</strong>
-          <span>Số dư theo lịch sử</span>
+          <span>Balance from activity</span>
           <strong>{formatToken(model.balance)}</strong>
         </div>
         <button className="secondary" onClick={exportCsv}>
-          ⬇ Xuất CSV toàn bộ lịch sử
+          Export activity as CSV
         </button>
-        <small className="field-help">
-          Mở bằng Excel hoặc Google Sheets để nộp kèm quyết toán. Mỗi dòng có mã giao dịch để đối
-          chiếu.
-        </small>
-        <h3>Đóng góp của từng thành viên</h3>
+        <h3>Contributions by wallet</h3>
         <svg
           role="img"
-          aria-label="Đóng góp của từng thành viên"
+          aria-label="Contributions by wallet"
           viewBox={`0 0 420 ${people.length * 34 + 6}`}
           className="report-chart"
         >
@@ -161,10 +163,10 @@ export function ReportTab({
         </svg>
       </section>
       <section className="card form-card">
-        <h2>Số dư quỹ theo thời gian</h2>
+        <h2>Balance over time</h2>
         <BalanceLine series={model.series} />
         <table className="report-table">
-          <caption>Bảng số liệu của biểu đồ</caption>
+          <caption>Chart data</caption>
           <tbody>
             {model.series
               .slice(-8)
@@ -172,7 +174,7 @@ export function ReportTab({
               .map((point, index) => (
                 <tr key={`${point.time}-${index}`}>
                   <td>{point.label}</td>
-                  <td>{point.balance} tUSD</td>
+                  <td>{formatAmount(point.balance)}</td>
                 </tr>
               ))}
           </tbody>
@@ -185,7 +187,7 @@ export function ReportTab({
 function BalanceLine({ series }: { series: Point[] }) {
   const [hover, setHover] = useState<number | null>(null);
   if (series.length < 2)
-    return <p className="muted">Cần ít nhất hai giao dịch tiền để vẽ đường.</p>;
+    return <p className="muted">At least two balance changes are needed to draw a trend.</p>;
   const width = 420;
   const height = 180;
   const pad = 28;
@@ -206,7 +208,7 @@ function BalanceLine({ series }: { series: Point[] }) {
     <div className="report-line">
       <svg
         role="img"
-        aria-label="Số dư quỹ theo thời gian"
+        aria-label="Balance over time"
         viewBox={`0 0 ${width} ${height}`}
         className="report-chart"
       >
@@ -221,7 +223,7 @@ function BalanceLine({ series }: { series: Point[] }) {
           0
         </text>
         <text x={width - pad} y={14} textAnchor="end" className="chart-value">
-          {`${max} tUSD`}
+          {formatAmount(max)}
         </text>
         <path d={path} className="chart-line" fill="none" />
         {series.map((point, index) => (
@@ -234,12 +236,14 @@ function BalanceLine({ series }: { series: Point[] }) {
             onMouseEnter={() => setHover(index)}
             onMouseLeave={() => setHover(null)}
           >
-            <title>{`${point.label}: ${point.balance} tUSD`}</title>
+            <title>{`${point.label}: ${formatAmount(point.balance)}`}</title>
           </circle>
         ))}
       </svg>
       <small className="field-help">
-        {active ? `${active.label}: ${active.balance} tUSD` : "Rê chuột vào một điểm để xem số dư."}
+        {active
+          ? `${active.label}: ${formatAmount(active.balance)}`
+          : "Hover over a point to see the balance."}
       </small>
     </div>
   );

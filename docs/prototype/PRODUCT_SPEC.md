@@ -1,5 +1,7 @@
 # DFund — đặc tả sản phẩm và luồng trải nghiệm
 
+> **Lỗi thời (ghi khi gộp `demo` vào `main`, 13/12/2026).** Tài liệu này có câu không còn đúng với code hiện tại ([06 Bảng chỗ lệch](../plan-1112/06-gap.md) F22, GAP-23). Giữ lại để tra cứu; KHÔNG dùng để trình bày. Luật và kịch bản hiện hành tới 15/12/2026: [docs/plan-1112/](../plan-1112/README.md). Thiết kế dài hạn: [bộ thiết kế](../README.md).
+
 Trạng thái: đặc tả nghiệp vụ, cập nhật 29/09/2026. [TODO](../../TODO.md) theo dõi tiến độ thực tế. Theo yêu cầu mới của nhóm, **bản trình bày chính chạy cục bộ trên Anvil với ba ví demo và PGlite**; Base Sepolia/Privy là cấu hình tùy chọn về sau. Các quy tắc quỹ và thao tác trên contract bên dưới áp dụng cho cả hai chế độ.
 
 ## Mục tiêu và giới hạn

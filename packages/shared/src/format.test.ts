@@ -4,6 +4,7 @@ import { encodeErrorResult, decodeErrorResult } from "viem";
 import { contractErrorAbi, fundAbi } from "./abi.js";
 import {
   NO_POLICY,
+  SHARED_SIMPLE_POLICY,
   ProposalKind,
   RECOVERY_DELAY,
   clampThreshold,
@@ -16,8 +17,10 @@ import {
   parseTokenAmount,
   policyError,
   policyPreset,
+  policyPresetLabels,
   requiredApprovals,
   samePolicy,
+  sharedPolicyPresetLabels,
   shortAddress,
   unpackPolicy,
   waitFor,
@@ -27,7 +30,9 @@ test("token amounts round-trip without floating point", () => {
   assert.equal(parseTokenAmount("100"), 100_000_000n);
   assert.equal(parseTokenAmount("0.000001"), 1n);
   assert.equal(parseTokenAmount(" 12,5 "), 12_500_000n);
-  assert.equal(formatToken(12_500_000n), "12.5 tUSD");
+  assert.equal(formatToken(12_500_000n), "$12.5");
+  assert.equal(formatToken(0n), "$0");
+  assert.equal(formatToken(-12_500_000n), "-$12.5");
 });
 
 test("malformed or non-positive amounts are rejected", () => {
@@ -52,8 +57,8 @@ test("a saved threshold is lifted when more members join", () => {
 
 test("display helpers", () => {
   assert.equal(shortAddress("0x70997970C51812dc3A010C7d01b50e0d17dc79C8"), "0x7099…79C8");
-  assert.equal(formatDuration(7 * 86400), "7 ngày");
-  assert.equal(formatDuration(3600), "1 giờ");
+  assert.equal(formatDuration(7 * 86400), "7 days");
+  assert.equal(formatDuration(3600), "1 hour");
 });
 
 test("contract errors decode by name", () => {
@@ -129,4 +134,18 @@ test("a member replacement always waits at least the recovery delay", () => {
   const slow = { ...NO_POLICY, timelock: 7 * 86400 };
   assert.equal(waitFor(slow, ProposalKind.ReplaceMember), 7 * 86400);
   assert.equal(waitFor(slow, ProposalKind.Spend), 7 * 86400);
+});
+
+// A SharedFund always waits (03-contract §2.3): its "Simple" waits 1 hour, so its hint must not
+// promise immediate execution. Old funds really execute at once, so their hint stays.
+test("the SharedFund Simple hint states the real wait; the old-fund hint is unchanged", () => {
+  const shared = sharedPolicyPresetLabels.simple.hint;
+  assert.match(shared, new RegExp(formatDuration(SHARED_SIMPLE_POLICY.timelock)));
+  assert.doesNotMatch(shared, /as soon as|immediately/i);
+  assert.equal(
+    policyPresetLabels.simple.hint,
+    "Execute as soon as enough approvals are received. Best for small, trusted groups.",
+  );
+  assert.deepEqual(sharedPolicyPresetLabels.balanced, policyPresetLabels.balanced);
+  assert.deepEqual(sharedPolicyPresetLabels.strict, policyPresetLabels.strict);
 });

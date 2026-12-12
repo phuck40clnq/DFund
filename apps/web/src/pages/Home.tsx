@@ -1,165 +1,223 @@
+import { fundDisplayName } from "../fundDisplayName";
 import { useEffect, useState, type FormEvent } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { createSearchParams, Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Notice } from "../ui";
-import { api, json, type Draft } from "../api";
-import { getAddress } from "viem";
-import { Inbox } from "../components/Inbox";
-import { fundAbi, money, publicClient, readFund, shortAddress, type EvmWallet } from "../chain";
+import { api, fetchConfig, json, type Draft } from "../api";
+import { fundThemes, type FundTemplate, type FundTheme } from "@dfund/shared";
+import { startingPolicy, startingPreset } from "../startingPolicy";
+import { WorkspaceIcon } from "../components/WorkspaceIcon";
+import { FundArt } from "../components/FundArt";
+import { FundCard } from "../components/FundCard";
+import { displayBalance, useFundStats } from "../fundStats";
 
 type Fund = Draft & { fund_address: string };
+type FundOrganization = { id: string; name: string; role: string };
+type Filter = "all" | "active" | "drafts";
 
-/** Balance and open proposals come from the contract, not from the backend's copy. */
-function FundStats({ address }: { address: string }) {
-  const [stats, setStats] = useState<{ balance: bigint; open: number; threshold: bigint } | null>(
-    null,
-  );
-  useEffect(() => {
-    let cancelled = false;
-    const fund = getAddress(address);
-    readFund(fund)
-      .then(async (info) => {
-        const start = info.proposalCount > 30n ? info.proposalCount - 30n : 0n;
-        const states = await Promise.all(
-          Array.from({ length: Number(info.proposalCount - start) }, (_, index) =>
-            publicClient.readContract({
-              address: fund,
-              abi: fundAbi,
-              functionName: "state",
-              args: [start + BigInt(index)],
-            }),
-          ),
-        );
-        if (!cancelled)
-          setStats({
-            balance: info.balance,
-            // Still being voted on, or approved and waiting to be queued or executed.
-            open: states.filter((state) => state === 0 || state === 1 || state === 6).length,
-            threshold: info.threshold,
-          });
-      })
-      .catch(() => undefined);
-    return () => {
-      cancelled = true;
-    };
-  }, [address]);
-  if (!stats) return <div className="fund-balance muted">Đang đọc số dư…</div>;
+const filters: { value: Filter; label: string }[] = [
+  { value: "all", label: "All" },
+  { value: "active", label: "Active" },
+  { value: "drafts", label: "Drafts" },
+];
+
+export function Home() {
+  const [searchParams] = useSearchParams();
+  const organizationId = searchParams.get("organization") || null;
   return (
-    <>
-      <div className="fund-balance">{money(stats.balance)}</div>
-      {stats.open > 0 && <span className="pill amber">{stats.open} đề xuất đang mở</span>}
-      <span className="pill">{stats.threshold.toString()} phiếu để duyệt</span>
-    </>
+    <FundWorkspace
+      key={organizationId}
+      organizationId={organizationId}
+      createdId={searchParams.get("created")}
+    />
   );
 }
 
-export function Home({ wallet }: { wallet: EvmWallet }) {
+function FundWorkspace({
+  organizationId,
+  createdId,
+}: {
+  organizationId: string | null;
+  createdId: string | null;
+}) {
   const [funds, setFunds] = useState<Fund[]>([]);
   const [drafts, setDrafts] = useState<Draft[]>([]);
+  const [organization, setOrganization] = useState<FundOrganization | null>(null);
   const [error, setError] = useState("");
   const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState<Filter>("all");
   const [loading, setLoading] = useState(true);
-  const search = query.trim().toLocaleLowerCase("vi");
-  const visibleFunds = search
-    ? funds.filter((fund) => fund.name.toLocaleLowerCase("vi").includes(search))
-    : funds;
+  const stats = useFundStats(funds);
+  const search = query.trim().toLocaleLowerCase("en");
+  const allFunds = [...drafts, ...funds].sort((a, b) => b.created_at.localeCompare(a.created_at));
+  const visibleFunds = allFunds.filter(
+    (fund) =>
+      (filter === "all" || (filter === "active" ? fund.fund_address : !fund.fund_address)) &&
+      fundDisplayName(fund.name).toLocaleLowerCase("en").includes(search),
+  );
+  const activeStats = funds.map((fund) => stats[fund.fund_address]);
+  const balances = activeStats.filter((stat) => stat != null);
+  const summary =
+    loading || activeStats.includes(undefined)
+      ? "Loading…"
+      : error || activeStats.includes(null) || new Set(balances.map((stat) => stat.token)).size > 1
+        ? "Unavailable"
+        : displayBalance(balances.reduce((sum, stat) => sum + stat.balance, 0n));
+
   useEffect(() => {
-    Promise.all([api<{ funds: Fund[] }>("/funds"), api<{ drafts: Draft[] }>("/drafts")])
-      .then(([fundResult, draftResult]) => {
-        setFunds(fundResult.funds);
-        setDrafts(draftResult.drafts.filter((draft) => !draft.fund_address));
+    let cancelled = false;
+    const belongsToScope = (fund: Draft) =>
+      !organizationId || fund.organization_id === organizationId;
+    Promise.all([
+      api<{ funds: Fund[] }>("/funds"),
+      api<{ drafts: Draft[] }>("/drafts"),
+      organizationId ? api<{ organizations: FundOrganization[] }>("/organizations") : null,
+    ])
+      .then(([fundResult, draftResult, organizationResult]) => {
+        if (cancelled) return;
+        const scope = organizationResult?.organizations.find(({ id }) => id === organizationId);
+        if (organizationId && !scope) throw new Error("Organization unavailable.");
+        const activeFunds = fundResult.funds.filter(belongsToScope);
+        const activeIds = new Set(activeFunds.map(({ id }) => id));
+        setOrganization(scope ?? null);
+        setFunds(activeFunds);
+        setDrafts(
+          draftResult.drafts.filter(
+            (draft) => !draft.fund_address && !activeIds.has(draft.id) && belongsToScope(draft),
+          ),
+        );
       })
-      .catch((cause: Error) => setError(cause.message))
-      .finally(() => setLoading(false));
-  }, []);
+      .catch((cause: Error) => {
+        if (!cancelled) setError(cause.message);
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [organizationId]);
+
   return (
-    <>
-      <section className="page-heading">
-        <div>
-          <span className="eyebrow">KHÔNG GIAN CỦA BẠN</span>
-          <h1>Quỹ của tôi</h1>
-          <p>Cùng theo dõi và quyết định những khoản chi của nhóm.</p>
-        </div>
-        <Link to="/create" className="primary">
-          + Tạo quỹ mới
-        </Link>
-      </section>
+    <div className="fund-workspace">
+      <label className="workspace-search">
+        <WorkspaceIcon name="search" />
+        <input
+          type="search"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          placeholder="Search funds…"
+          aria-label="Search by name"
+        />
+      </label>
       {error && <Notice message={error} kind="error" />}
-      <Inbox funds={funds} wallet={wallet} />
-      {drafts.length > 0 && (
-        <section className="section">
-          <h2>Bản nháp đang chuẩn bị</h2>
-          <div className="cards">
-            {drafts.map((draft) => (
-              <Link className="fund-card draft-card" to={`/draft/${draft.id}`} key={draft.id}>
-                <span className="pill amber">Chờ triển khai</span>
-                <h3>{draft.name}</h3>
-                <p>{draft.description}</p>
-                <span className="card-link">Tiếp tục chuẩn bị →</span>
-              </Link>
-            ))}
-          </div>
-        </section>
+      {drafts.some((draft) => draft.id === createdId) && (
+        <Notice message="Draft saved." kind="success" />
       )}
-      <section className="section">
-        <div className="section-title">
-          <h2>Quỹ đang tham gia</h2>
-          {funds.length > 3 && (
-            <input
-              className="search"
-              type="search"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="Tìm quỹ theo tên…"
-              aria-label="Tìm quỹ theo tên"
-            />
-          )}
-        </div>
-        {loading ? (
-          <div className="cards">
-            {[0, 1, 2].map((index) => (
-              <div className="fund-card skeleton" key={index} aria-hidden="true" />
-            ))}
+      <div className="workspace-dashboard">
+        <header className="workspace-hero">
+          <h1>Workspace</h1>
+        </header>
+        <aside className="workspace-summary" aria-label="Fund overview">
+          <div className="workspace-balance">
+            <WorkspaceIcon name="funds" />
+            <div>
+              <span>Total balance</span>
+              <strong>{summary}</strong>
+            </div>
           </div>
-        ) : visibleFunds.length ? (
-          <div className="cards">
-            {visibleFunds.map((fund) => (
-              <Link className="fund-card" to={`/fund/${fund.fund_address}`} key={fund.id}>
-                <div className="fund-card-top">
-                  <FundStats address={fund.fund_address} />
-                </div>
-                <h3>{fund.name}</h3>
-                <p>{fund.description}</p>
-                <div className="fund-meta">
-                  <span>{shortAddress(fund.fund_address)}</span>
-                </div>
-                <span className="card-link">Xem quỹ →</span>
-              </Link>
-            ))}
-          </div>
-        ) : funds.length ? (
-          <p className="muted">Không có quỹ nào khớp “{query}”.</p>
-        ) : (
-          <div className="empty">
-            <div className="empty-icon">◎</div>
-            <h3>Chưa có quỹ nào</h3>
-            <p>Tạo quỹ đầu tiên hoặc mở liên kết mời từ bạn bè.</p>
-            <Link to="/create" className="secondary">
-              Tạo quỹ
+          {(!organizationId || organization?.role === "admin") && (
+            <Link
+              to={
+                organization
+                  ? `/create?${createSearchParams({ organization: organization.id })}`
+                  : "/create"
+              }
+              className="primary workspace-create"
+              aria-label="Create a fund"
+            >
+              Create fund
             </Link>
+          )}
+        </aside>
+        <section className="fund-collection" aria-labelledby="workspace-funds">
+          <div className="workspace-collection-heading">
+            <div>
+              <h2 id="workspace-funds">Funds</h2>
+              {organizationId && (
+                <div className="workspace-fund-scope">
+                  {organization && (
+                    <Link to={`/organizations/${organization.id}`}>
+                      {fundDisplayName(organization.name)}
+                    </Link>
+                  )}
+                  <Link to="/">All funds</Link>
+                </div>
+              )}
+            </div>
+            <div className="workspace-filters" role="group" aria-label="Filter funds">
+              {filters.map(({ value, label }) => (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={filter === value}
+                  onClick={() => setFilter(value)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
           </div>
-        )}
-      </section>
-    </>
+          {loading ? (
+            <div className="cards" aria-label="Loading funds" role="status">
+              {[0, 1, 2].map((index) => (
+                <div className="fund-card skeleton" key={index} aria-hidden="true" />
+              ))}
+            </div>
+          ) : visibleFunds.length ? (
+            <div className="cards">
+              {visibleFunds.map((fund) => (
+                <FundCard
+                  fund={fund}
+                  stats={fund.fund_address ? stats[fund.fund_address] : undefined}
+                  key={fund.id}
+                />
+              ))}
+            </div>
+          ) : (
+            <p className="workspace-empty muted">
+              {error
+                ? "Funds unavailable."
+                : search
+                  ? 'No matches for "' + query.trim() + '".'
+                  : filter === "drafts"
+                    ? "No drafts yet."
+                    : "No funds yet."}
+            </p>
+          )}
+        </section>
+      </div>
+    </div>
   );
 }
 
 export function CreateDraft() {
   const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const organization = params.get("organization");
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [days, setDays] = useState(7);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  // SC-02 steps 1–2: the theme suggests a template; the R-03 question can override it.
+  const [theme, setTheme] = useState<FundTheme>("friends");
+  const [template, setTemplate] = useState<FundTemplate>("friends");
+  const [fallback, setFallback] = useState(false);
+  useEffect(() => {
+    fetchConfig()
+      .then((config) => setFallback(Boolean(config.fallbackMode)))
+      .catch(() => undefined);
+  }, []);
   async function submit(event: FormEvent) {
     event.preventDefault();
     setBusy(true);
@@ -167,38 +225,104 @@ export function CreateDraft() {
     try {
       const result = await api<{ id: string }>("/drafts", {
         method: "POST",
-        body: json({ name, description, votingDuration: days * 86400 }),
+        body: json({
+          name,
+          description,
+          votingDuration: days * 86400,
+          organizationId: organization || undefined,
+          theme,
+          template: fallback ? "club" : template,
+          // The draft page sizes this level to the real member count (SC-02).
+          ...(fallback
+            ? {}
+            : { policy: startingPolicy(template), policyPreset: startingPreset(template) }),
+        }),
       });
-      navigate(`/draft/${result.id}`);
+      const params = createSearchParams({ created: result.id });
+      if (organization) params.set("organization", organization);
+      navigate(`/?${params}`);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Không thể tạo bản nháp");
+      setError(cause instanceof Error ? cause.message : "Could not create the fund");
     } finally {
       setBusy(false);
     }
   }
   return (
     <div className="narrow">
-      <div className="page-heading">
-        <div>
-          <span className="eyebrow">BƯỚC 1 / 3</span>
-          <h1>Tạo quỹ mới</h1>
-          <p>Đặt tên và quy tắc bỏ phiếu. Bạn sẽ mời thành viên trước khi triển khai.</p>
-        </div>
-      </div>
+      {organization && (
+        <Link className="fund-back" to={`/?${createSearchParams({ organization })}`}>
+          <span aria-hidden="true">&larr;</span> Back to funds
+        </Link>
+      )}
+      <header className="page-heading">
+        <h1>Create a fund</h1>
+      </header>
       <form className="card form-card" onSubmit={submit}>
+        <fieldset className="plain-fieldset">
+          <legend>What is the fund for?</legend>
+          <div className="theme-choices">
+            {fundThemes.map((item) => (
+              <button
+                type="button"
+                key={item.code}
+                className="theme-choice"
+                data-theme={item.code}
+                aria-pressed={theme === item.code}
+                onClick={() => {
+                  setTheme(item.code);
+                  setTemplate(item.template);
+                }}
+              >
+                <FundArt seed={item.code} theme={item.code} />
+                <strong>{item.name}</strong>
+                <small>{item.description}</small>
+              </button>
+            ))}
+          </div>
+        </fieldset>
+        {fallback ? (
+          <Notice message="New funds use the club rules for now." />
+        ) : (
+          <fieldset className="plain-fieldset">
+            <legend>Is the money still yours after you put it in, or is it a gift?</legend>
+            <label className="acknowledge">
+              <input
+                type="radio"
+                name="template"
+                checked={template === "friends"}
+                onChange={() => setTemplate("friends")}
+              />
+              <span>
+                Still mine: members contribute and can leave with their share (Friends rules).
+              </span>
+            </label>
+            <label className="acknowledge">
+              <input
+                type="radio"
+                name="template"
+                checked={template === "club"}
+                onChange={() => setTemplate("club")}
+              />
+              <span>A gift: people donate and a board approves spending (Club rules).</span>
+            </label>
+            <small className="field-help">
+              The theme is only a label; the money rules come from this answer.
+            </small>
+          </fieldset>
+        )}
         <label>
-          Tên quỹ
+          Name
           <input
             value={name}
             onChange={(event) => setName(event.target.value)}
             minLength={2}
             maxLength={80}
             required
-            placeholder="Ví dụ: Chuyến đi Đà Lạt"
+            placeholder="For example: Community learning fund"
           />
         </label>
         <label>
-          Mô tả
+          Description
           <textarea
             value={description}
             onChange={(event) => setDescription(event.target.value)}
@@ -206,23 +330,23 @@ export function CreateDraft() {
             maxLength={500}
             required
             rows={3}
-            placeholder="Quỹ này dùng để làm gì?"
+            placeholder="What will this support?"
           />
         </label>
         <label>
-          Thời hạn bỏ phiếu cho mỗi đề xuất
+          Voting period
           <select value={days} onChange={(event) => setDays(Number(event.target.value))}>
-            <option value={1}>1 ngày</option>
-            <option value={3}>3 ngày</option>
-            <option value={7}>7 ngày</option>
-            <option value={14}>14 ngày</option>
-            <option value={30}>30 ngày</option>
+            <option value={1}>1 day</option>
+            <option value={3}>3 days</option>
+            <option value={7}>7 days</option>
+            <option value={14}>14 days</option>
+            <option value={30}>30 days</option>
           </select>
         </label>
-        <Notice message="Sau khi triển khai, thành viên và quy tắc sẽ không thể sửa." />
+
         {error && <Notice message={error} kind="error" />}
         <button className="primary" disabled={busy}>
-          {busy ? "Đang lưu…" : "Tiếp tục mời thành viên →"}
+          {busy ? "Creating..." : "Create"}
         </button>
       </form>
     </div>

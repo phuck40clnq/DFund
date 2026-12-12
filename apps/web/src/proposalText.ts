@@ -1,5 +1,5 @@
 import { describePolicy, formatDuration, unpackPolicy } from "@dfund/shared";
-import { Kind, addressOfValue, money, shortAddress } from "./chain";
+import { Kind, money } from "./chain";
 
 type ProposalFields = { kind: number; recipient: string; amount: bigint };
 
@@ -7,15 +7,15 @@ type ProposalFields = { kind: number; recipient: string; amount: bigint };
 export function proposalSummary(proposal: ProposalFields, nameOf: (address: string) => string) {
   switch (proposal.kind) {
     case Kind.AddMember:
-      return `Thêm ${nameOf(proposal.recipient)} vào quỹ`;
+      return `Add ${nameOf(proposal.recipient)} as an approver`;
     case Kind.RemoveMember:
-      return `Loại ${nameOf(proposal.recipient)} khỏi quỹ và hoàn phần của họ`;
+      return `Remove ${nameOf(proposal.recipient)} as an approver`;
     case Kind.SetThreshold:
-      return `Đổi ngưỡng duyệt thành ${proposal.amount.toString()} phiếu`;
+      return `Set required approvals to ${proposal.amount.toString()} votes`;
     case Kind.SetPolicy:
-      return `Đổi chính sách duyệt chi: ${policyHeadline(proposal.amount)}`;
+      return `Update the approval policy: ${policyHeadline(proposal.amount)}`;
     case Kind.ReplaceMember:
-      return `Thay ví của ${nameOf(proposal.recipient)} bằng ${shortAddress(addressOfValue(proposal.amount))}`;
+      return `Replace the wallet for ${nameOf(proposal.recipient)}`;
     default:
       return `${money(proposal.amount)} → ${nameOf(proposal.recipient)}`;
   }
@@ -42,10 +42,10 @@ export function policyHeadline(packed: bigint) {
   const policy = unpackPolicy(packed);
   const parts = [
     policy.largeSpendBps
-      ? `chi trên ${policy.largeSpendBps / 100}% số dư cần ${policy.largeThreshold} phiếu`
-      : "không phân tầng khoản chi",
-    policy.timelock ? `chờ ${formatDuration(policy.timelock)}` : "không chờ",
-    policy.vetoThreshold ? `${policy.vetoThreshold} phiếu phủ quyết` : "không phủ quyết",
+      ? `payments over ${policy.largeSpendBps / 100}% of the balance require ${policy.largeThreshold} votes`
+      : "one approval threshold for all payments",
+    policy.timelock ? `wait ${formatDuration(policy.timelock)}` : "no waiting period",
+    policy.vetoThreshold ? `${policy.vetoThreshold} vetoes` : "vetoes disabled",
   ];
   return parts.join(" · ");
 }

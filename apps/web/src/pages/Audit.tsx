@@ -1,7 +1,14 @@
-import { useEffect, useState, type FormEvent } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { useNavigate, useParams } from "react-router-dom";
 import { getAddress, type PublicClient } from "viem";
-import { auditFund, formatDuration, type AuditReport, type FundEvent } from "@dfund/shared";
+import {
+  auditFund,
+  auditSharedFund,
+  formatDuration,
+  type AuditReport,
+  type FundEvent,
+  type SharedAuditReport,
+} from "@dfund/shared";
 import { CopyButton, ExplorerLink, Notice } from "../ui";
 import {
   kindLabels,
@@ -12,257 +19,309 @@ import {
   stateLabels,
   validAddress,
 } from "../chain";
+import { api } from "../api";
+import { isSharedFund } from "../sharedChain";
+import { AuditFundPicker, type AuditFundOption } from "../components/AuditFundPicker";
+import { SharedAuditReportView } from "../components/SharedAuditReport";
 import { statePills } from "../proposalText";
 
 function describe(event: FundEvent) {
   switch (event.name) {
     case "Contribution":
-      return `${shortAddress(event.member)} góp ${money(event.amount)}`;
+      return `${shortAddress(event.member)} contributed ${money(event.amount)}`;
     case "ProposalCreated":
-      return `${shortAddress(event.proposer)} tạo đề xuất #${event.id} (${kindLabels[event.kind] ?? event.kind})`;
+      return `${shortAddress(event.proposer)} created proposal #${event.id} (${kindLabels[event.kind] ?? event.kind})`;
     case "VoteCast":
-      return `${shortAddress(event.member)} ${event.approve ? "đồng ý" : "từ chối"} #${event.id}`;
+      return `${shortAddress(event.member)} ${event.approve ? "approved" : "rejected"} #${event.id}`;
     case "ProposalExecuted":
-      return `${shortAddress(event.executor)} thực thi #${event.id}`;
+      return `${shortAddress(event.executor)} executed #${event.id}`;
     case "MemberAdded":
-      return `${shortAddress(event.member)} trở thành thành viên`;
+      return `${shortAddress(event.member)} became an approver`;
     case "MemberRemoved":
-      return `${shortAddress(event.member)} ${event.voluntary ? "rời quỹ" : "bị loại"}, nhận lại ${money(event.refund)}`;
+      return `${shortAddress(event.member)} ${event.voluntary ? "left the fund" : "was removed"}, refunded ${money(event.refund)}`;
     case "ThresholdChanged":
-      return `Ngưỡng duyệt là ${event.threshold} phiếu`;
+      return `Required approvals: ${event.threshold} votes`;
     case "ProposalQueued":
-      return `${shortAddress(event.member)} xếp hàng #${event.id}, cần ${event.required} phiếu`;
+      return `${shortAddress(event.member)} queued #${event.id}, requiring ${event.required} votes`;
     case "VetoCast":
-      return `${shortAddress(event.member)} phủ quyết #${event.id} (${event.vetoes} phiếu)`;
+      return `${shortAddress(event.member)} vetoed #${event.id} (${event.vetoes} votes)`;
     case "ProposalCancelled":
-      return `${shortAddress(event.proposer)} hủy #${event.id}`;
+      return `${shortAddress(event.proposer)} cancelled #${event.id}`;
     case "PolicyChanged":
-      return `Chính sách: ${
+      return `Policy: ${
         event.policy.largeSpendBps
-          ? `chi trên ${event.policy.largeSpendBps / 100}% cần ${event.policy.largeThreshold} phiếu`
-          : "không phân tầng"
-      }, ${event.policy.timelock ? `chờ ${formatDuration(event.policy.timelock)}` : "không chờ"}, ${
-        event.policy.vetoThreshold
-          ? `${event.policy.vetoThreshold} phiếu phủ quyết`
-          : "không phủ quyết"
+          ? `payments over ${event.policy.largeSpendBps / 100}% requires ${event.policy.largeThreshold} votes`
+          : "no payment tiers"
+      }, ${event.policy.timelock ? `wait ${formatDuration(event.policy.timelock)}` : "no waiting period"}, ${
+        event.policy.vetoThreshold ? `${event.policy.vetoThreshold} vetoes` : "vetoes disabled"
       }`;
   }
 }
 
 /**
- * Public, login-free page. It talks only to the blockchain node (never the DFund server) and
- * replays the fund's event log to confirm the contract's numbers add up.
+ * Verification replays blockchain events independently. An optional authenticated
+ * server list helps select a fund; it never supplies verification results.
  */
-export function AuditPage() {
+export function AuditPage({ signedIn = false }: { signedIn?: boolean }) {
   const { address: raw } = useParams();
   const navigate = useNavigate();
-  const [input, setInput] = useState(raw ?? "");
-  const [report, setReport] = useState<AuditReport | null>(null);
-  const [progress, setProgress] = useState("");
-  const [error, setError] = useState("");
+  const [funds, setFunds] = useState<AuditFundOption[]>([]);
+  const [listLoading, setListLoading] = useState(signedIn);
+  const [listFailed, setListFailed] = useState(false);
+  const [listAttempt, setListAttempt] = useState(0);
+  const [attempt, setAttempt] = useState(0);
+  const [verification, setVerification] = useState<{
+    address: string;
+    report?: AuditReport;
+    shared?: SharedAuditReport;
+    progress?: string;
+    error?: string;
+  } | null>(null);
   const address = raw && validAddress(raw) ? getAddress(raw) : null;
+
+  useEffect(() => {
+    if (!signedIn) return;
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (cancelled) return;
+      setListLoading(true);
+      setListFailed(false);
+      api<{ funds: AuditFundOption[] }>("/funds")
+        .then((data) => {
+          if (!cancelled) setFunds(data.funds.filter((fund) => validAddress(fund.fund_address)));
+        })
+        .catch(() => {
+          if (!cancelled) setListFailed(true);
+        })
+        .finally(() => {
+          if (!cancelled) setListLoading(false);
+        });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [signedIn, listAttempt]);
 
   useEffect(() => {
     if (!address) return;
     let cancelled = false;
     queueMicrotask(() => {
       if (cancelled) return;
-      setReport(null);
-      setError("");
-      auditFund(publicClient as unknown as PublicClient, address, {
-        chunk: localDemo ? 100_000n : 2_000n,
-        onProgress: (message) => !cancelled && setProgress(message),
-      })
-        .then((result) => !cancelled && setReport(result))
-        .catch((cause: Error) => !cancelled && setError(cause.message))
-        .finally(() => !cancelled && setProgress(""));
+      setVerification({ address, progress: "" });
+      // R-75: the old checks are for the old contracts. Ask sharedFundVersion() first (05-app.md §2.6).
+      // A failed read says nothing about the kind, so run neither set of checks on it.
+      void isSharedFund(address).then(
+        (shared) => {
+          if (cancelled) return;
+          if (shared) runSharedAudit();
+          else runAudit();
+        },
+        () => {
+          if (!cancelled)
+            setVerification({
+              address,
+              error: "Could not read this fund from the blockchain. Try again.",
+            });
+        },
+      );
     });
+    const options = {
+      chunk: localDemo ? 100_000n : 2_000n,
+      onProgress: (progress: string) => {
+        if (!cancelled) setVerification({ address, progress });
+      },
+    };
+    const failed = (cause: unknown) => {
+      if (!cancelled)
+        setVerification({
+          address,
+          error: cause instanceof Error ? cause.message : "Verification failed. Try again.",
+        });
+    };
+    const runSharedAudit = () =>
+      auditSharedFund(publicClient as unknown as PublicClient, address, options)
+        .then((shared) => {
+          if (!cancelled) setVerification({ address, shared });
+        })
+        .catch(failed);
+    const runAudit = () =>
+      auditFund(publicClient as unknown as PublicClient, address, options)
+        .then((report) => {
+          if (!cancelled) setVerification({ address, report });
+        })
+        .catch(failed);
     return () => {
       cancelled = true;
     };
-  }, [address]);
+  }, [address, attempt]);
 
-  function submit(event: FormEvent) {
-    event.preventDefault();
-    const value = input.trim();
-    if (!validAddress(value)) return setError("Nhập địa chỉ contract quỹ hợp lệ (0x…)");
-    navigate(`/audit/${getAddress(value)}`);
+  function verify(target: string) {
+    const next = getAddress(target);
+    if (next === address) setAttempt((value) => value + 1);
+    else navigate(`/audit/${next}`);
   }
-
+  // Never display another fund's results while the route/request changes.
+  const current = verification?.address === address ? verification : null;
+  const report = current?.report ?? null;
+  const shared = current?.shared ?? null;
+  const progress = current?.progress ?? "";
+  const error = raw && !address ? "Invalid fund address." : (current?.error ?? "");
   const failed = report?.checks.filter((check) => !check.ok).length ?? 0;
   return (
-    <div className="site-shell">
-      <header className="topbar">
-        <Link className="brand" to="/">
-          <span className="brand-mark">D</span>
-          <span>DFund</span>
-        </Link>
-        <span className="account">Kiểm chứng công khai · không cần đăng nhập</span>
+    <div className="audit-page">
+      <header className="page-heading">
+        <h1>Verify</h1>
       </header>
-      <main className="page">
-        <div className="page-heading">
-          <div>
-            <span className="eyebrow">KIỂM CHỨNG ĐỘC LẬP</span>
-            <h1>Đừng tin máy chủ. Hãy tự kiểm tra quỹ.</h1>
-            <p>
-              Trang này chỉ đọc từ nút blockchain ({localDemo ? "Anvil cục bộ" : "Base Sepolia"}),
-              không hỏi máy chủ DFund. Nó dựng lại toàn bộ lịch sử quỹ từ các sự kiện rồi đối chiếu
-              với số liệu hiện tại của contract.
-            </p>
-          </div>
-        </div>
-        <form className="card form-card" onSubmit={submit}>
-          <label>
-            Địa chỉ contract của quỹ
-            <input
-              value={input}
-              onChange={(event) => setInput(event.target.value)}
-              placeholder="0x…"
-              spellCheck={false}
-            />
-          </label>
-          <button className="primary" type="submit">
-            Kiểm chứng
-          </button>
-        </form>
-        {error && <Notice message={error} kind="error" />}
-        {address && !report && !error && (
-          <div className="card form-card">Đang kiểm chứng… {progress}</div>
-        )}
-        {report && (
-          <>
-            <Notice
-              kind={failed ? "error" : "success"}
-              message={
-                failed
-                  ? `${failed} trên ${report.checks.length} kiểm tra KHÔNG đạt. Đừng tin dữ liệu hiển thị ở nơi khác cho tới khi hiểu vì sao.`
-                  : `Cả ${report.checks.length} kiểm tra đều đạt trên ${report.events.length} sự kiện (block ${report.fromBlock} đến ${report.toBlock}).`
-              }
-            />
-            <div className="stats">
-              <div className="stat primary-stat">
-                <span>{report.name}</span>
-                <strong>{money(report.balance)}</strong>
-                <small>số dư trên chuỗi</small>
-              </div>
-              <div className="stat">
-                <span>Quy tắc chi</span>
-                <strong>
-                  {report.threshold.toString()} / {report.members.length}
-                </strong>
-                <small>
-                  hạn bỏ phiếu {formatDuration(Number(report.votingDuration))}
-                  {report.policy.timelock > 0 && ` · chờ ${formatDuration(report.policy.timelock)}`}
-                  {report.policy.vetoThreshold > 0 &&
-                    ` · ${report.policy.vetoThreshold} phiếu phủ quyết`}
-                </small>
-              </div>
-              <div className="stat">
-                <span>Đề xuất</span>
-                <strong>{report.proposals.length}</strong>
-                <small>luật đã đổi {report.epoch} lần</small>
-              </div>
+      <AuditFundPicker
+        key={raw ?? ""}
+        funds={funds}
+        signedIn={signedIn}
+        loading={listLoading}
+        failed={listFailed}
+        initialAddress={raw ?? ""}
+        onVerify={verify}
+        onRetry={() => setListAttempt((value) => value + 1)}
+      />
+      {error && <Notice message={error} kind="error" />}
+      {address && !report && !shared && !error && <Notice message={`Verifying… ${progress}`} />}
+      {shared && <SharedAuditReportView report={shared} />}
+      {report && (
+        <>
+          <Notice
+            kind={failed ? "error" : "success"}
+            message={
+              failed
+                ? `${failed} of ${report.checks.length} checks failed. Review the details.`
+                : `All ${report.checks.length} checks passed across ${report.events.length} events (blocks ${report.fromBlock} to ${report.toBlock}).`
+            }
+          />
+          <dl className="fund-metrics audit-metrics">
+            <div className="fund-metric">
+              <dt>On-chain balance</dt>
+              <dd>{money(report.balance)}</dd>
+              <dd className="audit-metric-note">{report.name}</dd>
             </div>
-            <section className="card form-card">
-              <h2>Các kiểm tra</h2>
-              <div className="audit-checks">
-                {report.checks.map((check) => (
-                  <div className={`audit-check ${check.ok ? "ok" : "bad"}`} key={check.id}>
-                    <span aria-hidden>{check.ok ? "✔" : "✖"}</span>
-                    <div>
-                      <strong>{check.label}</strong>
-                      <small>{check.detail}</small>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </section>
-            <section className="card form-card">
-              <h2>Thông tin contract</h2>
-              <div className="review-grid">
-                <span>Địa chỉ quỹ</span>
-                <strong>
-                  <span className="address-chip" title={report.fund}>
-                    {report.fund}
-                    <CopyButton value={report.fund} className="" />
+            <div className="fund-metric">
+              <dt>Approval rules</dt>
+              <dd>
+                {report.threshold.toString()} / {report.members.length}
+              </dd>
+              <dd className="audit-metric-note">
+                voting period {formatDuration(Number(report.votingDuration))}
+                {report.policy.timelock > 0 &&
+                  ` · waiting period ${formatDuration(report.policy.timelock)}`}
+                {report.policy.vetoThreshold > 0 && ` · ${report.policy.vetoThreshold} vetoes`}
+              </dd>
+            </div>
+            <div className="fund-metric">
+              <dt>Proposals</dt>
+              <dd>{report.proposals.length}</dd>
+              <dd className="audit-metric-note">Rule changes {report.epoch}</dd>
+            </div>
+          </dl>
+          <section className="card form-card">
+            <h2>Checks</h2>
+            <div className="audit-checks">
+              {report.checks.map((check) => (
+                <div className={`audit-check ${check.ok ? "ok" : "bad"}`} key={check.id}>
+                  <span role="img" aria-label={check.ok ? "Passed" : "Failed"}>
+                    {check.ok ? "✔" : "✖"}
                   </span>
-                </strong>
-                <span>Token</span>
-                <strong>
-                  <ExplorerLink type="address" value={report.token}>
-                    {report.token}
+                  <div>
+                    <strong>{check.label}</strong>
+                    <small>{check.detail}</small>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+          <section className="card form-card">
+            <h2>Contract details</h2>
+            <div className="review-grid">
+              <span>Contract</span>
+              <strong>
+                <span className="address-chip" title={report.fund}>
+                  {report.fund}
+                  <CopyButton value={report.fund} label="Copy address" className="" />
+                </span>
+              </strong>
+              <span>Token</span>
+              <strong>
+                <ExplorerLink type="address" value={report.token}>
+                  {report.token}
+                </ExplorerLink>
+              </strong>
+              <span>Contract size</span>
+              <strong>{report.codeSize} bytes; no upgrade or owner privileges</strong>
+            </div>
+            <p>
+              Verify from the command line: <code>pnpm verify:fund {report.fund}</code>
+            </p>
+          </section>
+          <section className="card form-card">
+            <h2>Approvers</h2>
+            <div className="member-list">
+              {report.members.map((member) => (
+                <div className="member-row" key={member.address}>
+                  <div>
+                    <strong title={member.address}>{member.address}</strong>
+                  </div>
+                  <div>
+                    <span className="pill">Contributed {money(member.contributed)}</span>
+                    {!report.treasury && (
+                      <span className="pill">Withdrawable share {money(member.share)}</span>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+          <section className="card form-card">
+            <h2>Proposals</h2>
+            {report.proposals.length ? (
+              [...report.proposals].reverse().map((proposal) => (
+                <div className="proposal-row static" key={proposal.id.toString()}>
+                  <div>
+                    <strong>
+                      #{proposal.id.toString()} · {proposal.description}
+                    </strong>
+                    <small>
+                      {kindLabels[proposal.kind]} · {proposal.approvals} approvals /{" "}
+                      {proposal.rejections} rejections · requires {proposal.required.toString()}
+                      {proposal.vetoes > 0 && ` · ${proposal.vetoes} vetoes`}
+                      {proposal.kind === 0 && ` · ${money(proposal.amount)}`}
+                    </small>
+                  </div>
+                  <span className={`pill ${statePills[proposal.state] ?? ""}`}>
+                    {stateLabels[proposal.state]}
+                  </span>
+                </div>
+              ))
+            ) : (
+              <p>No proposals yet.</p>
+            )}
+          </section>
+          <section className="card form-card">
+            <h2>On-chain activity</h2>
+            {[...report.events]
+              .reverse()
+              .slice(0, 200)
+              .map((event) => (
+                <div className="history-row" key={`${event.transactionHash}-${event.logIndex}`}>
+                  <span className="history-dot" />
+                  <div>
+                    <strong>{event.name}</strong>
+                    <span className="history-text">{describe(event)}</span>
+                    <small>Block #{event.blockNumber.toString()}</small>
+                  </div>
+                  <ExplorerLink type="tx" value={event.transactionHash}>
+                    {localDemo ? undefined : "View transaction"}
                   </ExplorerLink>
-                </strong>
-                <span>Kích thước bytecode</span>
-                <strong>{report.codeSize} byte, không có quyền nâng cấp hay quản trị viên</strong>
-              </div>
-              <p>
-                Tự kiểm tra bằng dòng lệnh: <code>pnpm verify:fund {report.fund}</code>
-              </p>
-            </section>
-            <section className="card form-card">
-              <h2>Thành viên</h2>
-              <div className="member-list">
-                {report.members.map((member) => (
-                  <div className="member-row" key={member.address}>
-                    <div>
-                      <strong title={member.address}>{member.address}</strong>
-                    </div>
-                    <div>
-                      <span className="pill">Đã góp {money(member.contributed)}</span>
-                      <span className="pill">Rút được {money(member.share)}</span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </section>
-            <section className="card form-card">
-              <h2>Đề xuất</h2>
-              {report.proposals.length ? (
-                [...report.proposals].reverse().map((proposal) => (
-                  <div className="proposal-row static" key={proposal.id.toString()}>
-                    <div>
-                      <strong>
-                        #{proposal.id.toString()} · {proposal.description}
-                      </strong>
-                      <small>
-                        {kindLabels[proposal.kind]} · {proposal.approvals} đồng ý /{" "}
-                        {proposal.rejections} từ chối · cần {proposal.required.toString()}
-                        {proposal.vetoes > 0 && ` · ${proposal.vetoes} phủ quyết`}
-                        {proposal.kind === 0 && ` · ${money(proposal.amount)}`}
-                      </small>
-                    </div>
-                    <span className={`pill ${statePills[proposal.state] ?? ""}`}>
-                      {stateLabels[proposal.state]}
-                    </span>
-                  </div>
-                ))
-              ) : (
-                <p>Chưa có đề xuất.</p>
-              )}
-            </section>
-            <section className="card form-card">
-              <h2>Nhật ký sự kiện trên chuỗi</h2>
-              {[...report.events]
-                .reverse()
-                .slice(0, 200)
-                .map((event) => (
-                  <div className="history-row" key={`${event.transactionHash}-${event.logIndex}`}>
-                    <span className="history-dot" />
-                    <div>
-                      <strong>{event.name}</strong>
-                      <span className="history-text">{describe(event)}</span>
-                      <small>Block #{event.blockNumber.toString()}</small>
-                    </div>
-                    <ExplorerLink type="tx" value={event.transactionHash}>
-                      {localDemo ? undefined : "Xem giao dịch"}
-                    </ExplorerLink>
-                  </div>
-                ))}
-            </section>
-          </>
-        )}
-      </main>
+                </div>
+              ))}
+          </section>
+        </>
+      )}
     </div>
   );
 }
