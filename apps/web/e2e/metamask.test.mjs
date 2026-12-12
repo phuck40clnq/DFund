@@ -187,10 +187,109 @@ try {
   await waitText(page, "Contributed $7.");
   await noUnlockPrompt(page);
   assert.ok(extension.sent.length > sent, "MetaMask signed after the switch");
+
+  // A6: an account that only MetaMask can sign for, in its own browser context.
+  const newcomer = mockExtension(key);
+  const soloContext = await browser.createBrowserContext();
+  const solo = await soloContext.newPage();
+  solo.on("pageerror", (error) => errors.push(`solo: ${error.message}`));
+  await installExtension(solo, newcomer);
+  await solo.goto(BASE);
+  await clickText(solo, "button", "Create an account");
+  await solo.type("#wallet-display-name", "M");
+  await clickText(solo, "button", "Create account with MetaMask");
+  await waitText(solo, "Display name must contain 2-60 characters.");
+  await solo.type("#wallet-display-name", "ai Anh");
+  await clickText(solo, "button", "Create account with MetaMask");
+  await waitText(solo, "This MetaMask account already has a DFund account.");
+  newcomer.use(generatePrivateKey());
+  newcomer.reject = true;
+  await clickText(solo, "button", "Create account with MetaMask");
+  await waitText(solo, "You declined the signature in MetaMask. No account was created.");
+  newcomer.reject = false;
+  await clickText(solo, "button", "Create account with MetaMask");
+  await waitText(solo, "Workspace");
+  await waitText(solo, "Mai Anh");
+  await solo.click(".account-menu > summary");
+  assert.equal(
+    await solo.$$eval(".account-menu-panel button", (buttons) =>
+      buttons.some((button) => button.textContent.trim() === "Export private key"),
+    ),
+    false,
+    "no key to export: MetaMask holds it",
+  );
+  await solo.click('.account-menu-panel a[href="/account"]');
+  await waitText(solo, "MetaMask signs for this account.");
+  assert.equal(
+    await solo.$$eval("button", (b) =>
+      b.some((x) => x.textContent.trim() === "Stop using MetaMask"),
+    ),
+    false,
+  );
+
+  // The MetaMask-only account creates a fund; the password owner joins; MetaMask signs activation.
+  await solo.click('.workspace-sidebar nav a[href="/"]');
+  await (await solo.waitForSelector('a[href="/create"]')).click();
+  await waitText(solo, "Create a fund");
+  await solo.type('input[placeholder="For example: Community learning fund"]', `Solo ${suffix}`);
+  await solo.type("textarea", "MetaMask-only account check");
+  await clickText(solo, "button", "Create");
+  await waitText(solo, "Draft saved.");
+  const soloDraft = await solo.waitForFunction(
+    (name) =>
+      [...document.querySelectorAll('a[href^="/draft/"]')].find((link) =>
+        link.textContent.includes(name),
+      ),
+    {},
+    `Solo ${suffix}`,
+  );
+  await soloDraft.asElement().click();
+  await clickText(solo, "button", "Invite");
+  const soloInvite = await (
+    await solo.waitForSelector("input.invite-link")
+  ).evaluate((input) => input.value);
+  await page.goto(soloInvite);
+  await clickText(page, "button", "Join fund");
+  await waitText(page, "Joined.");
+  await solo.reload();
+  await clickText(solo, "button", "Activate fund");
+  await clickText(solo, ".modal button", "Sign and activate");
+  await solo.waitForFunction(() => location.pathname.startsWith("/fund/"), { timeout: 60000 });
+  await noUnlockPrompt(solo);
+  assert.ok(newcomer.sent.length >= 1);
+
+  // MetaMask locked on reload: nothing opens on load; signing asks to connect MetaMask, not a password.
+  newcomer.locked = true;
+  await solo.reload();
+  await waitText(solo, "Fund balance");
+  await clickText(solo, "button", "Add token");
+  await clickText(solo, "button", "Add tokens");
+  await waitText(solo, "Test tokens added to your wallet.");
+  await solo.waitForFunction(() => {
+    const label = [...document.querySelectorAll(".review-grid span")].find(
+      (span) => span.textContent.trim() === "Available balance",
+    );
+    return label && label.nextElementSibling?.textContent.trim() !== "$0";
+  });
+  await contribute(solo, 8);
+  await waitText(solo, "This account signs with MetaMask.");
+  assert.equal(await solo.$("#unlock-password"), null, "no password field for this account");
+  await clickText(solo, ".modal button", "Connect MetaMask");
+  await waitText(solo, "MetaMask is connected. Press the button again to sign with MetaMask.");
+  await clickText(solo, "button", "Contribute");
+  await clickText(solo, ".modal button", "Sign and contribute");
+  await waitText(solo, "Contributed $8.");
+
+  // Next visit: sign in with MetaMask (A3) works for the MetaMask-only account.
+  await signOut(solo);
+  await clickText(solo, "button", "Sign in with MetaMask");
+  await waitText(solo, "Workspace");
+  await waitText(solo, "Mai Anh");
+  await soloContext.close();
   await signOut(page);
   assert.deepEqual(errors, []);
   console.log(
-    "PASS: MetaMask sign-in refuses unknown and declined accounts, signs in an exported key, adds the local network, signs activation and a contribution without a password, reconnects after reload without a prompt, and forgets the extension on sign-out. A5: connects MetaMask to a password session only for the matching account, signs with it, stops using it, and switches to it from the password prompt.",
+    "PASS: MetaMask sign-in refuses unknown and declined accounts, signs in an exported key, adds the local network, signs activation and a contribution without a password, reconnects after reload without a prompt, and forgets the extension on sign-out. A5: connects MetaMask to a password session only for the matching account, signs with it, stops using it, and switches to it from the password prompt. A6: creates a MetaMask-only account (refuses short names, known wallets and declines), no key export, activates and contributes with MetaMask, asks to connect MetaMask instead of a password, and signs in again with MetaMask.",
   );
 } finally {
   await browser.close();

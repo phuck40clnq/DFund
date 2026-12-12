@@ -79,7 +79,11 @@ export function registerWalletAuth(app: FastifyInstance, openSession: Session) {
       );
       return { message: testMessage(address, nonce) };
     }
-    if (body.purpose !== "register" && body.purpose !== "login")
+    if (
+      body.purpose !== "register" &&
+      body.purpose !== "login" &&
+      body.purpose !== "wallet-register"
+    )
       throw new ClientError("Unknown challenge purpose");
     if (!allowChallenge(request.ip))
       throw new ClientError("Too many attempts. Try again in a minute.", 429);
@@ -90,12 +94,20 @@ export function registerWalletAuth(app: FastifyInstance, openSession: Session) {
       const taken = await db.query("SELECT 1 FROM password_accounts WHERE username=$1", [username]);
       if (taken.rows.length) throw new ClientError("This username is already taken.", 409);
     }
+    if (purpose === "wallet-register") {
+      const known = await db.query("SELECT 1 FROM users WHERE address=$1", [address.toLowerCase()]);
+      if (known.rows.length) throw new ClientError("This wallet already has a DFund account.", 409);
+    }
     const nonce = randomBytes(16).toString("hex");
     const issuedAt = new Date();
     const expiresAt = new Date(issuedAt.getTime() + CHALLENGE_SECONDS * 1000);
     const message = challengeMessage({
       address,
-      statement: username ? `Create DFund account ${username}` : "Sign in to DFund",
+      statement: username
+        ? `Create DFund account ${username}`
+        : purpose === "wallet-register"
+          ? "Create a DFund account with this wallet"
+          : "Sign in to DFund",
       nonce,
       issuedAt,
       expiresAt,
@@ -165,6 +177,18 @@ export function registerWalletAuth(app: FastifyInstance, openSession: Session) {
       },
     };
   });
+}
+
+/** Consumes a MetaMask-only registration challenge (A6) and checks the wallet signed it. */
+export async function consumeWalletRegisterChallenge(address: Address, signature: `0x${string}`) {
+  const challenge = await db.query<{ message: string | null }>(
+    "DELETE FROM challenges WHERE address = $1 AND purpose = 'wallet-register' AND expires_at > now() RETURNING message",
+    [address.toLowerCase()],
+  );
+  const message = challenge.rows[0]?.message;
+  if (!message) throw new ClientError(expired);
+  if (!(await verifyMessage({ address, message, signature })))
+    throw new ClientError("Invalid signature", 401);
 }
 
 /** Consumes a registration challenge for `address` and checks it was issued for `username` (§3 step 9.4–9.5). */
