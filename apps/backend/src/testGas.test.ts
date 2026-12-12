@@ -11,13 +11,14 @@ process.env.DEMO_LOCAL = "1";
 process.env.DEMO_DATA_DIR = await mkdtemp(join(tmpdir(), "dfund-test-gas-"));
 const { db, initializeDatabase, closeDatabase } = await import("./db.js");
 const { dripTestGas, gasDripConfig } = await import("./testFunding.js");
+const { dripNetworkKey, networkOf } = await import("./testGasConfig.js");
 const { ClientError } = await import("./validation.js");
 await initializeDatabase();
 after(() => closeDatabase());
 
 const faucet = "0x00000000000000000000000000000000000000f1" as Address;
 const users = Array.from(
-  { length: 8 },
+  { length: 14 },
   (_, index) => `0x00000000000000000000000000000000000000${(index + 16).toString(16)}` as Address,
 );
 for (const user of users)
@@ -28,8 +29,10 @@ const config = {
   minimumBalance: 200_000_000_000_000n,
   reserve: 1_000_000_000_000_000n,
   dailyCap: 50,
+  networkDailyCap: 3,
 };
 type Deps = Parameters<typeof dripTestGas>[1];
+let networks = 0;
 function fake(overrides: Partial<Deps> = {}) {
   const sent: { to: Address; value: bigint }[] = [];
   const balances = new Map<string, bigint>([[faucet, 10n ** 18n]]);
@@ -44,6 +47,7 @@ function fake(overrides: Partial<Deps> = {}) {
     },
     wait: async () => undefined,
     allowAttempt: () => true,
+    network: `network-${++networks}`,
     ...overrides,
   };
   return { deps, sent, balances };
@@ -177,4 +181,48 @@ test("faucet transactions never overlap, so two sends cannot take the same nonce
   );
   assert.equal(sent.length, 2);
   assert.equal(most, 1);
+});
+
+test("one network gets at most 3 drips a day; another network still can", async () => {
+  const shared = users.slice(8, 12) as Address[];
+  const sent: Address[] = [];
+  for (const user of shared.slice(0, 3)) {
+    const { deps, sent: one } = fake({ network: "classroom" });
+    assert.equal((await dripTestGas(user, deps)).status, "sent");
+    sent.push(...one.map((item) => item.to));
+  }
+  const fourth = fake({ network: "classroom" });
+  assert.equal(await statusOf(dripTestGas(shared[3] as Address, fourth.deps)), 429);
+  assert.deepEqual(fourth.sent, []);
+  const elsewhere = fake({ network: "home" });
+  assert.equal((await dripTestGas(shared[3] as Address, elsewhere.deps)).status, "sent");
+  assert.equal(sent.length, 3);
+});
+
+test("a failed send gives the network's daily slot back", async () => {
+  const user = users[12] as Address;
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const broken = fake({
+      network: "flaky",
+      send: async () => {
+        throw new Error("RPC down");
+      },
+    });
+    assert.equal(await statusOf(dripTestGas(user, broken.deps)), 502);
+  }
+  assert.equal((await dripTestGas(user, fake({ network: "flaky" }).deps)).status, "sent");
+});
+
+test("networks are keyed by IPv4 address or IPv6 /64, and stored only as a keyed hash", () => {
+  assert.equal(networkOf("203.0.113.7"), "203.0.113.7");
+  assert.equal(networkOf("::ffff:203.0.113.7"), "203.0.113.7");
+  assert.equal(networkOf("2001:db8:1:2:aaaa::1"), networkOf("2001:0db8:1:2:bbbb:0:0:2"));
+  assert.notEqual(networkOf("2001:db8:1:2::1"), networkOf("2001:db8:1:3::1"));
+  assert.equal(networkOf("::1"), "0:0:0:0::/64");
+  const key = dripNetworkKey("203.0.113.7", "secret-a");
+  assert.match(key, /^[0-9a-f]{64}$/);
+  assert.equal(key, dripNetworkKey("203.0.113.7", "secret-a"));
+  assert.notEqual(key, dripNetworkKey("203.0.113.7", "secret-b"));
+  assert.notEqual(key, dripNetworkKey("203.0.113.8", "secret-a"));
+  assert.equal(dripNetworkKey("2001:db8:1:2::1", "k"), dripNetworkKey("2001:db8:1:2::9", "k"));
 });

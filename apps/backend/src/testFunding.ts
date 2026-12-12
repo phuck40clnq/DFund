@@ -13,7 +13,7 @@ import {
   requireAddress,
   uuidOf,
 } from "./helpers.js";
-import { gasDripConfig, type GasDripConfig } from "./testGasConfig.js";
+import { dripNetworkKey, gasDripConfig, type GasDripConfig } from "./testGasConfig.js";
 
 export { gasDripConfig };
 
@@ -39,18 +39,9 @@ export type GasDripDeps = {
   send(to: Address, value: bigint): Promise<Hex>;
   wait(hash: Hex): Promise<void>;
   allowAttempt(): boolean;
+  /** Keyed hash of the caller's IPv4 address or IPv6 /64 (dripNetworkKey). */
+  network: string;
 };
-
-// Kept here, not in db.ts, so this lane does not edit the shared schema file (flagged in the PR).
-let dripTable: Promise<unknown> | null = null;
-const ensureDripTable = () =>
-  (dripTable ??= db.query(`CREATE TABLE IF NOT EXISTS test_gas_drips (
-    address text PRIMARY KEY REFERENCES users(address),
-    status text NOT NULL CHECK (status IN ('sending','sent')),
-    amount text NOT NULL,
-    transaction_hash text,
-    created_at timestamptz NOT NULL DEFAULT now()
-  )`));
 
 /**
  * Sends test ETH to the signed-in user's own wallet, once per account, on Base Sepolia only.
@@ -64,7 +55,6 @@ export async function dripTestGas(user: Address, deps: GasDripDeps) {
       "Test gas is not configured. Ask the operator to set up the faucet.",
       503,
     );
-  await ensureDripTable();
   const address = user.toLowerCase();
   const done = await db.query("SELECT 1 FROM test_gas_drips WHERE address=$1", [address]);
   if (done.rows.length) return { status: "already" as const };
@@ -80,9 +70,15 @@ export async function dripTestGas(user: Address, deps: GasDripDeps) {
     );
     if (Number(today.rows[0]?.count ?? 0) >= deps.config.dailyCap)
       throw new ClientError("Today's test gas is used up. Try again tomorrow.", 429);
+    const fromNetwork = await client.query<{ count: string }>(
+      "SELECT count(*) FROM test_gas_drips WHERE network_key=$1 AND created_at > now() - interval '24 hours'",
+      [deps.network],
+    );
+    if (Number(fromNetwork.rows[0]?.count ?? 0) >= deps.config.networkDailyCap)
+      throw new ClientError("This network has had today's test gas. Try again tomorrow.", 429);
     const inserted = await client.query(
-      "INSERT INTO test_gas_drips(address,status,amount) VALUES($1,'sending',$2) ON CONFLICT (address) DO NOTHING RETURNING address",
-      [address, deps.config.amount.toString()],
+      "INSERT INTO test_gas_drips(address,network_key,status,amount) VALUES($1,$2,'sending',$3) ON CONFLICT (address) DO NOTHING RETURNING address",
+      [address, deps.network, deps.config.amount.toString()],
     );
     return inserted.rows.length === 1;
   });
@@ -144,6 +140,8 @@ export function registerTestFundingRoutes(app: FastifyInstance) {
   app.post("/wallet/test-gas", async (request) => {
     const user = await requireAddress(request);
     const account = faucetAccount();
+    // request.ip is the proxy's CF-Connecting-IP on public (ADR-014 #10); hashed before storage.
+    const network = dripNetworkKey(request.ip, process.env.PROXY_SECRET ?? "dfund-local");
     return dripTestGas(user, {
       chainId: chain.id,
       faucet: account?.address ?? null,
@@ -160,7 +158,8 @@ export function registerTestFundingRoutes(app: FastifyInstance) {
         const receipt = await publicClient.waitForTransactionReceipt({ hash, timeout: 60_000 });
         if (receipt.status !== "success") throw new Error("Test gas transfer reverted");
       },
-      allowAttempt: () => allowGasAttempt(request.ip),
+      allowAttempt: () => allowGasAttempt(network),
+      network,
     });
   });
 

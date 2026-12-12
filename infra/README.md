@@ -164,7 +164,13 @@ Bảng tự tạo khi máy chủ khởi động lần đầu.
 ### P3. Tạo máy chủ trên Render
 
 1. Render → **New** → **Blueprint** → chọn repo DFund, nhánh `demo` (sau khi PR này đã merge). Render đọc [`render.yaml`](../render.yaml) và tạo dịch vụ `dfund-api` (free, Singapore).
-2. Render hỏi các biến `sync: false`. Điền theo [`infra/render/server.env.example`](render/server.env.example):
+2. Tạo **`PROXY_SECRET`**: mật khẩu chung giữa Cloudflare và Render, để máy chủ chỉ nhận lời gọi đi qua trang (ADR-014 #10). Chạy lệnh sau, chép dòng 43 ký tự in ra vào trình quản lý mật khẩu. Không dán vào chat, PR hay file trong repo:
+
+```sh
+node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"
+```
+
+3. Render hỏi các biến `sync: false`. Điền theo [`infra/render/server.env.example`](render/server.env.example):
 
 | Biến                     | Giá trị                                                  |
 | ------------------------ | -------------------------------------------------------- |
@@ -173,9 +179,10 @@ Bảng tự tạo khi máy chủ khởi động lần đầu.
 | `SHARED_FACTORY_ADDRESS` | `sharedFactoryAddress` trong cùng file                   |
 | `WEB_ORIGIN`             | Địa chỉ ở P1, ví dụ `https://dfund.pages.dev`            |
 | `FAUCET_PRIVATE_KEY`     | Khóa ví faucet (B1.2). **Không** dùng khóa ví triển khai |
+| `PROXY_SECRET`           | Chuỗi 43 ký tự ở bước 2                                  |
 
-3. Bấm **Apply**, chờ build xong (5–10 phút). Ghi lại địa chỉ dịch vụ, dạng `https://dfund-api-xxxx.onrender.com`. Đây là **`BACKEND_ORIGIN`**.
-4. Mở `https://dfund-api-xxxx.onrender.com/health`. Phải thấy `{"status":"ok","service":"dfund-backend"}`.
+4. Bấm **Apply**, chờ build xong (5–10 phút). Ghi lại địa chỉ dịch vụ, dạng `https://dfund-api-xxxx.onrender.com`. Đây là **`BACKEND_ORIGIN`**.
+5. Mở `https://dfund-api-xxxx.onrender.com/health`. Phải thấy `{"status":"ok","service":"dfund-backend"}`. Mở `/config` cũng ở địa chỉ đó thì phải bị từ chối (403): máy chủ chỉ trả lời qua trang Cloudflare.
 
 Không đặt `RELAYER_PRIVATE_KEY`, `DEMO_LOCAL`, `DEMO_SHARE`, `FALLBACK_MODE`, `SERVE_WEB`. `render.yaml` để `autoDeployTrigger: "off"`: muốn cập nhật máy chủ thì bấm **Manual Deploy** trên Render.
 
@@ -190,7 +197,13 @@ Mọi dòng phải `OK`. Lệnh này **không** đọc `.env.deployer`, và báo
 ### P4. Đưa trang web lên Cloudflare Pages
 
 1. Mở [`infra/cloudflare/wrangler.toml`](cloudflare/wrangler.toml), thay `https://replace-me.onrender.com` bằng `BACKEND_ORIGIN` ở P3. Nếu tên dự án ở P1 khác `dfund`, sửa cả dòng `name`. Commit thay đổi này (địa chỉ không phải bí mật).
-2. Chạy:
+2. Đặt cùng `PROXY_SECRET` (P3 bước 2) làm bí mật của trang. Lệnh hỏi giá trị, bạn dán vào:
+
+```sh
+cd infra/cloudflare && pnpm dlx wrangler@4 pages secret put PROXY_SECRET --project-name dfund && cd ../..
+```
+
+3. Chạy:
 
 ```sh
 node infra/cloudflare/deploy-pages.mjs
@@ -210,7 +223,7 @@ Rồi thử bằng trình duyệt, ở cửa sổ ẩn danh:
 
 1. Đăng ký tài khoản mới.
 2. Nạp tUSD thử (màn nạp tiền thử). Ví faucet trả gas cho lệnh này.
-3. Tạo quỹ. Trước giao dịch đầu tiên, máy chủ nhỏ giọt 0,001 ETH thử vào ví bạn (một lần cho mỗi tài khoản).
+3. Tạo quỹ. Ví mới không đủ phí gas, nên trang hiện "Getting test ETH…" và máy chủ nhỏ giọt 0,001 ETH thử vào ví bạn (một lần cho mỗi tài khoản, tối đa 3 tài khoản mỗi ngày cho một mạng).
 4. Bấm link giao dịch: phải mở `sepolia.basescan.org`.
 
 ### P6. Trước khi trình bày
@@ -221,15 +234,17 @@ Rồi thử bằng trình duyệt, ở cửa sổ ẩn danh:
 
 ### P7. Khi có sự cố
 
-| Thấy                                                     | Nghĩa là                                      | Làm                                                                                                            |
-| -------------------------------------------------------- | --------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `The DFund API is not configured on this site yet` (503) | `BACKEND_ORIGIN` còn là chỗ giữ               | Làm lại P4 bước 1–2                                                                                            |
-| `Request origin is not allowed` (403)                    | `WEB_ORIGIN` trên Render khác địa chỉ đang mở | Sửa `WEB_ORIGIN` trên Render. Link xem trước dạng `abc123.dfund.pages.dev` không dùng được; dùng địa chỉ chính |
-| `Today's test gas is used up` (429)                      | Đã đủ 50 tài khoản trong 24 giờ               | Chờ, hoặc tăng `FAUCET_DAILY_CAP` (tối đa 500)                                                                 |
-| `The test gas faucet is empty` (503)                     | Ví faucet hết ETH                             | Xin thêm ETH vào **địa chỉ** ví faucet                                                                         |
-| Render log: `self-signed certificate`                    | Thiếu đuôi SSL ở `DATABASE_URL`               | Thêm `?uselibpqcompat=true&sslmode=require`                                                                    |
-| Supabase báo project paused                              | 7 ngày không hoạt động                        | Supabase → project → Restore                                                                                   |
-| Lời gọi đầu tiên chậm khoảng 1 phút                      | Máy chủ đang thức dậy                         | Bình thường với gói free (P6)                                                                                  |
+| Thấy                                                     | Nghĩa là                                                               | Làm                                                                                                            |
+| -------------------------------------------------------- | ---------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `The DFund API is not configured on this site yet` (503) | `BACKEND_ORIGIN` còn là chỗ giữ, hoặc trang chưa có `PROXY_SECRET`     | Làm lại P4 bước 1–3                                                                                            |
+| `Open DFund through its website` (403)                   | Gọi thẳng Render, hoặc `PROXY_SECRET` ở Cloudflare và Render khác nhau | Đặt lại cùng một giá trị ở P3 và P4 bước 2, rồi Manual Deploy trên Render và chạy lại P4 bước 3                |
+| `This network has had today's test gas` (429)            | Mạng này (cùng IP) đã nhận 3 lần trong 24 giờ                          | Chờ ngày sau, hoặc dùng ETH tự xin ở faucet                                                                    |
+| `Request origin is not allowed` (403)                    | `WEB_ORIGIN` trên Render khác địa chỉ đang mở                          | Sửa `WEB_ORIGIN` trên Render. Link xem trước dạng `abc123.dfund.pages.dev` không dùng được; dùng địa chỉ chính |
+| `Today's test gas is used up` (429)                      | Đã đủ 50 tài khoản trong 24 giờ                                        | Chờ, hoặc tăng `FAUCET_DAILY_CAP` (tối đa 500)                                                                 |
+| `The test gas faucet is empty` (503)                     | Ví faucet hết ETH                                                      | Xin thêm ETH vào **địa chỉ** ví faucet                                                                         |
+| Render log: `self-signed certificate`                    | Thiếu đuôi SSL ở `DATABASE_URL`                                        | Thêm `?uselibpqcompat=true&sslmode=require`                                                                    |
+| Supabase báo project paused                              | 7 ngày không hoạt động                                                 | Supabase → project → Restore                                                                                   |
+| Lời gọi đầu tiên chậm khoảng 1 phút                      | Máy chủ đang thức dậy                                                  | Bình thường với gói free (P6)                                                                                  |
 
 **Nếu nghi lộ khóa ví faucet:** xóa `FAUCET_PRIVATE_KEY` trên Render ngay. Người phát tUSD của contract không đổi được, nên phải làm lại B1 với ví faucet mới (bản ghi cũ đổi tên thành `deployments/base-sepolia-old.json`), rồi cập nhật hai địa chỉ xưởng và khóa mới trên Render.
 
