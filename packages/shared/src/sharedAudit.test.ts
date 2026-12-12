@@ -631,6 +631,16 @@ test("a threshold that is not a strict majority fails the threshold check", () =
   assert.ok(failing(open, events).includes("threshold"));
 });
 
+test("a threshold left above the member count after an exit fails the threshold check", () => {
+  const { events, snapshot } = honest();
+  // 3 of 3 when C leaves: the contract must clamp to 2 of 2 (R-14); without a ThresholdChanged it stays 3.
+  const proposals = snapshot.proposals.map((item, i) =>
+    i === 0 ? { ...item, required: 3 } : item,
+  );
+  const failed = failing({ ...snapshot, initialThreshold: 3n, threshold: 3n, proposals }, events);
+  assert.ok(failed.includes("threshold"), failed.join());
+});
+
 test("a policy that differs from the latest policy event fails the rules check", () => {
   const { events, snapshot } = honest();
   const policy = { ...snapshot.policy, timelock: 120 };

@@ -262,6 +262,17 @@ export function checkSharedFund(
   };
   // Mirrors `state(id)`: a proposal still open in the current epoch.
   const open = (p: Replay) => !p.cancelled && !p.vetoed && p.executions === 0 && p.epoch === epoch;
+  // INV-13 at the end of every transaction: while open, 1 ≤ N and majority(N) ≤ M ≤ N.
+  let txOpen: Hex | null = null;
+  const majorityHolds = () => {
+    if (closed || threshold === null) return;
+    const n = BigInt(members.size);
+    if (n < 1n || threshold * 2n <= n || threshold > n)
+      fail(
+        "threshold",
+        `${threshold} of ${members.size} is not a strict majority after transaction ${txOpen}`,
+      );
+  };
   const checkCapital = (event: SharedFundEvent) => {
     if (capital > balance && !capitalPeak)
       capitalPeak = `Member capital ${capital} above the balance ${balance} at block ${event.blockNumber}`;
@@ -269,6 +280,10 @@ export function checkSharedFund(
 
   for (const event of events) {
     const t = event.timestamp;
+    if (event.transactionHash !== txOpen) {
+      if (txOpen) majorityHolds();
+      txOpen = event.transactionHash;
+    }
     switch (event.name) {
       case "PolicyChanged": {
         const voted =
@@ -733,6 +748,8 @@ export function checkSharedFund(
     }
   }
 
+  if (txOpen) majorityHolds();
+
   // 3. Compare the replay with the contract.
   const checks: AuditCheck[] = [];
   const add = (id: string, label: string, detail: string) =>
@@ -981,7 +998,9 @@ export function checkSharedFund(
   add(
     "threshold",
     "Required approvals remain a strict majority",
-    snapshot.closed ? "Fund is dissolved" : `${snapshot.threshold} / ${current.length}`,
+    snapshot.closed
+      ? "Held until the fund was dissolved"
+      : `${snapshot.threshold} / ${current.length}, held after every transaction`,
   );
   add("rules-log", "Current rules match the latest rule events", "Match");
   add(
