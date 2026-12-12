@@ -2,7 +2,7 @@
 
 | Thuộc tính | Giá trị |
 |---|---|
-| Trạng thái | #1–#9: **PROPOSED**. Chưa người nào duyệt |
+| Trạng thái | #1–#13: **PROPOSED**. Chưa người nào duyệt |
 | Ngày | 2026-12-12 |
 | Người quyết định | Người điều phối (chưa duyệt). Session AI không tự đổi nhãn |
 | Thay thế | — |
@@ -10,7 +10,7 @@
 
 ## 1. Bối cảnh
 
-- D2 để "chạy cả app trên Base Sepolia" sau 15/12. Người dùng muốn có thêm một **link công khai** để giáo viên tự mở và thử, bên cạnh video demo quay trên chuỗi cục bộ. Buổi demo chính vẫn chạy local (D2, [08](../08-demo.md) §1).
+- D2 để "chạy cả app trên Base Sepolia" sau 15/12. ADR này đưa một bản công khai lên **trước** 15/12, nên phạm vi D2 ở [README](../README.md) cần người điều phối sửa; ADR này **không** sửa D2. Người dùng muốn có thêm một **link công khai** để giáo viên tự mở và thử, bên cạnh video demo quay trên chuỗi cục bộ. Buổi demo chính vẫn chạy local (D2, [08](../08-demo.md) §1).
 - B1 ([PR #21](https://github.com/phuck40clnq/DFund/pull/21)) đã có script đưa tUSD thử, `TreasuryFactory`, `SharedFundFactory` và một quỹ mẫu lên Base Sepolia.
 - Cần chọn chỗ chạy: giao diện (trang tĩnh), máy chủ (API + indexer, phải chạy liên tục), CSDL PostgreSQL. Ràng buộc: **miễn phí**, không giữ tiền thật, người dùng tự tạo tài khoản, session AI không giữ bí mật nào.
 - Ở local, máy chủ nạp ETH cho ví người dùng bằng `anvil_setBalance` (GAP-07). Trên Base Sepolia không có lệnh đó: người mới không có ETH thử để trả gas thì không làm được gì.
@@ -51,6 +51,7 @@ Giới hạn đã kiểm:
 | Phương án | Ưu | Nhược |
 |---|---|---|
 | **A (chọn)** Máy chủ nhỏ giọt ETH thử từ **một ví faucet riêng** (K-11), mỗi tài khoản **một lần**, có trần mỗi ngày | Không dịch vụ mới; đúng K-11 và ADR-010#7 (faucet ETH là phương án dự phòng testnet) | Thêm một khóa nóng trên máy chủ, chỉ giữ ETH và tUSD thử |
+| A' Như A nhưng chỉ cho người đã là thành viên quỹ | Ít người nhận hơn | **Không chọn:** người mới cần gas để tạo quỹ đầu tiên (`createFund`), lúc đó chưa là thành viên quỹ nào |
 | B Trả gas hộ qua nhà cung cấp (paymaster, ADR-010#4) | Người dùng không cần ETH | Cần dịch vụ, khóa mới và code ví mới; quá lớn trước 15/12 |
 | C Người dùng tự xin ETH ở faucet | Không khóa nào trên máy chủ | Giáo viên phải đăng nhập Coinbase để xin ETH: hầu như sẽ bỏ cuộc |
 
@@ -62,10 +63,14 @@ Giới hạn đã kiểm:
 | 2 | Giao diện trên **Cloudflare Pages**; Pages Function `infra/cloudflare/functions/[[path]].ts` chuyển mọi lời gọi không phải trang HTML sang máy chủ, giữ cookie cùng nguồn | PROPOSED | Thấp |
 | 3 | Máy chủ (API + indexer trong cùng tiến trình) trên **Render free** theo `render.yaml`; CSDL trên **Supabase free** qua session pooler | PROPOSED | Vừa (chuyển dữ liệu nếu đổi CSDL) |
 | 4 | Máy chủ giữ **đúng một khóa**: `FAUCET_PRIVATE_KEY` (K-11). Khóa này phát tUSD thử (là `issuer` của tUSD) và nhỏ giọt ETH thử. Ví faucet **khác** ví triển khai; ví triển khai (K-01) không bao giờ có trên máy chủ | PROPOSED | Cao nếu lộ: `issuer` của tUSD không đổi được, phải triển khai lại cả bộ |
-| 5 | Nhỏ giọt ETH: mặc định **0,001 ETH**, **một lần** cho mỗi tài khoản, chỉ khi số dư dưới 0,0002 ETH; tối đa **50 tài khoản mỗi 24 giờ** cho cả máy chủ; tối đa **20 lần thử mỗi giờ** cho mỗi IP (một lớp học thường chung một IP); không gửi nếu ví faucet còn dưới mức nhỏ giọt + 0,001 ETH. Chỉ chạy khi chuỗi là 84532 | PROPOSED | Thấp |
+| 5 | Nhỏ giọt ETH: mặc định **0,001 ETH**, **một lần** cho mỗi tài khoản, chỉ khi số dư dưới 0,0002 ETH; tối đa **50 tài khoản mỗi 24 giờ** cho cả máy chủ; tối đa **3 tài khoản mỗi 24 giờ** và **20 lần thử mỗi giờ** cho mỗi mạng (một địa chỉ IPv4, hoặc một khối IPv6 /64); không gửi nếu ví faucet còn dưới mức nhỏ giọt + 0,001 ETH. Chỉ chạy khi chuỗi là 84532. **Không** giới hạn cho thành viên quỹ (phương án A' ở §3.2). CSDL chỉ lưu HMAC-SHA256 của mạng (khóa `PROXY_SECRET`), không lưu IP | PROPOSED | Thấp |
 | 6 | **Tắt relayer** gửi hộ phiếu (`/relay/vote`, khóa nóng, GAP-03): **không đặt** `RELAYER_PRIVATE_KEY`. `/config` trả `relayer: false`; người dùng tự bỏ phiếu bằng ví mình với gas nhỏ giọt | PROPOSED | Thấp |
 | 7 | Tắt trên bản công khai: chế độ phao (`FALLBACK_MODE`), chế độ demo cục bộ (`DEMO_LOCAL`), chế độ chia sẻ và `/rpc` (`DEMO_SHARE`, GAP-19). Trình duyệt đọc chuỗi và gửi giao dịch **thẳng** tới RPC công khai `https://sepolia.base.org` | PROPOSED | Thấp |
 | 8 | Ví triển khai dùng khóa trong file `.env.deployer` (quyền 600, Git bỏ qua) trên máy người triển khai, như code `demo` hôm nay. **Lệch** `main` K-01 (keystore Foundry mã hóa); chấp nhận vì chỉ testnet | PROPOSED | Thấp |
+| 10 | Máy chủ công khai (`NODE_ENV=production`, không `SERVE_WEB`, không `DEMO_LOCAL`) **chỉ nhận lời gọi từ Pages Function**. Function gửi kèm header `x-dfund-proxy` bằng bí mật `PROXY_SECRET` (32–128 ký tự, đặt ở cả Cloudflare và Render) và header `x-dfund-client-ip` bằng `CF-Connecting-IP`. Máy chủ so bí mật (so độ dài cố định), sai hoặc thiếu thì trả **403**, trừ `/health` (Render kiểm tra sức khỏe gọi thẳng). IP người dùng lấy **chỉ** từ `x-dfund-client-ip` sau khi bí mật khớp; `X-Forwarded-For` người gọi gửi bị ghi đè. Thiếu `PROXY_SECRET` thì máy chủ không khởi động | PROPOSED | Thấp |
+| 11 | Cookie phiên luôn `SameSite=Lax` (`Secure` khi production): mọi cách triển khai đều cùng nguồn (`SERVE_WEB` hoặc proxy Pages). Khi production, lời gọi đổi dữ liệu (POST/PUT/PATCH/DELETE) **không có** header `Origin` bị từ chối 403 | PROPOSED | Thấp |
+| 12 | Giao diện chỉ xin nhỏ giọt khi số dư ETH **dưới 2 lần** phí ước tính của giao dịch sắp ký (`estimateContractGas` × `maxFeePerGas`), và hiện trạng thái "Getting test ETH…" trong lúc chờ (tối đa 60 giây). Không đọc được số dư thì bỏ qua; không ước tính được phí thì chỉ xin khi số dư bằng 0 | PROPOSED | Thấp |
+| 13 | Bảng `test_gas_drips` khai báo trong `apps/backend/src/db.ts` cùng các bảng APP khác | PROPOSED | Thấp |
 | 9 | Kết nối Supabase dùng `sslmode=require` kiểu libpq (`uselibpqcompat=true`): **mã hóa nhưng không kiểm chứng chỉ máy chủ**. Muốn chặt hơn: tải chứng chỉ gốc Supabase, đặt `sslmode=verify-full&sslrootcert=…` | PROPOSED | Thấp |
 
 ### 4.1 Mọi khóa và bí mật
@@ -73,6 +78,7 @@ Giới hạn đã kiểm:
 | Mã `main` | Bí mật | Nằm ở | Cho phép làm gì | Nếu bị lộ (tệ nhất) |
 |---|---|---|---|---|
 | K-11 | `FAUCET_PRIVATE_KEY` | Biến bí mật trên Render | Gửi ETH thử; phát tUSD thử (`credit`, tối đa 1.000 tUSD mỗi mã thanh toán) | Kẻ lấy được rút hết ETH thử trong ví faucet và phát tUSD không giới hạn. tUSD không có giá trị. **Không** lấy được tiền trong quỹ: két không có hàm nào cho ví này, và ví này không là thành viên quỹ nào (script B1 từ chối). Khắc phục: triển khai lại cả bộ với ví faucet mới, vì `issuer` của tUSD bất biến |
+| — | `PROXY_SECRET` | Bí mật trên Render và bí mật của dự án Cloudflare Pages | Gọi API như thể đi qua trang, tự đặt IP người dùng; là khóa HMAC của mạng trong `test_gas_drips` | Lách giới hạn theo mạng (#5): còn trần 50 tài khoản/ngày, tức tối đa 0,05 ETH thử mỗi ngày. Khắc phục: đặt giá trị mới ở cả hai nơi |
 | K-06 | `DATABASE_URL` (mật khẩu Supabase) | Biến bí mật trên Render | Đọc, ghi dữ liệu APP và bảng `chain_*` | Sửa tên, bản nháp, thông báo, lịch sử hiển thị. Đọc được **hộp chìa đã khóa** (A2) và băm mật khẩu: kẻ xấu đoán mật khẩu yếu ngoại tuyến để mở ví thử của người dùng. **Không** chạm được két. Chỉ testnet |
 | K-01 | `DEPLOYER_PRIVATE_KEY` | `.env.deployer` trên máy người triển khai. **Không** lên máy chủ | Triển khai contract | Triển khai xưởng giả. Không có quyền admin với quỹ có sẵn |
 | — | `ETHERSCAN_API_KEY` | `.env.deployer` trên máy người triển khai | Verify mã trên Basescan | Hết hạn mức gọi API |
@@ -91,18 +97,21 @@ Không phải bí mật: `WEB_ORIGIN`, `FACTORY_ADDRESS`, `SHARED_FACTORY_ADDRES
 - **Khó hơn:** ba tài khoản dịch vụ để giữ; tUSD gắn với ví faucet cố định.
 - **Rủi ro mới, nói thật:**
   1. Máy chủ ngủ sau 15 phút: lời gọi API đầu tiên chờ khoảng 1 phút. Indexer dừng khi máy chủ ngủ và đọc bù từ khối đã lưu khi thức dậy. Trước khi trình bày: mở `/health` trước 2 phút.
-  2. Một người tạo nhiều tài khoản thì nhận nhiều lần nhỏ giọt. Trần 50 tài khoản/ngày giới hạn thiệt hại ở 0,05 ETH thử mỗi ngày.
-  3. Máy chủ Render cũng nhận lời gọi thẳng, không qua Cloudflare. Khi đó `X-Forwarded-For` do người gọi tự đặt, nên giới hạn theo IP bị lách được. Giới hạn theo tài khoản và trần mỗi ngày vẫn giữ.
+  2. **Hút cạn bằng nhiều tài khoản (sybil).** Đăng ký không cần xác minh, nên một script tạo nhiều tài khoản (luồng A6) rồi xin nhỏ giọt cho từng tài khoản. Chặn bằng: một lần mỗi tài khoản; 3 tài khoản mỗi mạng mỗi 24 giờ; 50 tài khoản mỗi 24 giờ cho cả máy chủ (#5). Muốn hút hết 50 suất/ngày, kẻ xấu cần ít nhất 17 mạng khác nhau; thiệt hại tối đa vẫn là 0,05 ETH thử mỗi ngày, và giáo viên đến sau trong ngày đó không nhận được ETH (vẫn tự xin ở faucet được). Không chặn hẳn được nếu không xác minh danh tính.
+  3. **Gọi thẳng Render, bỏ qua Cloudflare.** Địa chỉ `*.onrender.com` ai cũng gọi được. Trước #10, người gọi tự đặt `X-Forwarded-For` để mỗi lần mang một IP giả, nên giới hạn theo IP vô dụng. Sau #10: gọi thẳng nhận 403 (trừ `/health`), và IP chỉ lấy từ header do Function đặt. Còn lại: ai có `PROXY_SECRET` vẫn lách được (xem §4.1).
   4. Cloudflare thấy toàn bộ lời gọi API, gồm cookie phiên (đó là hàm của chính DFund chạy trên Cloudflare).
   5. RPC công khai `sepolia.base.org` có giới hạn tần suất. Indexer gọi mỗi 30 giây cho mỗi quỹ. Nếu bị chặn: đặt `RPC_URL` tới một RPC miễn phí có khóa (K-05), cần ADR bổ sung.
+- **Một khóa, hai việc (#4), đánh đổi:** ví faucet vừa là `issuer` của tUSD vừa gửi ETH nhỏ giọt. Lợi: chỉ một khóa nóng, một số dư để theo dõi, một chỗ để xoay khóa. Hại: lộ khóa này thì mất cả hai việc cùng lúc, và vì `issuer` bất biến nên phải triển khai lại cả bộ contract, không chỉ đổi khóa. Hai việc dùng chung nonce, nên máy chủ ký lần lượt từng giao dịch (`faucetTurn`): khi nhiều người cùng xin, người sau chờ người trước. Tách hai khóa giảm thiệt hại khi lộ nhưng thêm một bí mật và một ví phải nạp ETH; chưa đáng trước 15/12.
 - **Không đổi:** R-74 vẫn giữ. Máy chủ không gửi giao dịch nào tới két `SharedFund`. Nhỏ giọt chỉ gửi ETH tới **ví của chính người đang đăng nhập**. Test `serverAuthority.test.ts` vẫn chỉ cho `testFunding.ts` ký.
 
 ## 6. Kiểm chứng
 
 | Bằng chứng | Ngưỡng |
 |---|---|
-| Test nhỏ giọt trong `apps/backend/src/testGas.test.ts` | Ca lỗi trước: lần hai cùng tài khoản không gửi; quá trần ngày trả 429; chuỗi khác 84532 trả 403; ví faucet cạn trả 503; gửi lỗi thì trả lại suất |
-| Test Pages Function | Trang HTML phục vụ từ Pages; lời gọi API sang máy chủ; `X-Forwarded-For` bị ghi đè bằng IP Cloudflare thấy |
+| Test nhỏ giọt trong `apps/backend/src/testGas.test.ts` | Ca lỗi trước: lần hai cùng tài khoản không gửi; quá trần ngày trả 429; tài khoản thứ 4 cùng mạng trả 429; chuỗi khác 84532 trả 403; ví faucet cạn trả 503; gửi lỗi thì trả lại suất; IPv6 cùng /64 là một mạng |
+| Test Pages Function | Trang HTML phục vụ từ Pages; lời gọi API sang máy chủ kèm bí mật; header IP và bí mật người gọi gửi bị thay; thiếu bí mật thì 503 |
+| `apps/backend/src/publicMode.test.ts` (chạy với `NODE_ENV=production`) | Thiếu hoặc sai bí mật trả 403, `/health` vẫn 200; `request.ip` là IP do proxy gửi, không phải `X-Forwarded-For`; POST không có `Origin` trả 403; cookie `Secure`, `HttpOnly`, `SameSite=Lax` |
+| `apps/web/tests/testGas.test.mjs` | Đủ phí thì không xin; thiếu phí thì hiện trạng thái trước khi xin; xin lỗi không chặn giao dịch |
 | `pnpm --filter @dfund/backend deploy:check --rpc` (chế độ máy chủ) | Mọi dòng `OK`: relayer tắt, ví faucet là `issuer`, xưởng khớp bản ghi |
 | `pnpm --filter @dfund/backend deploy:verify https://<dự-án>.pages.dev` | `/health`, `/config` (84532, đúng xưởng, `relayer: false`), trang, tài nguyên JS, link sâu `/audit/…` đều đạt |
 
@@ -117,3 +126,4 @@ Không phải bí mật: `WEB_ORIGIN`, `FACTORY_ADDRESS`, `SHARED_FACTORY_ADDRES
 | Ngày | Ai | Thay đổi |
 |---|---|---|
 | 2026-12-12 | Session AI luồng S5 | Tạo, mọi điểm PROPOSED |
+| 2026-12-12 | Session AI luồng S5, theo review độc lập PR #24 | Thêm #10–#13; #5 thêm trần 3 tài khoản/mạng/ngày; viết lại rủi ro 2–3; thêm đánh đổi một khóa hai việc; ghi chú D2 cần người điều phối sửa |
