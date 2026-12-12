@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { createPublicClient, createWalletClient, http, parseAbi } from "viem";
 import { foundry } from "viem/chains";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
-import { BASE, clickText, fill, launchBrowser, waitText } from "./helpers.mjs";
+import { BASE, clickText, expectAuditPassed, fill, launchBrowser, waitText } from "./helpers.mjs";
 import { deriveKeys, newSalt, sealWallet } from "../src/walletCrypto.ts";
 
 const API = process.env.API_BASE ?? "http://127.0.0.1:3001";
@@ -176,8 +176,9 @@ try {
     "the payment comes out of donations first",
   );
 
+  // B6: the SharedFund checks replay this fund's events and token transfers in the browser.
   await go(`/audit/${fund}`);
-  await waitText(page, "Automatic verification is not yet supported for this kind of fund.");
+  await expectAuditPassed(page);
   await go("/notifications");
   await waitText(page, "Notifications");
   await go("/account");

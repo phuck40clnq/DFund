@@ -2,7 +2,16 @@
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
-import { BASE, launchBrowser, waitText, clickText, field, fill, assertLayout } from "./helpers.mjs";
+import {
+  BASE,
+  launchBrowser,
+  waitText,
+  clickText,
+  expectAuditPassed,
+  field,
+  fill,
+  assertLayout,
+} from "./helpers.mjs";
 
 const shots = resolve(import.meta.dirname, "../../../.demo/screens-v2", String(Date.now()));
 mkdirSync(shots, { recursive: true });
@@ -349,18 +358,10 @@ try {
     ),
     "Activity",
   );
-  // A SharedFund has no automatic verification yet. Its page shows this line in place of the
-  // verification link, and /audit shows it for the fund's address (plan 05-app SC-13, R-75).
-  const unsupported = "Automatic verification is not yet supported for this kind of fund.";
+  // A SharedFund links to its verification, and /audit runs the SharedFund checks (B6, SC-13).
   await clickText(page, ".fund-navigation button", "Overview");
-  await waitText(page, unsupported);
-  assert.equal(
-    await page.$$eval("main a", (links) =>
-      links.some((link) => link.textContent.trim() === "Run verification"),
-    ),
-    false,
-  );
-  await open(page, `/audit/${fundPath.split("/").at(-1)}`, unsupported);
+  await clickText(page, "main a", "Run verification");
+  await expectAuditPassed(page);
   await page.waitForSelector('.workspace-sidebar a[href="/audit"][aria-current="page"]');
   await layoutShots(page, "audit");
   await clickText(page, ".workspace-sidebar nav a", "Workspace");

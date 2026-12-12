@@ -1,7 +1,14 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { getAddress, type PublicClient } from "viem";
-import { auditFund, formatDuration, type AuditReport, type FundEvent } from "@dfund/shared";
+import {
+  auditFund,
+  auditSharedFund,
+  formatDuration,
+  type AuditReport,
+  type FundEvent,
+  type SharedAuditReport,
+} from "@dfund/shared";
 import { CopyButton, ExplorerLink, Notice } from "../ui";
 import {
   kindLabels,
@@ -15,8 +22,8 @@ import {
 import { api } from "../api";
 import { isSharedFund } from "../sharedChain";
 import { AuditFundPicker, type AuditFundOption } from "../components/AuditFundPicker";
+import { SharedAuditReportView } from "../components/SharedAuditReport";
 import { statePills } from "../proposalText";
-import { SHARED_VERIFICATION_UNSUPPORTED as SHARED_UNSUPPORTED } from "../verificationText";
 
 function describe(event: FundEvent) {
   switch (event.name) {
@@ -66,6 +73,7 @@ export function AuditPage({ signedIn = false }: { signedIn?: boolean }) {
   const [verification, setVerification] = useState<{
     address: string;
     report?: AuditReport;
+    shared?: SharedAuditReport;
     progress?: string;
     error?: string;
   } | null>(null);
@@ -100,16 +108,13 @@ export function AuditPage({ signedIn = false }: { signedIn?: boolean }) {
     queueMicrotask(() => {
       if (cancelled) return;
       setVerification({ address, progress: "" });
-      // R-75: the 17 checks are for the old contracts. Ask sharedFundVersion() first and stop there.
-      // A failed read says nothing about the kind, so never run the old checks on it.
+      // R-75: the old checks are for the old contracts. Ask sharedFundVersion() first (05-app.md §2.6).
+      // A failed read says nothing about the kind, so run neither set of checks on it.
       void isSharedFund(address).then(
         (shared) => {
           if (cancelled) return;
-          if (shared) {
-            setVerification({ address, error: SHARED_UNSUPPORTED });
-            return;
-          }
-          runAudit();
+          if (shared) runSharedAudit();
+          else runAudit();
         },
         () => {
           if (!cancelled)
@@ -120,23 +125,31 @@ export function AuditPage({ signedIn = false }: { signedIn?: boolean }) {
         },
       );
     });
+    const options = {
+      chunk: localDemo ? 100_000n : 2_000n,
+      onProgress: (progress: string) => {
+        if (!cancelled) setVerification({ address, progress });
+      },
+    };
+    const failed = (cause: unknown) => {
+      if (!cancelled)
+        setVerification({
+          address,
+          error: cause instanceof Error ? cause.message : "Verification failed. Try again.",
+        });
+    };
+    const runSharedAudit = () =>
+      auditSharedFund(publicClient as unknown as PublicClient, address, options)
+        .then((shared) => {
+          if (!cancelled) setVerification({ address, shared });
+        })
+        .catch(failed);
     const runAudit = () =>
-      auditFund(publicClient as unknown as PublicClient, address, {
-        chunk: localDemo ? 100_000n : 2_000n,
-        onProgress: (progress) => {
-          if (!cancelled) setVerification({ address, progress });
-        },
-      })
+      auditFund(publicClient as unknown as PublicClient, address, options)
         .then((report) => {
           if (!cancelled) setVerification({ address, report });
         })
-        .catch((cause: unknown) => {
-          if (!cancelled)
-            setVerification({
-              address,
-              error: cause instanceof Error ? cause.message : "Verification failed. Try again.",
-            });
-        });
+        .catch(failed);
     return () => {
       cancelled = true;
     };
@@ -150,6 +163,7 @@ export function AuditPage({ signedIn = false }: { signedIn?: boolean }) {
   // Never display another fund's results while the route/request changes.
   const current = verification?.address === address ? verification : null;
   const report = current?.report ?? null;
+  const shared = current?.shared ?? null;
   const progress = current?.progress ?? "";
   const error = raw && !address ? "Invalid fund address." : (current?.error ?? "");
   const failed = report?.checks.filter((check) => !check.ok).length ?? 0;
@@ -168,10 +182,9 @@ export function AuditPage({ signedIn = false }: { signedIn?: boolean }) {
         onVerify={verify}
         onRetry={() => setListAttempt((value) => value + 1)}
       />
-      {error && (
-        <Notice message={error} kind={error === SHARED_UNSUPPORTED ? undefined : "error"} />
-      )}
-      {address && !report && !error && <Notice message={`Verifying… ${progress}`} />}
+      {error && <Notice message={error} kind="error" />}
+      {address && !report && !shared && !error && <Notice message={`Verifying… ${progress}`} />}
+      {shared && <SharedAuditReportView report={shared} />}
       {report && (
         <>
           <Notice

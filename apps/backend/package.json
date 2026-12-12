@@ -13,6 +13,7 @@
     "deploy:local": "tsx scripts/deploy-local.ts",
     "smoke:local": "tsx scripts/smoke-v2.ts",
     "verify:fund": "tsx scripts/verify-fund.ts",
+    "audit:scenario": "tsx scripts/shared-audit-scenario.ts",
     "typecheck": "tsc --noEmit",
     "test": "tsx --test src/*.test.ts scripts/*.test.ts",
     "deploy:check": "tsx scripts/preflight.ts",
