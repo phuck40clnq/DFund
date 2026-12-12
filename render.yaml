@@ -1,26 +1,41 @@
-# One service serves the API and frontend on the same origin for session cookies.
-# Provision PostgreSQL and deploy TreasuryTestUSD/TreasuryFactory on Base Sepolia first.
+# Public DFund API + indexer on Render free (ADR-014 #3). The web app is on Cloudflare Pages, which
+# forwards API calls here (infra/README.md). Free services sleep after 15 idle minutes; waking takes ~1 min.
 services:
   - type: web
-    name: dfund
+    name: dfund-api
     runtime: node
     plan: free
-    buildCommand: corepack enable && pnpm install --frozen-lockfile --prod=false && pnpm --filter @dfund/shared build && pnpm --filter @dfund/backend build && pnpm --filter @dfund/web build
+    region: singapore
+    branch: demo
+    autoDeployTrigger: "off"
+    buildCommand: corepack enable && pnpm install --frozen-lockfile --prod=false && pnpm --filter @dfund/shared build && pnpm --filter @dfund/backend build
     startCommand: pnpm --filter @dfund/backend start:prod
     healthCheckPath: /health
     envVars:
+      - key: NODE_VERSION
+        value: "24"
       - key: NODE_ENV
         value: production
       - key: HOST
         value: 0.0.0.0
-      - key: SERVE_WEB
-        value: "1"
-      - key: DATABASE_URL
-        sync: false
       - key: RPC_URL
         value: https://sepolia.base.org
+      # Supabase session pooler URL ending in ?uselibpqcompat=true&sslmode=require (ADR-014 #9).
+      - key: DATABASE_URL
+        sync: false
+      # From deployments/base-sepolia.json: factoryAddress and sharedFactoryAddress.
       - key: FACTORY_ADDRESS
         sync: false
-      # Required for V2 test top-ups; must match the token issuer. Also sponsors signed votes.
-      - key: RELAYER_PRIVATE_KEY
+      - key: SHARED_FACTORY_ADDRESS
         sync: false
+      # The Cloudflare Pages address, e.g. https://dfund.pages.dev
+      - key: WEB_ORIGIN
+        sync: false
+      # Server test wallet (K-11): tUSD issuer and test-ETH drip. Never the deployer key.
+      - key: FAUCET_PRIVATE_KEY
+        sync: false
+      - key: FAUCET_DRIP_WEI
+        value: "1000000000000000"
+      - key: FAUCET_DAILY_CAP
+        value: "50"
+      # RELAYER_PRIVATE_KEY, DEMO_LOCAL, DEMO_SHARE, FALLBACK_MODE and SERVE_WEB stay unset (ADR-014 #6, #7).
