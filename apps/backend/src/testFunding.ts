@@ -1,11 +1,121 @@
 import { randomUUID } from "node:crypto";
 import type { FastifyInstance } from "fastify";
-import { createWalletClient, http, keccak256, stringToHex } from "viem";
+import { createWalletClient, http, keccak256, stringToHex, type Address, type Hex } from "viem";
 import { privateKeyToAccount, mnemonicToAccount } from "viem/accounts";
 import { factoryAbi } from "@dfund/shared";
 import { db, transaction } from "./db.js";
 import { chain, publicClient, rpcUrl, factoryAddress } from "./chain.js";
-import { ClientError, bodyOf, numberOf, requireAddress, uuidOf } from "./helpers.js";
+import {
+  ClientError,
+  bodyOf,
+  createRateLimiter,
+  numberOf,
+  requireAddress,
+  uuidOf,
+} from "./helpers.js";
+import { gasDripConfig, type GasDripConfig } from "./testGasConfig.js";
+
+export { gasDripConfig };
+
+/** The server test wallet (ADR-014 #4, K-11): issues test tUSD and drips test ETH; never a fund member. */
+const faucetAccount = () =>
+  process.env.FAUCET_PRIVATE_KEY
+    ? privateKeyToAccount(process.env.FAUCET_PRIVATE_KEY as Hex)
+    : null;
+
+// The faucet key signs one transaction at a time, until mined, so two sends never pick the same nonce.
+let faucetQueue: Promise<unknown> = Promise.resolve();
+function faucetTurn<T>(work: () => Promise<T>): Promise<T> {
+  const turn = faucetQueue.then(work, work);
+  faucetQueue = turn.catch(() => undefined);
+  return turn;
+}
+
+export type GasDripDeps = {
+  chainId: number;
+  faucet: Address | null;
+  config: GasDripConfig;
+  getBalance(address: Address): Promise<bigint>;
+  send(to: Address, value: bigint): Promise<Hex>;
+  wait(hash: Hex): Promise<void>;
+  allowAttempt(): boolean;
+};
+
+// Kept here, not in db.ts, so this lane does not edit the shared schema file (flagged in the PR).
+let dripTable: Promise<unknown> | null = null;
+const ensureDripTable = () =>
+  (dripTable ??= db.query(`CREATE TABLE IF NOT EXISTS test_gas_drips (
+    address text PRIMARY KEY REFERENCES users(address),
+    status text NOT NULL CHECK (status IN ('sending','sent')),
+    amount text NOT NULL,
+    transaction_hash text,
+    created_at timestamptz NOT NULL DEFAULT now()
+  )`));
+
+/**
+ * Sends test ETH to the signed-in user's own wallet, once per account, on Base Sepolia only.
+ * It never touches a fund (R-74); the daily cap bounds what many accounts can take.
+ */
+export async function dripTestGas(user: Address, deps: GasDripDeps) {
+  if (deps.chainId !== 84532)
+    throw new ClientError("Test gas is available only on Base Sepolia", 403);
+  if (!deps.faucet)
+    throw new ClientError(
+      "Test gas is not configured. Ask the operator to set up the faucet.",
+      503,
+    );
+  await ensureDripTable();
+  const address = user.toLowerCase();
+  const done = await db.query("SELECT 1 FROM test_gas_drips WHERE address=$1", [address]);
+  if (done.rows.length) return { status: "already" as const };
+  if ((await deps.getBalance(user)) >= deps.config.minimumBalance)
+    return { status: "not-needed" as const };
+  if (!deps.allowAttempt())
+    throw new ClientError("Too many test gas requests from this network. Try again later.", 429);
+  const reserved = await transaction(async (client) => {
+    // One writer at a time, so concurrent requests cannot pass the daily cap together.
+    await client.query("LOCK TABLE test_gas_drips IN SHARE ROW EXCLUSIVE MODE");
+    const today = await client.query<{ count: string }>(
+      "SELECT count(*) FROM test_gas_drips WHERE created_at > now() - interval '24 hours'",
+    );
+    if (Number(today.rows[0]?.count ?? 0) >= deps.config.dailyCap)
+      throw new ClientError("Today's test gas is used up. Try again tomorrow.", 429);
+    const inserted = await client.query(
+      "INSERT INTO test_gas_drips(address,status,amount) VALUES($1,'sending',$2) ON CONFLICT (address) DO NOTHING RETURNING address",
+      [address, deps.config.amount.toString()],
+    );
+    return inserted.rows.length === 1;
+  });
+  if (!reserved) return { status: "already" as const };
+  const faucet = deps.faucet;
+  const hash = await faucetTurn(async () => {
+    let hash: Hex;
+    try {
+      if ((await deps.getBalance(faucet)) < deps.config.amount + deps.config.reserve)
+        throw new ClientError("The test gas faucet is empty. Ask the operator to refill it.", 503);
+      hash = await deps.send(user, deps.config.amount);
+    } catch (error) {
+      await db.query("DELETE FROM test_gas_drips WHERE address=$1 AND status='sending'", [address]);
+      if (error instanceof ClientError) throw error;
+      throw new ClientError("Could not send test gas. Try again in a minute.", 502);
+    }
+    // Once broadcast, the slot is spent even if confirmation is slow: never send twice.
+    await db.query(
+      "UPDATE test_gas_drips SET status='sent', transaction_hash=$2 WHERE address=$1",
+      [address, hash],
+    );
+    try {
+      await deps.wait(hash);
+    } catch {
+      throw new ClientError("Test gas was sent but is not confirmed yet. Wait a minute.", 502);
+    }
+    return hash;
+  });
+  return { status: "sent" as const, hash };
+}
+
+// Counts only real drip attempts; one classroom often shares one address.
+const allowGasAttempt = createRateLimiter(20, 60 * 60_000);
 
 const creditAbi = [
   {
@@ -31,6 +141,29 @@ const creditAbi = [
   },
 ] as const;
 export function registerTestFundingRoutes(app: FastifyInstance) {
+  app.post("/wallet/test-gas", async (request) => {
+    const user = await requireAddress(request);
+    const account = faucetAccount();
+    return dripTestGas(user, {
+      chainId: chain.id,
+      faucet: account?.address ?? null,
+      config: gasDripConfig(),
+      getBalance: (address) => publicClient.getBalance({ address }),
+      send: (to, value) => {
+        if (!account) throw new ClientError("Test gas is not configured", 503);
+        return createWalletClient({ account, chain, transport: http(rpcUrl) }).sendTransaction({
+          to,
+          value,
+        });
+      },
+      wait: async (hash) => {
+        const receipt = await publicClient.waitForTransactionReceipt({ hash, timeout: 60_000 });
+        if (receipt.status !== "success") throw new Error("Test gas transfer reverted");
+      },
+      allowAttempt: () => allowGasAttempt(request.ip),
+    });
+  });
+
   app.post("/test-funding", async (request) => {
     const user = await requireAddress(request),
       body = bodyOf(request),
@@ -89,16 +222,17 @@ export function registerTestFundingRoutes(app: FastifyInstance) {
       return payment;
     });
     if (payment.status !== "processing") return { paymentId: payment.id, status: payment.status };
-    const account = process.env.RELAYER_PRIVATE_KEY
-      ? privateKeyToAccount(process.env.RELAYER_PRIVATE_KEY as `0x${string}`)
-      : process.env.DEMO_LOCAL === "1"
+    // Locally Anvil account 9 is the issuer; on Base Sepolia it is the faucet wallet (ADR-014 #4).
+    const account =
+      faucetAccount() ??
+      (process.env.DEMO_LOCAL === "1"
         ? mnemonicToAccount("test test test test test test test test test test test junk", {
             addressIndex: 9,
           })
-        : null;
+        : null);
     if (!account)
       throw new ClientError(
-        "Test funding is not configured. Ask the operator to enable the fee sponsor.",
+        "Test funding is not configured. Ask the operator to set up the faucet wallet.",
         503,
       );
     const token = await publicClient.readContract({
@@ -113,7 +247,7 @@ export function registerTestFundingRoutes(app: FastifyInstance) {
     });
     if (issuer.toLowerCase() !== account.address.toLowerCase())
       throw new ClientError(
-        "The test-token issuer does not match the configured sponsor. Contact the operator.",
+        "The test-token issuer does not match the faucet wallet. Contact the operator.",
         503,
       );
     const paymentId = keccak256(stringToHex(payment.id));
@@ -127,14 +261,16 @@ export function registerTestFundingRoutes(app: FastifyInstance) {
     ) {
       const wallet = createWalletClient({ account, chain, transport: http(rpcUrl) });
       try {
-        const hash = await wallet.writeContract({
-          address: token,
-          abi: creditAbi,
-          functionName: "credit",
-          args: [paymentId, user, BigInt(amount) * 1000000n],
+        await faucetTurn(async () => {
+          const hash = await wallet.writeContract({
+            address: token,
+            abi: creditAbi,
+            functionName: "credit",
+            args: [paymentId, user, BigInt(amount) * 1000000n],
+          });
+          const receipt = await publicClient.waitForTransactionReceipt({ hash });
+          if (receipt.status !== "success") throw new Error("Credit transaction reverted");
         });
-        const receipt = await publicClient.waitForTransactionReceipt({ hash });
-        if (receipt.status !== "success") throw new Error("Credit transaction reverted");
       } catch (error) {
         // A retry or concurrent request may have credited it already. The contract is authoritative.
         if (

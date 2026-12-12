@@ -151,6 +151,8 @@ export async function send(
   options: { blockTag?: "pending" } = {},
 ) {
   if (localDemo) await api("/wallet/local-gas", { method: "POST" });
+  // Base Sepolia: one small test-ETH drip per account (ADR-014); if it fails, the wallet's own gas is used.
+  else await api("/wallet/test-gas", { method: "POST" }).catch(() => undefined);
   const account = wallet.localAccount ?? getAddress(wallet.address);
   onStage?.({ step: "checking" });
   try {
