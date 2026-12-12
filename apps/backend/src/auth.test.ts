@@ -7,6 +7,7 @@ import { Writable } from "node:stream";
 import Fastify from "fastify";
 import cookie from "@fastify/cookie";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
+import { parseSiweMessage } from "viem/siwe";
 import { ClientError, hash } from "./validation.js";
 process.env.NODE_ENV = "development";
 process.env.DEMO_LOCAL = "1";
@@ -190,6 +191,11 @@ test("registration challenges: expired, reused, renamed or signed by another key
   );
   assert.equal(
     (await post("/auth/register", renamed.body)).statusCode,
+    200,
+    "a refused attempt spends nothing",
+  );
+  assert.equal(
+    (await post("/auth/register", renamed.body)).statusCode,
     400,
     "challenge is single-use",
   );
@@ -301,7 +307,14 @@ test("wallet sign-in (A3): a viem account signs a login challenge and gets a ses
   const user = await registerInBrowser(app, "wallet_user", password);
   const challenge = await post("/auth/challenge", { purpose: "login", address: user.address });
   assert.equal(challenge.statusCode, 200);
-  assert.match(challenge.json().message, /Sign in to DFund/);
+  // EIP-4361: the message names this site, this chain, this wallet and what it is for.
+  const parsed = parseSiweMessage(challenge.json().message);
+  assert.equal(parsed.domain, "localhost:5173");
+  assert.equal(parsed.uri, "http://localhost:5173");
+  assert.equal(parsed.chainId, 31337);
+  assert.equal(parsed.address, user.address);
+  assert.equal(parsed.statement, "Sign in to DFund");
+  assert.match(parsed.nonce ?? "", /^[0-9a-f]{32}$/);
   const signature = await privateKeyToAccount(user.privateKey).signMessage({
     message: challenge.json().message,
   });
@@ -357,6 +370,51 @@ test("wallet sign-in (A3): a viem account signs a login challenge and gets a ses
   await post("/auth/challenge", { purpose: "login", address: user.address });
   await db.query("UPDATE challenges SET expires_at = now() - interval '1 second'");
   assert.equal((await post("/auth/verify", { address: user.address, signature })).statusCode, 400);
+});
+
+test("wallet challenges: a bad signature never spends one, and a good one works exactly once", async () => {
+  const user = await registerInBrowser(app, "siwe_owner", password);
+  const owner = privateKeyToAccount(user.privateKey);
+  const stranger = privateKeyToAccount(generatePrivateKey());
+  const verify = (signature: string) => post("/auth/verify", { address: user.address, signature });
+  const message = (
+    await post("/auth/challenge", { purpose: "login", address: user.address })
+  ).json().message as string;
+  // A3: anyone may post a junk signature for this address; it is refused and spends nothing.
+  assert.equal((await verify(await stranger.signMessage({ message }))).statusCode, 401);
+  // The same words for another site or another chain are another message: refused too.
+  const parsed = parseSiweMessage(message);
+  for (const forged of [
+    message.replace(`${parsed.domain} wants`, "evil.example wants"),
+    message.replace(`Chain ID: ${parsed.chainId}`, "Chain ID: 1"),
+  ]) {
+    assert.notEqual(forged, message);
+    assert.equal((await verify(await owner.signMessage({ message: forged }))).statusCode, 401);
+  }
+  // Racing the good signature: exactly one session.
+  const good = await owner.signMessage({ message });
+  const logins = await Promise.all([1, 2, 3].map(() => verify(good)));
+  assert.deepEqual(logins.map((result) => result.statusCode).sort(), [200, 400, 400]);
+
+  // A6: the same for a MetaMask-only sign-up.
+  const wallet = privateKeyToAccount(generatePrivateKey());
+  const signUp = (
+    await post("/auth/challenge", { purpose: "wallet-register", address: wallet.address })
+  ).json().message as string;
+  const register = (signature: string) =>
+    post("/auth/register-wallet", { address: wallet.address, displayName: "Race", signature });
+  assert.equal((await register(await stranger.signMessage({ message: signUp }))).statusCode, 401);
+  const signed = await wallet.signMessage({ message: signUp });
+  const created = await Promise.all([1, 2, 3].map(() => register(signed)));
+  assert.deepEqual(created.map((result) => result.statusCode).sort(), [200, 400, 400]);
+
+  // A2: and for a password sign-up.
+  const { body } = await registrationBody(app, "siwe_signup", password);
+  assert.ok(body);
+  const junk = await stranger.signMessage({ message: "anything" });
+  assert.equal((await post("/auth/register", { ...body, signature: junk })).statusCode, 401);
+  const accounts = await Promise.all([1, 2, 3].map(() => post("/auth/register", body)));
+  assert.deepEqual(accounts.map((result) => result.statusCode).sort(), [200, 400, 400]);
 });
 
 test("MetaMask-only accounts (A6): refused without a fresh challenge signed by that wallet", async () => {
