@@ -208,8 +208,35 @@ try {
   await clickText(page, "button", "Contribute");
   await confirm(page, "Sign and contribute");
   await waitText(page, "Contributed $80");
+  // M1 (05-app §5.6): a member sets a goal; progress is read from the fund (80 of 160).
+  await clickText(page, "button", "Set goal");
+  await fill(page, "Goal amount ($)", "160");
+  await page.$eval(
+    ".goal-form input[type=date]",
+    (input, value) => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(input, value);
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    },
+    new Date(Date.now() + 7 * 86_400_000).toISOString().slice(0, 10),
+  );
+  await clickText(page, "button", "Save goal");
+  await page.waitForFunction(() =>
+    document
+      .querySelector("[role=progressbar]")
+      ?.getAttribute("aria-valuetext")
+      ?.startsWith("$80 / $160 · 50% · "),
+  );
   await layoutShots(page, "fund");
 
+  // R-79: someone who is not a member on-chain sees the goal but cannot change it.
+  await open(member.page, fundPath, "Contribution goal");
+  await member.page.waitForSelector("[role=progressbar]");
+  assert.equal(
+    await member.page.$$eval("button", (buttons) =>
+      buttons.some((button) => /^(Set|Change|Remove) goal$/.test(button.textContent.trim())),
+    ),
+    false,
+  );
   await open(member.page, fundPath + "?tab=requests", "Funding requests");
   await clickText(member.page, "button", "New request");
   await fill(member.page, "Title", "Workshop materials");
