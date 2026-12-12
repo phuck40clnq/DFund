@@ -3,8 +3,10 @@ import { beforeEach, test } from "node:test";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { recoverMessageAddress } from "viem";
 import { foundry } from "viem/chains";
+import { createSiweMessage } from "viem/siwe";
 import {
   activeSigner,
+  checkChallenge,
   connectSigner,
   disconnectSigner,
   ensureChain,
@@ -342,4 +344,45 @@ test("a restored session also watches for account switches", async () => {
   await settle();
   assert.equal(activeSigner(user.address), undefined);
   assert.match(signerNotice(user.address), disconnectedNotice);
+});
+
+test("before MetaMask signs a server challenge, it must name this site, this chain and this wallet", () => {
+  const address = privateKeyToAccount(generatePrivateKey()).address;
+  const now = new Date();
+  const message = (fields = {}) =>
+    createSiweMessage({
+      domain: "127.0.0.1:5173",
+      uri: "http://127.0.0.1:5173",
+      address,
+      statement: "Sign in to DFund",
+      version: "1",
+      chainId: 31337,
+      nonce: "0123456789abcdef0123456789abcdef",
+      issuedAt: now,
+      expirationTime: new Date(now.getTime() + 300_000),
+      ...fields,
+    });
+  const expected = { address, domain: "127.0.0.1:5173", chainId: 31337 };
+  assert.doesNotThrow(() => checkChallenge(message(), expected));
+  assert.doesNotThrow(() =>
+    checkChallenge(message(), { ...expected, address: address.toLowerCase() }),
+  );
+  assert.throws(
+    () => checkChallenge(message({ domain: "evil.example" }), expected),
+    /another site/,
+  );
+  assert.throws(
+    () => checkChallenge(message({ uri: "https://evil.example" }), expected),
+    /another site/,
+  );
+  assert.throws(() => checkChallenge(message({ chainId: 1 }), expected), /another network/);
+  const stranger = privateKeyToAccount(generatePrivateKey()).address;
+  assert.throws(() => checkChallenge(message({ address: stranger }), expected), {
+    message: walletMismatch,
+  });
+  assert.throws(
+    () => checkChallenge(message({ expirationTime: new Date(now.getTime() - 1000) }), expected),
+    /expired/,
+  );
+  assert.throws(() => checkChallenge("Sign anything", expected), /another site/);
 });

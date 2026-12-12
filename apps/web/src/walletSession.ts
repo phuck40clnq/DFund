@@ -1,6 +1,7 @@
 import { api, json, ApiError, type User } from "./api";
 import { chain, explorer } from "./chain";
 import {
+  checkChallenge,
   connectSigner,
   ensureChain,
   injectedProvider,
@@ -50,6 +51,7 @@ async function signChallenge(
     method: "POST",
     body: json({ purpose, address }),
   });
+  checkChallenge(message, { address, domain: window.location.host, chainId: target.id });
   const signature = await provider
     .request({ method: "personal_sign", params: [stringToHex(message), address] })
     .catch((cause: unknown) => {
