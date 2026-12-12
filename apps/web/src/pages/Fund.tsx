@@ -56,6 +56,7 @@ import { FundArt } from "../components/FundArt";
 import { Requests } from "./Requests";
 import { SharedFundPage } from "./SharedFund";
 import { useFundKind } from "../hooks";
+import { paysApprover, RECIPIENT_IS_APPROVER } from "../recipientNote";
 
 type FundInfo = Awaited<ReturnType<typeof readFund>>;
 type ProposalInfo = Awaited<ReturnType<typeof readProposal>>;
@@ -418,6 +419,9 @@ function LegacyFundPage({ wallet }: { wallet: EvmWallet }) {
           rows: [
             ["Amount", money(value)],
             ["Recipient", `${nameOf(recipient)} · ${getAddress(recipient)}`],
+            ...(paysApprover(recipient, currentFund.members)
+              ? ([["Note", RECIPIENT_IS_APPROVER]] as [string, string][])
+              : []),
           ],
         };
       }
@@ -705,6 +709,7 @@ function LegacyFundPage({ wallet }: { wallet: EvmWallet }) {
                   />
                 </label>
               )}
+              {paysApprover(recipient, fund.members) && <Notice message={RECIPIENT_IS_APPROVER} />}
               <label>
                 {`Amount (${TOKEN_SYMBOL})`}
                 <input

@@ -73,7 +73,7 @@ Hai mẫu chỉ là **cài đặt sẵn** trên cùng một két mới tên `Sha
 | Mã | Quyết định | Trạng thái |
 |---|---|---|
 | D1 | Xây tiếp trên `origin/demo`, không viết lại từ đầu | Đã quyết |
-| D2 | Đích 15/12 là **gần production**, chia ba tầng (§6). Đăng nhập bằng tên và mật khẩu (A2) là bắt buộc; MetaMask ở tầng 2; Google ở tầng 3. Trả gas hộ, chạy cả app trên Base Sepolia, tiền thật, mainnet: sau 15/12 | Đã quyết (sửa 8/12) |
+| D2 | Đích 15/12 là **gần production**, chia ba tầng (§6). Đăng nhập bằng tên và mật khẩu (A2) là bắt buộc; MetaMask ở tầng 2; Google ở tầng 3. Chạy cả app trên Base Sepolia (bản công khai): **trước 15/12**, theo ADR-014, nếu xong trước Mốc 5; trục trặc thì không chặn video, vì video quay trên máy local. Trả gas hộ, tiền thật, mainnet: sau 15/12 | Đã quyết (sửa 8/12; sửa 12/12 bởi người điều phối: thêm bản công khai) |
 | D3 | Tính năng nào liên quan blockchain thì phải đủ. Ví dụ: đăng nhập xong là có ngay một ví thật, xuất chìa sang MetaMask ra đúng địa chỉ đó | Đã quyết |
 | D4 | Một nền két, hai mẫu quỹ: Nhóm bạn và CLB | Đã quyết |
 | D5 | Giữ luồng CLB hiện có làm phao, không sửa đè lên nó ([§4](#4-chế-độ-phao)) | Đã quyết |
@@ -81,7 +81,7 @@ Hai mẫu chỉ là **cài đặt sẵn** trên cùng một két mới tên `Sha
 | D7 | Tài liệu trước, code sau. Code từ Mốc 1 tới Mốc 5 (thứ Hai 14/12, 21:00), chia thành 5 luồng nhỏ chạy song song ([07](07-plan.md)) | Đã quyết |
 | D8 | Khóa code muộn nhất **thứ Hai 14/12, 21:00**, đặt tag `demo-1512-rc` ([07](07-plan.md) Mốc 5). Két khóa sớm hơn, ở Mốc 2 (khi két qua mọi test ở [03](03-contract.md) §11.1–§11.4) | Đã quyết |
 | D9 | Sau 15/12 có thể chỉ còn người giữ thiết kế làm tiếp. Tài liệu phải đủ rõ để làm tiếp mà không phải thiết kế lại | Đã quyết |
-| D10 | Merge `demo` vào `main` **một lần, sau 15/12**, bằng merge commit (không squash), kèm [06 Bảng chỗ lệch](06-gap.md). Đặt git tag lên `demo` trước khi code | Đề xuất, chưa xác nhận |
+| D10 | Merge `demo` vào `main` **một lần, ngay sau Mốc 5** (khóa code), trước khi đưa web lên mạng và quay video, bằng merge commit (không squash: giữ từng commit và tác giả, lần gộp sau không xung đột lại), kèm [06 Bảng chỗ lệch](06-gap.md). Bản đưa lên mạng và bản quay video lấy từ `main`; tag `demo-1512-rc` đặt lên commit merge trên `main`. ADR gộp hai bộ luật làm sau 15/12 ([06](06-gap.md) §4) | Đã quyết (người điều phối, 12/12/2026) |
 | D11 | Chọn mẫu quỹ theo câu hỏi "tiền bỏ vào còn là của người bỏ, hay cho hẳn?". Hai mẫu là cài đặt sẵn trên cùng một két hai ngăn. Tới 15/12: không chuyển đổi mẫu, không bầu ban; ban tự thêm hoặc bớt người bằng bỏ phiếu. Ủng hộ là cho hẳn; tiền góp vẫn là của người góp, và khoản chi tiêu tiền ủng hộ trước (O15) | Đã quyết |
 | D12 | Khoản chi trừ vào phần của từng người **theo tỷ lệ sở hữu**, không chia đều. Ví dụ: A góp 400, B 400, C 200; quỹ chi 900 thì còn A 40, B 40, C 20. Chia đều thì C âm 100, mà két không đòi nợ được. Mẫu Nhóm bạn gợi ý góp bằng nhau. Khi quỹ có tiền ủng hộ, khoản chi trừ ngăn chung trước; ngăn vốn chỉ gánh phần vượt (O15) | Đã quyết |
 | D13 | "Rút tiền" gồm hai việc: (a) chi chung từ quỹ, là một đề xuất chi, phải đủ phiếu và qua thời gian chờ; (b) rời quỹ và lấy lại phần của mình (K1). **Không** làm "rút một phần mà vẫn ở lại" tới 15/12 | Đã quyết |
@@ -173,7 +173,7 @@ Hướng: **gần production**. Ước lượng giờ cho từng mục và danh 
 
 **Để sau 15/12** (đổi két, hoặc cần dịch vụ, khóa hay đối tác mới):
 - Đổi két, nên không kéo vào sau Mốc 2: người ủng hộ bầu ban hoặc phủ quyết khoản chi; quỹ có mục tiêu kèm hoàn tiền trên chuỗi; rút một phần mà vẫn ở lại (D13); chi cho nhiều người nhận (K7); rời quỹ chỉ hủy đề xuất mà người rời đã bỏ phiếu (O8). Vì sao chưa làm cách cuối: tiền đổi khi có người rời (4 người góp 100, khoản chi 200 thì mỗi người gánh 50; D rời mang 100 đi, khoản 200 vẫn chạy thì 3 người còn lại mỗi người gánh khoảng 67), và phải code thêm trên luồng gấp nhất (S1).
-- Cần đối tác, dịch vụ hoặc khóa mới: xác minh tổ chức (KYC); chạy cả app trên Base Sepolia (cần khóa phát tiền thử và máy chủ công khai); trả gas hộ.
+- Cần đối tác, dịch vụ hoặc khóa mới: xác minh tổ chức (KYC); trả gas hộ. Riêng chạy cả app trên Base Sepolia đã kéo lên trước 15/12 (D2, sửa 12/12).
 - Chi tiết: [01 Sản phẩm](01-product.md) §7.
 
 ---

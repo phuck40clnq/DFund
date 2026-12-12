@@ -14,7 +14,7 @@ export async function currentAddress(request: FastifyRequest): Promise<Address |
   const session = request.cookies[cookieName];
   if (!session) return null;
   const result = await db.query<{ address: string }>(
-    "SELECT address FROM sessions WHERE token_hash = $1 AND expires_at > now() AND (auth_provider IN ('password','wallet') OR $2)",
+    "SELECT address FROM sessions WHERE token_hash = $1 AND expires_at > now() AND (auth_provider IN ('password','wallet','google') OR $2)",
     [hash(session), process.env.NODE_ENV === "test" && process.env.DEMO_LOCAL === "1"],
   );
   return result.rows[0] ? getAddress(result.rows[0].address) : null;

@@ -28,6 +28,19 @@ export const waitText = (page, text) =>
     { timeout: 60000 },
     text,
   );
+/** Waits for the audit result on /audit and fails with the page text unless every check passed (B6). */
+export async function expectAuditPassed(page) {
+  await page.waitForFunction(
+    () =>
+      /checks passed across|checks failed|Could not read|Verification failed/.test(
+        document.body.innerText,
+      ),
+    { timeout: 60000 },
+  );
+  const text = await page.evaluate(() => document.body.innerText);
+  if (!/All \d+ checks passed across/.test(text))
+    throw new Error(`Audit did not pass:\n${text.slice(0, 3000)}`);
+}
 export async function clickText(page, selector, text) {
   const handle = await page.waitForFunction(
     (sel, value) =>
@@ -111,7 +124,10 @@ export async function assertLayout(page) {
     const backdrop = document.querySelector(".modal-backdrop");
     if (visible(backdrop)) {
       const top = document.elementFromPoint(5, 5);
-      if (!backdrop.contains(top)) failures.push("confirmation covered by another element");
+      if (!backdrop.contains(top))
+        failures.push(
+          `confirmation covered by ${top ? `${top.tagName}.${top.className} "${top.textContent.trim().slice(0, 60)}"` : "nothing"}`,
+        );
     }
     return failures;
   });

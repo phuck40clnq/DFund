@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { decodeEventLog, getAddress, type Hex } from "viem";
+import { decodeEventLog, getAddress, type Address, type Hex } from "viem";
 import {
   treasuryAbi,
   fundEventAbi,
@@ -10,12 +10,21 @@ import {
 } from "@dfund/shared";
 import { api, fetchFundRecipients, json, type FundRecipient } from "../api";
 import { proposalExecuted, requestsInView } from "../requestState";
-import { send, type EvmWallet, type TxStage } from "../chain";
+import { publicClient, send, type EvmWallet, type TxStage } from "../chain";
 import { isSharedFund, sharedFundAbi } from "../sharedChain";
 import { Breadcrumbs } from "../components/Breadcrumbs";
 import { askConfirm } from "../confirm";
 import { Notice, TxProgress, CopyButton, AddressDetails } from "../ui";
 import { useAutoRefresh } from "../hooks";
+import { paysApprover, RECIPIENT_IS_APPROVER } from "../recipientNote";
+
+/** R-73: the fund's members, read from the chain; both contracts share `members()`. */
+const readMembers = (fund: string) =>
+  publicClient.readContract({
+    address: getAddress(fund),
+    abi: sharedFundAbi,
+    functionName: "members",
+  }) as Promise<readonly Address[]>;
 
 type FundingRequest = {
   id: string;
@@ -270,8 +279,19 @@ export function RequestPage({ wallet }: { wallet: EvmWallet }) {
     [revision, setRevision] = useState(""),
     [outcome, setOutcome] = useState(""),
     [stage, setStage] = useState<TxStage | null>(null),
-    [recoveryId, setRecoveryId] = useState("");
-  const load = useCallback(async () => setData(await api<RequestData>(`/requests/${id}`)), [id]);
+    [recoveryId, setRecoveryId] = useState(""),
+    [approverRecipient, setApproverRecipient] = useState(false);
+  const load = useCallback(async () => {
+    const next = await api<RequestData>(`/requests/${id}`);
+    setData(next);
+    // A failed chain read shows no label; the confirmation reads again before signing.
+    setApproverRecipient(
+      await readMembers(next.request.fund_address).then(
+        (members) => paysApprover(next.request.recipient, members),
+        () => false,
+      ),
+    );
+  }, [id]);
   useEffect(() => {
     queueMicrotask(() => {
       void load().catch((e) => setError(e.message));
@@ -299,6 +319,9 @@ export function RequestPage({ wallet }: { wallet: EvmWallet }) {
       throw new Error(
         "The request details do not match their saved hash. Refresh and verify the request before submitting it.",
       );
+    const members = await readMembers(row.fund_address).catch(() => {
+      throw new Error("Could not read the fund's members from the blockchain. Nothing was signed.");
+    });
     if (
       !(await askConfirm({
         title: "Create an on-chain proposal?",
@@ -306,6 +329,9 @@ export function RequestPage({ wallet }: { wallet: EvmWallet }) {
           ["Request", row.title],
           ["Amount", formatToken(BigInt(row.amount))],
           ["Recipient", row.recipient],
+          ...(paysApprover(row.recipient, members)
+            ? ([["Note", RECIPIENT_IS_APPROVER]] as [string, string][])
+            : []),
         ],
         message:
           "The request details are locked by their hash. Approvers must vote separately before any payment.",
@@ -371,6 +397,7 @@ export function RequestPage({ wallet }: { wallet: EvmWallet }) {
               <CopyButton value={row.recipient} label="Copy address" />
             </div>
           </div>
+          {approverRecipient && <Notice message={RECIPIENT_IS_APPROVER} />}
           <details>
             <summary>Verify request details</summary>
             <p>The on-chain proposal records this version's details hash.</p>

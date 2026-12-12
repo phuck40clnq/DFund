@@ -37,6 +37,7 @@ import { FundArt } from "../components/FundArt";
 import { ThemePill } from "../components/ThemePill";
 import { TestFunding } from "../components/TestFunding";
 import { walletCovers } from "../walletBalance";
+import { paysApprover, RECIPIENT_IS_APPROVER } from "../recipientNote";
 import {
   formatRemaining,
   readSharedFund,
@@ -57,7 +58,7 @@ import {
   sharedFundTabs,
   toggledRequestsView,
 } from "../sharedFundTabs";
-import { SHARED_VERIFICATION_UNSUPPORTED } from "../verificationText";
+import { GoalBar } from "../components/GoalBar";
 import { History } from "./Fund";
 import { Requests } from "./Requests";
 
@@ -394,8 +395,10 @@ export function SharedFundPage({ address, wallet }: { address: Address; wallet: 
               ? "Friends fund: money you contribute stays yours."
               : "Club fund: donations are gifts; the board approves spending."}
           </p>
-          {/* SC-13 entry (1): no "Run verification" link for a SharedFund (R-75). */}
-          <p className="muted">{SHARED_VERIFICATION_UNSUPPORTED}</p>
+          {/* SC-13 entry (1): the SharedFund checks of B6 run in the browser, from the chain. */}
+          <Link className="secondary-link" to={`/audit/${address}`}>
+            Run verification
+          </Link>
         </div>
         <dl className="fund-metrics">
           <div className="fund-metric">
@@ -462,6 +465,20 @@ export function SharedFundPage({ address, wallet }: { address: Address; wallet: 
               </div>
             )}
           </section>
+
+          {!info.closed && (
+            <GoalBar
+              address={address}
+              goal={profile?.goal ?? null}
+              raised={info.totalContributed + info.totalDonated}
+              nowSeconds={now}
+              // The goal lives on the fund's app record, so a fund unknown to the app has none.
+              canEdit={isMember && profile !== null}
+              onChange={(goal) =>
+                setProfile((previous) => (previous ? { ...previous, goal } : previous))
+              }
+            />
+          )}
 
           {info.closed ? (
             <section className="card form-card">
@@ -719,7 +736,7 @@ function ProposalForm({
   const memberSet = new Set(fund.members.map((member) => member.toLowerCase()));
   const recipientIsMember =
     (kind === SharedKind.Spend || kind === SharedKind.Dissolve) &&
-    memberSet.has(target.trim().toLowerCase());
+    paysApprover(target, fund.members);
 
   function build(): { target: Address; value: bigint; rows: [string, string][] } {
     const address0 = target.trim();
@@ -821,9 +838,7 @@ function ProposalForm({
         title: "Create this proposal?",
         rows: [
           ...built.rows,
-          ...(recipientIsMember
-            ? ([["Note", "The recipient is an approving member"]] as [string, string][])
-            : []),
+          ...(recipientIsMember ? ([["Note", RECIPIENT_IS_APPROVER]] as [string, string][]) : []),
           ["Approvals needed", `${approvalsNeeded(fund, kind, built.value)} of ${n}`],
           ["Description", text],
         ],
@@ -900,7 +915,7 @@ function ProposalForm({
           />
         </label>
       )}
-      {recipientIsMember && <Notice message="The recipient is an approving member." />}
+      {recipientIsMember && <Notice message={RECIPIENT_IS_APPROVER} />}
       {kind === SharedKind.ReplaceMember && (
         <label>
           New wallet

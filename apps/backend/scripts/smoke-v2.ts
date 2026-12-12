@@ -19,6 +19,7 @@ import {
   treasuryAbi,
   tokenAbi,
   auditFund,
+  auditSharedFund,
 } from "@dfund/shared";
 const deployment = JSON.parse(
   readFileSync(
@@ -200,16 +201,19 @@ await api(2, `/requests/${request.id}/result`, "POST", {
   result: "Materials delivered and shared with workshop participants.",
 });
 if (shared) {
-  // The independent audit does not cover SharedFund yet (plan-1112 B6), so check the outcome directly.
-  const [executed, history] = await Promise.all([
+  // The independent SharedFund audit (plan-1112 B6) and the indexed history must both agree.
+  const [executed, history, report] = await Promise.all([
     client.readContract({ address: fund, abi: sharedFundAbi, functionName: "state", args: [0n] }),
     api<{ events: { event_name: string }[] }>(1, `/funds/${fund}/history`),
+    auditSharedFund(client as unknown as Parameters<typeof auditSharedFund>[0], fund),
   ]);
   if (executed !== 5) throw new Error("The SharedFund proposal was not executed");
+  const failures = report.checks.filter((check) => !check.ok);
+  if (failures.length) throw new Error(JSON.stringify(failures));
   if (!history.events.some((event) => event.event_name === "ProposalApproved"))
     throw new Error("The indexer did not record SharedFund events");
   console.log(
-    "SharedFund smoke test passed: organization, invitation, test payment retry, donation, request revision, approval, waiting period, execution by a non-member, outcome and indexed history.",
+    "SharedFund smoke test passed: organization, invitation, test payment retry, donation, request revision, approval, waiting period, execution by a non-member, outcome, indexed history and independent audit.",
   );
 } else {
   const report = await auditFund(client as unknown as Parameters<typeof auditFund>[0], fund);
