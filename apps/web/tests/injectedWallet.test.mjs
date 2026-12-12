@@ -11,9 +11,19 @@ import {
   injectedWallet,
   requestAccount,
   restoreSigner,
+  signerNotice,
+  subscribeSigner,
   walletMismatch,
 } from "../src/injectedWallet.ts";
 import { accountWallet } from "../src/accountWallet.ts";
+
+// A stand-in for the page's localStorage, so the remembered signer can be checked.
+const stored = new Map();
+globalThis.localStorage = {
+  getItem: (k) => (stored.has(k) ? stored.get(k) : null),
+  setItem: (k, v) => void stored.set(k, String(v)),
+  removeItem: (k) => void stored.delete(k),
+};
 
 const target = {
   id: foundry.id,
@@ -26,7 +36,12 @@ const target = {
 /** A MetaMask stand-in: an EIP-1193 provider backed by a local viem account. */
 function mockProvider(key = generatePrivateKey(), { chainId = 1, locked = false } = {}) {
   const account = privateKeyToAccount(key);
-  const state = { chainId, known: new Set([1]), locked, calls: [], account };
+  const state = { chainId, known: new Set([1]), locked, calls: [], account, handlers: {} };
+  // EIP-1193 events, as MetaMask emits them when the user switches account or network.
+  state.on = (event, handler) => (state.handlers[event] ??= new Set()).add(handler);
+  state.removeListener = (event, handler) => state.handlers[event]?.delete(handler);
+  state.emit = (event, payload) => state.handlers[event]?.forEach((handler) => handler(payload));
+  state.listening = () => Object.values(state.handlers).reduce((n, set) => n + set.size, 0);
   const fail = (code, message) => Object.assign(new Error(message), { code });
   state.request = async ({ method, params }) => {
     state.calls.push(method);
@@ -61,6 +76,10 @@ function mockProvider(key = generatePrivateKey(), { chainId = 1, locked = false 
 }
 
 beforeEach(() => disconnectSigner());
+
+const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+const switchedNotice = /MetaMask switched to another account, so DFund stopped using it/;
+const disconnectedNotice = /MetaMask disconnected or locked, so DFund stopped using it/;
 
 test("requestAccount refuses an extension account that is not the DFund account", async () => {
   const provider = mockProvider();
@@ -199,4 +218,128 @@ test("restoring a session reconnects silently, never with a prompt", async () =>
   // No extension at all.
   await restoreSigner({ ...user, username: null }, undefined, target);
   assert.equal(activeSigner(user.address), undefined);
+});
+
+test("switching MetaMask to another account stops it signing, clears the choice and says why", async () => {
+  const provider = mockProvider(undefined, { chainId: 31337 });
+  const address = provider.account.address;
+  let changes = 0;
+  const stop = subscribeSigner(() => changes++);
+  connectSigner(injectedWallet(provider, address, target), provider);
+  assert.equal(stored.get("dfund.signer"), address.toLowerCase());
+  assert.equal(signerNotice(address), "");
+  assert.ok(provider.listening() > 0, "listens to the extension's events");
+
+  // The same account (any letter case) is not a switch.
+  provider.emit("accountsChanged", [address.toLowerCase()]);
+  await settle();
+  assert.ok(activeSigner(address));
+
+  const other = privateKeyToAccount(generatePrivateKey());
+  provider.account = other;
+  changes = 0;
+  provider.emit("accountsChanged", [other.address]);
+  await settle();
+  assert.equal(activeSigner(address), undefined);
+  assert.equal(activeSigner(other.address), undefined, "never signs as the new account either");
+  assert.equal(stored.has("dfund.signer"), false);
+  assert.match(signerNotice(address), switchedNotice);
+  assert.equal(signerNotice(other.address), "", "the notice belongs to the signed-in address");
+  assert.ok(changes > 0, "the UI is told");
+  assert.equal(provider.listening(), 0, "stops listening once dropped");
+  stop();
+});
+
+test("a disconnected or locked MetaMask (no accounts) stops it signing", async () => {
+  const provider = mockProvider(undefined, { chainId: 31337 });
+  const address = provider.account.address;
+  connectSigner(injectedWallet(provider, address, target), provider);
+  provider.emit("accountsChanged", []);
+  await settle();
+  assert.equal(activeSigner(address), undefined);
+  assert.equal(stored.has("dfund.signer"), false);
+  assert.match(signerNotice(address), disconnectedNotice);
+});
+
+test("a network change keeps the same account, and catches an account switch it reveals", async () => {
+  const provider = mockProvider(undefined, { chainId: 31337 });
+  const address = provider.account.address;
+  connectSigner(injectedWallet(provider, address, target), provider);
+  provider.chainId = 1;
+  provider.emit("chainChanged", "0x1");
+  await settle();
+  assert.ok(
+    activeSigner(address),
+    "same account on another chain: the next signature switches back",
+  );
+  assert.equal(signerNotice(address), "");
+
+  provider.account = privateKeyToAccount(generatePrivateKey());
+  provider.emit("chainChanged", "0x7a69");
+  await settle();
+  assert.equal(activeSigner(address), undefined);
+  assert.match(signerNotice(address), switchedNotice);
+
+  connectSigner(injectedWallet(provider, address, target), provider);
+  provider.locked = true;
+  provider.emit("chainChanged", "0x1");
+  await settle();
+  assert.equal(activeSigner(address), undefined);
+  assert.match(signerNotice(address), disconnectedNotice);
+});
+
+test("after a switch the session wallet falls back to the password key, never the new MetaMask account", async () => {
+  const key = generatePrivateKey();
+  const provider = mockProvider(key, { chainId: 31337 });
+  const address = provider.account.address;
+  let unlocks = 0;
+  const wallet = accountWallet(
+    address,
+    31337,
+    async () => {
+      unlocks++;
+      return key;
+    },
+    () => true,
+  );
+  connectSigner(injectedWallet(provider, address, target), provider);
+  provider.account = privateKeyToAccount(generatePrivateKey());
+  provider.emit("accountsChanged", [provider.account.address]);
+  await settle();
+  provider.calls.length = 0;
+  const signature = await wallet.sign("after switch");
+  assert.equal(await recoverMessageAddress({ message: "after switch", signature }), address);
+  assert.equal(unlocks, 1);
+  assert.ok(!provider.calls.includes("personal_sign"), "MetaMask was not asked to sign");
+});
+
+test("connecting again, or stopping by hand, clears the notice and old listeners", async () => {
+  const provider = mockProvider(undefined, { chainId: 31337 });
+  const address = provider.account.address;
+  connectSigner(injectedWallet(provider, address, target), provider);
+  provider.emit("accountsChanged", []);
+  await settle();
+  assert.match(signerNotice(address), disconnectedNotice);
+  connectSigner(injectedWallet(provider, address, target), provider);
+  assert.equal(signerNotice(address), "");
+  assert.equal(stored.get("dfund.signer"), address.toLowerCase());
+  connectSigner(injectedWallet(provider, address, target), provider);
+  assert.equal(provider.listening(), 2, "one accountsChanged and one chainChanged listener");
+
+  provider.emit("accountsChanged", []);
+  await settle();
+  disconnectSigner();
+  assert.equal(signerNotice(address), "");
+  assert.equal(provider.listening(), 0);
+});
+
+test("a restored session also watches for account switches", async () => {
+  const provider = mockProvider(undefined, { chainId: 31337 });
+  const user = { address: provider.account.address, username: null };
+  await restoreSigner(user, provider, target);
+  assert.ok(activeSigner(user.address));
+  provider.emit("accountsChanged", []);
+  await settle();
+  assert.equal(activeSigner(user.address), undefined);
+  assert.match(signerNotice(user.address), disconnectedNotice);
 });

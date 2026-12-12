@@ -4,6 +4,7 @@ import {
   activeSigner,
   disconnectSigner,
   injectedProvider,
+  signerNotice,
   subscribeSigner,
 } from "../injectedWallet.ts";
 import { connectExistingWallet } from "../walletSession.ts";
@@ -13,6 +14,7 @@ export function ConnectWallet({ user }: { user: User }) {
   const connected = useSyncExternalStore(subscribeSigner, () =>
     Boolean(activeSigner(user.address)),
   );
+  const notice = useSyncExternalStore(subscribeSigner, () => signerNotice(user.address));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const available = Boolean(injectedProvider());
@@ -38,6 +40,11 @@ export function ConnectWallet({ user }: { user: User }) {
             ? "This browser signs with your password-protected key."
             : "This account signs with MetaMask. Connect it to sign."}
       </p>
+      {notice && (
+        <p className="notice error" role="alert" data-testid="signer-notice">
+          {notice}
+        </p>
+      )}
       {!available ? (
         <small>Install MetaMask in this browser to sign with it.</small>
       ) : connected ? (

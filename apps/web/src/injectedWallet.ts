@@ -6,6 +6,8 @@ import type { EvmWallet } from "./chain";
 
 export type Eip1193Provider = {
   request(args: { method: string; params?: unknown }): Promise<unknown>;
+  on?(event: string, handler: (payload: unknown) => void): void;
+  removeListener?(event: string, handler: (payload: unknown) => void): void;
 };
 export type TargetChain = {
   id: number;
@@ -17,6 +19,10 @@ export type TargetChain = {
 
 export const walletMismatch = "This MetaMask account is not this DFund account's wallet.";
 export const declined = "You declined the signature in MetaMask. Nothing was signed.";
+export const switchedNotice =
+  "MetaMask switched to another account, so DFund stopped using it. Select this account's address in MetaMask and connect again.";
+export const disconnectedNotice =
+  "MetaMask disconnected or locked, so DFund stopped using it. Connect MetaMask again to sign with it.";
 
 export function injectedProvider(): Eip1193Provider | undefined {
   const candidate = (globalThis as { ethereum?: Partial<Eip1193Provider> }).ethereum;
@@ -112,15 +118,60 @@ function storage(): Storage | undefined {
   }
 }
 
-export function connectSigner(wallet: EvmWallet) {
-  active = wallet;
-  storage()?.setItem(preferenceKey, wallet.address.toLowerCase());
-  listeners.forEach((listener) => listener());
-}
-export function disconnectSigner() {
+let notice: { address: string; message: string } | undefined;
+let detach: (() => void) | undefined;
+const notify = () => listeners.forEach((listener) => listener());
+
+/** Stops using the extension after it left the signed-in account, and keeps a notice for the UI. */
+function drop(wallet: EvmWallet, message: string) {
+  if (active !== wallet) return;
+  detach?.();
+  detach = undefined;
   active = undefined;
   storage()?.removeItem(preferenceKey);
-  listeners.forEach((listener) => listener());
+  notice = { address: wallet.address.toLowerCase(), message };
+  notify();
+}
+
+/** Watches the extension: a switched, locked or disconnected account is dropped at once (§8.1). */
+function watch(wallet: EvmWallet, provider: Eip1193Provider) {
+  if (!provider.on || !provider.removeListener) return undefined;
+  const check = (accounts: unknown) => {
+    const first = Array.isArray(accounts) ? accounts[0] : undefined;
+    if (typeof first !== "string") drop(wallet, disconnectedNotice);
+    else if (first.toLowerCase() !== wallet.address.toLowerCase()) drop(wallet, switchedNotice);
+  };
+  const onChain = () =>
+    void ask<string[]>(provider, "eth_accounts").then(check, () =>
+      drop(wallet, disconnectedNotice),
+    );
+  provider.on("accountsChanged", check);
+  provider.on("chainChanged", onChain);
+  return () => {
+    provider.removeListener?.("accountsChanged", check);
+    provider.removeListener?.("chainChanged", onChain);
+  };
+}
+
+export function connectSigner(wallet: EvmWallet, provider?: Eip1193Provider) {
+  detach?.();
+  active = wallet;
+  notice = undefined;
+  detach = provider ? watch(wallet, provider) : undefined;
+  storage()?.setItem(preferenceKey, wallet.address.toLowerCase());
+  notify();
+}
+export function disconnectSigner() {
+  detach?.();
+  detach = undefined;
+  active = undefined;
+  notice = undefined;
+  storage()?.removeItem(preferenceKey);
+  notify();
+}
+/** Why the extension stopped signing for `address`, or "" if it did not. */
+export function signerNotice(address: string): string {
+  return notice?.address === address.toLowerCase() ? notice.message : "";
 }
 /** The extension wallet signing for `address`, if one is connected for exactly that address. */
 export function activeSigner(address: string): EvmWallet | undefined {
@@ -141,5 +192,5 @@ export async function restoreSigner(
   if (!provider || (!chosen && user.username)) return;
   const accounts = await ask<string[]>(provider, "eth_accounts").catch(() => []);
   if (accounts?.[0]?.toLowerCase() === user.address.toLowerCase())
-    connectSigner(injectedWallet(provider, user.address, target));
+    connectSigner(injectedWallet(provider, user.address, target), provider);
 }
