@@ -2,8 +2,8 @@
 
 | Thuộc tính | Giá trị |
 |---|---|
-| Trạng thái | O1–O16 **ĐÃ CHỐT** ngày 8/12/2026 ([README](README.md) §5). Ai làm: một người điều phối (O10). Mốc 1–4 là sự kiện có điều kiện, không có hạn giờ (D14). Chỉ Mốc 5 có giờ: thứ Hai 14/12, 21:00 (D8) |
-| Phạm vi | Code từ Mốc 1 tới Mốc 5 (thứ Hai 14/12/2026, 21:00). Demo thứ Ba 15/12/2026 |
+| Trạng thái | O1–O16 **ĐÃ CHỐT** ngày 8/12/2026 ([README](README.md) §5). Ai làm: một người điều phối (O10). Mốc 1–4 là sự kiện có điều kiện, không có hạn giờ (D14). Chỉ Mốc 5 có giờ: **Chủ Nhật 13/12, 18:00** (D8; sửa ngày 12/12 bởi người điều phối, trước là thứ Hai 14/12, 21:00) |
+| Phạm vi | Code từ Mốc 1 tới Mốc 5 (Chủ Nhật 13/12/2026, 18:00). Demo thứ Ba 15/12/2026 |
 | Liên quan | [README](README.md) (D, O, ba tầng K/A/B/M/L), [03](03-contract.md) (chỗ nối két), [04](04-wallet-auth.md) (chỗ nối ví), [05](05-app.md) (máy chủ, màn hình), [06](06-gap.md) §4 (gộp vào `main`), [08](08-demo.md) (kịch bản demo) |
 
 Tài liệu này chia việc thành 5 luồng (S1–S5). **Một người**, người giữ thiết kế, làm cả năm luồng (O10). Người đó gọi là **người điều phối**. Mỗi luồng chạy trong **một session AI riêng**, trên **một git worktree riêng** (một thư mục riêng), trên **một nhánh riêng**, với **một danh sách file được sửa**. Mỗi luồng có một **phiếu giao việc** (§5). Người điều phối đưa phiếu cho session, đọc kết quả, và merge. Session không merge.
@@ -21,7 +21,7 @@ Hướng: **phát triển song song, hướng production, không đặt hạn ch
 | Mốc 2. Khóa ABI | Khi két qua mọi test ở [03](03-contract.md) §11.1–§11.4 | Thêm: T-74 ≤ 24.576 byte; ABI thật khớp ABI viết tay của S3, hoặc S3 và S4 đã sửa theo khác biệt. Sau mốc này **không đổi két**. Mục đổi két (§6.1 mục 11–13) chỉ quyết được **trước** mốc này | Người điều phối |
 | Mốc 3. Tầng 1 xong | Khi mọi mục tầng 1 ở [README](README.md) §6 xong | Kịch bản [08](08-demo.md) chạy trọn trên `SharedFund` ở bàn tích hợp. Slither và `forge lint` có kết quả ghi đúng như [03](03-contract.md) §13. Chuông hiện N-01, N-03, N-04, N-08 (O16) | Người điều phối |
 | Mốc 4. Tầng 2 xong | Khi mọi mục tầng 2 ở §4.2 xong, hoặc người điều phối quyết bỏ | Kịch bản [08](08-demo.md) vẫn chạy trọn | Người điều phối |
-| Mốc 5. Khóa code | **Thứ Hai 14/12, 21:00** | Khóa code trước demo để tạo dữ liệu demo. Kịch bản [08](08-demo.md) chạy trọn hai lần liên tiếp từ bản sẽ demo. Quyết bật hay không bật chế độ phao (§6). Đặt tag `demo-1512-rc`. Ngay sau mốc: tạo quỹ QD1 ([08](08-demo.md) §2) | Người điều phối, báo người giữ code demo |
+| Mốc 5. Khóa code | **Chủ Nhật 13/12, 18:00** (sửa ngày 12/12 bởi người điều phối; trước là thứ Hai 14/12, 21:00) | Khóa code trước demo để tạo dữ liệu demo. Kịch bản [08](08-demo.md) chạy trọn hai lần liên tiếp từ bản sẽ demo. Quyết bật hay không bật chế độ phao (§6). Đặt tag `demo-1512-rc`. Ngay sau mốc: tạo quỹ QD1 ([08](08-demo.md) §2) | Người điều phối, báo người giữ code demo |
 | Demo | Thứ Ba 15/12 | Chạy từ tag `demo-1512-rc` | — |
 
 Mốc 1–4 không có hạn giờ: việc chưa xong thì làm tiếp, không cắt vì trễ. **Tầng 3** chỉ bắt đầu khi tầng 1 và tầng 2 đã xong (Mốc 4), và trước Mốc 5 (§4.3). Mốc 5 có giờ cố định: tới giờ đó, việc nào chưa xong thì không vào bản demo (§8).
@@ -121,6 +121,26 @@ Theo thứ tự làm. Mục cuối bảng bị cắt trước (§6.1).
 | Chăm chút giao diện (khoảng cách, chữ, ảnh minh họa loại quỹ). Giới hạn cứng 4 giờ | S4 | 4 |
 | A6: tạo tài khoản chỉ bằng MetaMask (O12). Làm cuối | S2 | 6–8 |
 | **Tổng** | | **khoảng 46–54** |
+
+**Trạng thái ngày 13/12/2026** (code trên `demo` `76c769d`; PR là số PR trên GitHub):
+
+| Việc | Trạng thái |
+|---|---|
+| B6 `/audit` cho `SharedFund` | **Xong** (PR #23): 24 phép kiểm ([05](05-app.md) SC-13, R-75) |
+| B1 Base Sepolia | **Script xong** (PR #21: `apps/backend/scripts/base-sepolia.ts`, `verify-contracts.ts`; lệnh `deploy:testnet`, `deploy:check`, `deploy:verify`). **Chưa triển khai thật:** repo chưa có `deployments/base-sepolia.json`. Bản công khai cả app: PR #24, còn mở (ADR-014) |
+| A3 đăng nhập bằng MetaMask | **Xong** (PR #20; [04](04-wallet-auth.md) §7.3) |
+| A5 kết nối MetaMask có sẵn | **Xong** (PR #22, #29; [04](04-wallet-auth.md) §8) |
+| M1 mục tiêu góp | **Xong** (PR #30; [05](05-app.md) §5.6) |
+| M2 ai đã góp, nút "Nhắc" | Có trong code (`apps/backend/src/fundProfile.ts:120`, `:177`; `apps/web/src/pages/SharedFund.tsx:122`, `:374`). Phiên này không kiểm lại bằng tay |
+| L1 phần 2: 8 loại quỹ | 8 loại có trong `packages/shared/src/themes.ts`. Dữ liệu mẫu cho từng loại: chưa kiểm |
+| R-73 cảnh báo người nhận là người duyệt | **Xong** (PR #26; R-73) |
+| Chế độ tối | **Chưa làm**: `color-scheme` vẫn là `light` (`apps/web/src/App.css:3474–3476`) |
+| Lưới thẻ quỹ và thanh "cần bạn" trên trang cộng đồng | **Xong** (PR #28; [05](05-app.md) SC-11). Chưa làm: thanh tab; `AttentionBar` trên SC-03 |
+| Lịch sử cho người ngoài quỹ | Đã có từ 9/12 |
+| Chăm chút giao diện | Không có tiêu chí đo; không ghi trạng thái |
+| A6 tài khoản chỉ MetaMask | **Xong** (PR #25; [04](04-wallet-auth.md) §8.3) |
+| Tầng 3: A7 Google | Code xong (PR #27), chỉ bật khi đặt `GOOGLE_CLIENT_ID`; ADR-013 vẫn PROPOSED; chưa thử với tài khoản Google thật |
+| Tầng 3: M4 email | Không làm |
 
 ### 4.3 Tầng 3, hàng đợi (chỉ giữa Mốc 4 và Mốc 5)
 
@@ -257,7 +277,7 @@ Nếu người giữ code demo giúp được, chia lại sau. Đề xuất: ng�
 
 **Quyết định chế độ phao.**
 1. **Mốc 3:** chạy kịch bản [08](08-demo.md) trên `SharedFund` ở bàn tích hợp. Ghi lại lỗi nếu có.
-2. **Mốc 5 (thứ Hai 14/12, 21:00):** chạy lại hai lần liên tiếp, từ bản sẽ demo.
+2. **Mốc 5 (Chủ Nhật 13/12, 18:00):** chạy lại hai lần liên tiếp, từ bản sẽ demo.
    - Cả hai lần trọn, không lỗi: **không bật** phao. Vẫn chuẩn bị sẵn một quỹ CLB cũ ([README](README.md) §4, lớp 1).
    - Một lần hỏng: đặt `FALLBACK_MODE=1` ([05](05-app.md) §2.7), tập kịch bản bằng luồng CLB cũ, và chỉ trình bày phần `SharedFund` đã chạy được.
 3. **Trong lúc demo:** một bước trên `SharedFund` hỏng thì chuyển sang quỹ CLB cũ đã chuẩn bị, không khởi động lại.
@@ -307,7 +327,7 @@ Không có ngày cho từng đợt. Một đợt kết thúc khi đạt mốc gh
 | **Đợt 2: tới Mốc 2** | Két qua T-01…T-69, T-75…T-77; đo lại T-74; gửi ABI → **Mốc 2** | Đăng ký, đăng nhập, mở khóa đầu-cuối; A4 xuất chìa. Gộp, rồi đóng session | Indexer event mới; nhận loại két; relayer chỉ cho quỹ cũ; máy chủ thông báo O16 | Mở khi S2 đóng: thành phần dùng chung, bộ màu 3 loại demo, khung trang quỹ (từ ABI viết tay); tạo quỹ; góp, ủng hộ, rời quỹ | | Đọc và gộp S2 trước S4. Đọc mã két. **Mốc 2:** gộp S1; S3 thay ABI viết tay bằng ABI thật; quyết mục cắt 11–13 nếu cần |
 | **Đợt 3: tới Mốc 3** | Bất biến T-70, T-71; gas (B2); Slither và `forge lint` (B3); độ phủ. Gộp, rồi đóng session | | Yêu cầu chi cho `SharedFund`; loại quỹ; T-73 | Đề xuất, phủ quyết, đếm ngược, thực thi, giải thể, nhận phần; chặn `/audit` cho két mới; chuông O16 | Mở khi S1 đóng: sao lưu, `demo:reset`, dữ liệu mẫu 3 loại demo; tập demo lần 1 | Gộp S3, rồi S4; làm mới bàn tích hợp. **Mốc 3:** chạy kịch bản [08](08-demo.md); quay lại video |
 | **Đợt 4: tới Mốc 4 (tầng 2)** | Chỉ sửa két nếu là lỗi chặn demo, và cả hai thành viên đồng ý | A3, rồi A5, rồi A6 (làm cuối) | B6, M1, M2 phần máy chủ; lịch sử cho người ngoài | B6, M1, M2 phần giao diện; L1 phần 2; R-73; chế độ tối; lưới thẻ cộng đồng; chăm chút (tối đa 4 giờ) | B1 lên Base Sepolia; dữ liệu mẫu 5 loại còn lại; tập demo lần 2 | Chọn tối đa 3 session theo thứ tự §4.2. Đọc, gộp từng PR. **Mốc 4:** quyết có làm tầng 3 không |
-| **Đợt 5: tới Mốc 5 (thứ Hai 14/12, 21:00)** | | | Tầng 3 nếu người điều phối quyết làm (§4.3); sửa lỗi | Sửa lỗi | Tập demo hai lần liên tiếp; quay lại video | Viết ADR tầng 3 nếu làm. **Mốc 5:** tag `demo-1512-rc`; quyết phao. Ngay sau đó: tạo QD1 ([08](08-demo.md) §2) |
+| **Đợt 5: tới Mốc 5 (Chủ Nhật 13/12, 18:00)** | | | Tầng 3 nếu người điều phối quyết làm (§4.3); sửa lỗi | Sửa lỗi | Tập demo hai lần liên tiếp; quay lại video | Viết ADR tầng 3 nếu làm. **Mốc 5:** tag `demo-1512-rc`; quyết phao. Ngay sau đó: tạo QD1 ([08](08-demo.md) §2) |
 | **Thứ Ba 15/12** | Demo | | | | | |
 
 Mốc 5 có giờ cố định. Tới giờ đó, bản demo lấy từ commit mới nhất trên `demo` đã chạy trọn kịch bản [08](08-demo.md) (§2.1 luật 8); việc nào chưa gộp thì không vào bản demo.
@@ -333,3 +353,15 @@ Người điều phối ghi trạng thái ở đây, kèm ngày. Lần cập nh�
 | Code | Code S1–S5 đã lên nhánh `docs/plan-1112` (§2.1 luật 10): `58c0195` (S1), `b8fd172` (S3), `9c90534` (S2), `2c7397f` (S4), `8ff0677` và `545b5c3` (S5), `8d07f64` (sửa giao diện). **Chưa đạt Mốc 2** |
 | Ai đang làm gì | Người giữ code demo: sửa 6 lỗi từ review, cùng câu giải thích hai ngăn ([05](05-app.md) SC-03) và mức chính sách chọn sẵn theo mẫu (O14, [05](05-app.md) SC-02). Ba session AI: CI, két, tài liệu. Một session AI review |
 | CI | **Đỏ** vì test e2e cũ từ nhánh `demo`: job `ui` của PR #3 hỏng ở `apps/web/e2e/auth.test.mjs:80`. Lượt CI ngày 7/12, trước khi code S1–S5 vào nhánh, đã hỏng ở đúng dòng này. Nguyên nhân đã xác nhận ngày 9/12, gồm 5 chỗ test không khớp với thư viện và giao diện hiện tại: (1) test dùng tùy chọn `clickCount` (`auth.test.mjs:61`, `:76`), còn puppeteer-core 25.12.0 dùng `count`; (2) test chờ đúng 5 mục menu (`:86`), còn menu nay có thêm Notifications (`apps/web/src/components/Layout.tsx:83`); (3) form tạo quỹ nay chọn sẵn mẫu Nhóm bạn (`apps/web/src/pages/Home.tsx:304`); (4) câu lỗi khi mở khóa đã đổi; (5) ô tên đăng nhập trống sau khi tải lại trang |
+
+### 10.2 Ngày 13/12/2026
+
+| Mục | Trạng thái |
+|---|---|
+| Mốc 5 | Dời sang **Chủ Nhật 13/12/2026, 18:00** (người điều phối, ngày 12/12). Sau mốc: gộp `demo` vào `main` (D10; [06](06-gap.md) §4) |
+| Code đã gộp vào `demo` | Ngày 12/12/2026: PR #20 (A3), #21 (B1 script), #22 (A5), #23 (B6), #25 (A6), #26 (R-73), #27 (A7), #28 (trang cộng đồng), #29 (MetaMask đổi tài khoản), #30 (M1), #31 (tài liệu: D10, D2), #32 (challenge theo nonce). Đầu `demo`: `76c769d` |
+| Còn mở | PR #24 (bản công khai: Cloudflare Pages, Render, Supabase; ADR-014). PR #33 (README cho người đọc môn học). PR tài liệu này. PR gộp `demo` vào `main` (nháp, làm mới sau Mốc 5) |
+| ADR | ADR-014 (bản công khai): hai thành viên duyệt ngày 13/12/2026, theo người điều phối báo. File ADR nằm trong PR #24; dòng trạng thái và nhật ký của file PHẢI sửa trên nhánh của PR đó. ADR-013 (Google): vẫn PROPOSED |
+| CI | CI chỉ chạy cho PR và cho lần push vào `main` (`.github/workflows/ci.yml:3–6`), nên không có lượt riêng cho `demo`. Lượt cuối của PR #28 (`3159c7c`) qua. Hai lượt chạy trên nền `76c769d` (PR #24 và PR #33, ngày 12/12) **hỏng ở job `ui`**, bộ `v2`: trang `/fund/…/proposal/0` ở bề rộng 1366 px, hộp xác nhận bị `HEADER.workspace-sidebar` che (`apps/web/e2e/helpers.mjs:134`, gọi từ `apps/web/e2e/v2.test.mjs:52`, `:310`). PR #33 chỉ đổi `README.md`, nên lỗi nằm ở code `demo` sau khi gộp nhiều PR, không do PR đó |
+| Còn phải làm trước demo | Sửa lỗi CI ở trên. Tập kịch bản [08](08-demo.md) hai lần liên tiếp; tạo QD1 sau Mốc 5 ([08](08-demo.md) §2). Gộp `demo` vào `main` và đặt tag `demo-1512-rc`. Nếu làm bản công khai: duyệt và gộp PR #24, triển khai thật lên Base Sepolia, điền địa chỉ xưởng và link Basescan ([08](08-demo.md) §6 mục 4) |
+| Chưa kiểm | MetaMask thật và tài khoản Google thật (test giao diện dùng ví và Google giả lập). Chế độ tối. Triển khai Base Sepolia thật |

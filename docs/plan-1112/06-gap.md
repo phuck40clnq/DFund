@@ -2,7 +2,7 @@
 
 | Thuộc tính | Giá trị |
 |---|---|
-| Trạng thái | O1–O16 **ĐÃ CHỐT** ngày 8/12/2026; cập nhật ngày 9/12 ([README](README.md) §5, §8). Sự thật F1–F26 kiểm ngày 7/12/2026 trên nhánh `docs/plan-1112` lúc đó (= `origin/demo` `0b37be7` + tài liệu), trước khi code S1–S5 vào nhánh này |
+| Trạng thái | O1–O16 **ĐÃ CHỐT** ngày 8/12/2026; cập nhật ngày 9/12 ([README](README.md) §5, §8). Sự thật F1–F26 kiểm ngày 7/12/2026 trên nhánh `docs/plan-1112` lúc đó (= `origin/demo` `0b37be7` + tài liệu), trước khi code S1–S5 vào nhánh này. Cập nhật ngày 13/12/2026 theo `origin/demo` `76c769d`: §1.1, §2.1 |
 | Liên quan | [README](README.md) §3 (D1, D2, D10), [02 Luật](02-rules.md), [03 Két](03-contract.md), [04 Ví](04-wallet-auth.md), [05 App](05-app.md), [07 Kế hoạch](07-plan.md) |
 | Nguồn trên `main` | `main:docs/adr/` (ADR-001…012), `main:docs/architecture/21-trust-and-boundaries.md`, `main:docs/onchain/30`–`34`, `main:docs/offchain/40`–`45`, `main:docs/product/12-business-rules.md` |
 
@@ -61,6 +61,17 @@ F1–F15 là các sự thật đã có từ trước, được kiểm lại từ
 | F25 | Bảng `test_payments` lưu số tUSD xin thử bằng **đơn vị hiển thị** (số nguyên 1–1000), rồi nhân 10⁶ lúc phát. Đây là chỗ duy nhất tìm thấy số tiền không ở đơn vị gốc. `funding_requests.amount` là đơn vị gốc dạng chuỗi | `apps/backend/src/db.ts:127`, `:132`; `apps/backend/src/testFunding.ts:130–134`; so khớp đơn vị gốc ở `apps/backend/src/requests.ts:240` | Có. Các bảng khác: **chưa kiểm** hết |
 | F26 | **App hôm nay chỉ tạo được quỹ CLB.** Cả script local và script công khai chỉ triển khai `TreasuryTestUSD` và `TreasuryFactory`. Không script nào triển khai `FundFactory` (xưởng tạo `CommunityFund` có `leave`). Vì vậy lỗi F4 không chạm được qua app: quỹ CLB không cho rời và trả 0 khi loại | `apps/backend/scripts/deploy-local.ts:18–19`; `apps/backend/scripts/deploy.ts:30–31` | Có. Ảnh chụp Anvil có quỹ `CommunityFund` nào từ trước không: **chưa kiểm** |
 
+### 1.1 Sự thật đã đổi, kiểm ngày 13/12/2026
+
+Kiểm trên `origin/demo` `76c769d`. Cột "Sự thật" ở §1 giữ nguyên như ngày 7/12; bảng này ghi phần đã đổi.
+
+| Mã | Hôm nay | Ở đâu |
+|---|---|---|
+| F1 | Chỉ còn đúng với tài khoản tạo trước A2 và tài khoản mẫu. Tài khoản A2 có chìa tạo trong trình duyệt; tài khoản A6 không có hộp chìa ([04](04-wallet-auth.md) §8.3, §9) | `apps/backend/src/auth.ts:207–227` |
+| F3 | Đăng nhập bằng chữ ký ví đã bật ngoài chế độ test (A3). Challenge khóa theo nonce, tối đa 5 cái sống cho mỗi địa chỉ và mục đích ([04](04-wallet-auth.md) §7.2) | `apps/backend/src/testWalletAuth.ts:15`, `:117–167`, `:178–199`; `apps/backend/src/db.ts:53–65` |
+| F13 | Thêm script triển khai Base Sepolia (B1, PR #21): triển khai `TreasuryTestUSD`, `TreasuryFactory`, `SharedFundFactory` và một quỹ mẫu; chỉ chạy với chain 84532, từ chối mainnet (8453, 1). Vẫn **chưa có lần triển khai công khai nào**: repo không có `deployments/base-sepolia.json` | `apps/backend/scripts/base-sepolia.ts:168–293`, `:181–182`; `apps/backend/scripts/deploy-config.ts:7–8`, `:39–45`; `apps/backend/scripts/verify-contracts.ts` |
+| F26 | Không còn đúng: script local triển khai thêm `SharedFundFactory` (từ S3), nên app tạo được quỹ `SharedFund` cho cả hai mẫu. Vẫn không script nào triển khai `FundFactory` cũ, nên lỗi F4 vẫn không chạm được qua app | `apps/backend/scripts/deploy-local.ts:22`, `:68` |
+
 ---
 
 ## 2. Bảng chỗ lệch
@@ -99,6 +110,24 @@ Cột "Đích 15/12" trỏ tới mã luật ở [02](02-rules.md), tính năng �
 | GAP-28 | **Khoản chi trừ vào ngăn nào khi quỹ có tiền ủng hộ** | Két cũ không có hai ngăn (F4) | **ĐÃ CHỐT O15: (b)**, trừ ngăn chung trước, ngăn vốn chỉ mất phần vượt quá (R-23; [03](03-contract.md) §5.1). Lý do: với (a), quỹ CLB có 9.500 tiền ủng hộ chi 5.000 mà mỗi người trong ban vẫn mất một nửa tiền góp; Nhóm bạn được một người bao bữa ăn mà mỗi người vẫn trả 50 ([02](02-rules.md) §10.6) | `main:docs/product/12-business-rules.md:50` BR-23 (PROPOSED): trừ hai ngăn theo đúng tỷ lệ; `main:docs/onchain/34` INV-39 cùng công thức; `main:docs/onchain/32` §6 T3. | Viết ADR thay BR-23, INV-39 và `32` §6 T3 trên `main` |
 | GAP-29 | **Ngôn ngữ chữ giao diện** | Chữ giao diện là tiếng Anh, viết thẳng trong component (ví dụ `apps/web/src/pages/SharedFund.tsx:59`, `apps/web/src/pages/Organizations.tsx:202`). Không có tệp chuỗi | **Quyết định ngày 9/12/2026:** toàn bộ chữ giao diện là tiếng Anh ([05](05-app.md) §6). Câu tiếng Việt trong bộ tài liệu này là nghĩa của chữ giao diện | `main:docs/02-conventions.md` B1: chữ hiển thị là tiếng Việt, đặt trong `apps/web/src/i18n/vi.ts`, không viết cứng trong component; `main:docs/ux/80` là nguồn chữ giao diện (cả hai PROPOSED) | Hai thành viên chọn: sửa B1 bằng một PR riêng (cách đổi quy ước của `02`), hoặc dời chữ vào tệp chuỗi và dịch theo `80` |
 
+### 2.1 Trạng thái ngày 13/12/2026
+
+Kiểm trên `origin/demo` `76c769d`. Cột "Code `demo` hôm nay" ở bảng trên giữ nguyên như ngày 7/12; bảng này ghi phần đã đổi. Các dòng về bản công khai theo ADR-014: hai thành viên duyệt ngày 13/12/2026, theo người điều phối báo; code của nó nằm trong PR #24, **chưa vào `demo`**.
+
+| Mã | Code `demo` ngày 13/12/2026 | Ở đâu | Còn lệch `main` |
+|---|---|---|---|
+| GAP-01 | Như dòng gốc sau A2. Thêm A6: tài khoản chỉ MetaMask, máy chủ không có hộp chìa, salt hay băm | `apps/backend/src/auth.ts:207–227` | Có, cho tài khoản A2 và tài khoản mẫu (GAP-25) |
+| GAP-03 | Relayer vẫn có cho quỹ CLB cũ (`apps/backend/src/relayer.ts:22`; `/config` trả `relayer`, `apps/backend/src/index.ts:92`). ADR-014 #6: bản công khai **không đặt** `RELAYER_PRIVATE_KEY` (PR #24) | như cột trái | Có, ở bản local |
+| GAP-04 | Local: tUSD vẫn phát bằng `RELAYER_PRIVATE_KEY` (`apps/backend/src/testFunding.ts:92–93`, kiểm `issuer` ở `:109–116`). Base Sepolia: `issuer` của tUSD là ví faucet, khác ví triển khai (`apps/backend/scripts/base-sepolia.ts:104`, `:110`, `:239–245`). ADR-014 #4: `FAUCET_PRIVATE_KEY` là khóa duy nhất trên máy chủ công khai (PR #24) | như cột trái | Có: khóa phát tUSD chưa có trong bảng K của `main:docs/architecture/21` §5 |
+| GAP-05 | Thêm hai cách mở phiên: chữ ký MetaMask (A3, phiên `'wallet'`) và Google (A7, phiên `'google'`, chỉ khi đặt `GOOGLE_CLIENT_ID`). Vẫn cookie mờ, không Privy | `apps/backend/src/auth.ts:82`, `:268–289`; `apps/backend/src/helpers.ts:17` | Có (ADR-010, PROPOSED). Google theo ADR-013, PROPOSED |
+| GAP-06 | **Đã làm:** A3 (PR #20), A5 (PR #22, #29), A6 (PR #25). Thông điệp SIWE kiểm ở trình duyệt trước khi ký | `apps/backend/src/testWalletAuth.ts:65–167`; `apps/web/src/injectedWallet.ts:60–79` | Gần khớp SIWE; INV-31 trên `main` |
+| GAP-07 | Local như cũ: `/wallet/local-gas` gọi `anvil_setBalance` (`apps/backend/src/auth.ts:357–369`). ADR-014 #5: bản công khai nhỏ giọt 0,001 ETH thử từ ví faucet (PR #24) | như cột trái | Có: faucet ETH, không tài trợ gas (ADR-010#4, PROPOSED) |
+| GAP-19 | Như dòng gốc ở chế độ chia sẻ (`apps/backend/src/index.ts:106`; `scripts/demo.mjs:171`). ADR-014 #7: bản công khai tắt `/rpc`, trình duyệt gửi thẳng tới `https://sepolia.base.org` (PR #24) | như cột trái | Có, chỉ ở chế độ chia sẻ |
+| GAP-20 | Script B1 có (F13 ở §1.1). Chưa triển khai thật. Bản công khai cả app: ADR-014, PR #24 | `apps/backend/scripts/base-sepolia.ts` | Khớp ADR-005#1 |
+| GAP-21 | **Đã làm** (PR #23): `/audit` chạy 24 phép kiểm cho `SharedFund`; R-75 sửa theo | `packages/shared/src/sharedAudit.ts:929–1006`; `apps/web/src/pages/Audit.tsx:111` | `/audit` đọc chuỗi trực tiếp, trừ ở chế độ chia sẻ (GAP-19) |
+| GAP-25 | Như dòng gốc. Tài khoản A6 không có hộp chìa trên máy chủ; tài khoản Google vẫn có hộp chìa khóa bằng mật khẩu ví (ADR-013 #2) | `apps/backend/src/auth.ts:207–227` | Có, cho tài khoản có hộp chìa |
+| GAP-27 | **Đã làm phần tầng 2** (PR #28): lưới `FundCard` và `AttentionBar` trên trang cộng đồng ([05](05-app.md) SC-11). Chưa làm: thanh tab; số quỹ và tổng số dư trên danh sách cộng đồng | `apps/web/src/pages/Organizations.tsx:175–194` | Như dòng gốc |
+
 ---
 
 ## 3. SharedFund so với CommunityFund trên main
@@ -136,7 +165,7 @@ D10 (**đã quyết** ngày 12/12/2026): gộp `demo` vào `main` **một lần,
 | Bước | Khi | Việc | Ai |
 |---|---|---|---|
 | 1 | Khi PR #3 merge | Merge PR #3 rồi đặt tag `pre-1112` lên `demo` ([07](07-plan.md) §1). Các luồng không chờ bước này: chúng tách nhánh từ đầu nhánh `docs/plan-1112` ([07](07-plan.md) §2.2). Repo chưa có tag nào (kiểm ngày 7/12). Tag là điểm quay về của luật dừng ([07](07-plan.md)) | Người giữ code demo |
-| 2 | Từ Mốc 1 tới Mốc 5 (thứ Hai 14/12) | Mỗi việc một nhánh nhỏ tách từ `demo`, gộp vào `demo` khi test qua và demo chạy trọn ([07](07-plan.md)) | Người được giao từng luồng |
+| 2 | Từ Mốc 1 tới Mốc 5 (Chủ Nhật 13/12, 18:00; sửa ngày 12/12 bởi người điều phối) | Mỗi việc một nhánh nhỏ tách từ `demo`, gộp vào `demo` khi test qua và demo chạy trọn ([07](07-plan.md)) | Người được giao từng luồng |
 | 3 | Ngay sau Mốc 5 | Chạy trọn kịch bản [08](08-demo.md) hai lần trên `demo`, rồi làm bước 4 và 6. Đặt tag `demo-1512-rc` lên commit merge trên `main` | Người điều phối |
 | 4 | Ngay sau Mốc 5 | Tạo nhánh từ `main`, merge `origin/demo` vào (không squash). Giải 4 xung đột đã biết (F14) cùng các xung đột mới từ Mốc 1 tới Mốc 5. Nguyên tắc: thiết kế dài hạn trong `docs/` của `main` giữ nguyên; tài liệu V1 sai (GAP-23) chuyển vào `docs/prototype/` kèm nhãn lỗi thời; `README.md`, `TODO.md` gộp tay | Người giữ thiết kế |
 | 5 | Sau 15/12, PR riêng vào `main` | Với mỗi dòng ở §2 và §3: hoặc mở việc sửa, hoặc viết ADR mới thay thế. Bắt buộc với các dòng "Trái DECIDED" (GAP-01, GAP-03, GAP-18, GAP-19, GAP-25), với GAP-24, GAP-26 và GAP-28 | Người giữ thiết kế viết; cả hai duyệt |

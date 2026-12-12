@@ -5,7 +5,7 @@
 | Trạng thái | O1–O16 **ĐÃ CHỐT** ngày 8/12/2026 (người giữ thiết kế). Người giữ code demo xem lại khi đọc PR #3 |
 | Nhánh | `docs/plan-1112`, tách từ `origin/demo` tại commit `0b37be7` |
 | Đọc trang này | Khoảng 10 phút. Toàn bộ thư mục: 30–45 phút |
-| Phạm vi | Code từ Mốc 1 tới Mốc 5 (thứ Hai 14/12/2026, 21:00, tag `demo-1512-rc`). Demo **thứ Ba 15/12/2026**. Tên thư mục và tên nhánh giữ `plan-1112` |
+| Phạm vi | Code từ Mốc 1 tới Mốc 5 (**Chủ Nhật 13/12/2026, 18:00**, tag `demo-1512-rc`; sửa ngày 12/12 bởi người điều phối, trước là thứ Hai 14/12, 21:00). Demo **thứ Ba 15/12/2026**. Tên thư mục và tên nhánh giữ `plan-1112` |
 
 Bộ tài liệu này là **kế hoạch và chỗ nối** để một người điều phối nhiều session AI code song song tới 15/12 mà không giẫm chân nhau (O10). Nó không thay thế bộ thiết kế dài hạn trên `main` (`main:docs/`, 00–80, ADR-001…012). Mỗi chỗ khác nhau giữa code, kế hoạch tới 15/12 và thiết kế trên `main` đều nằm trong [06 Bảng chỗ lệch](06-gap.md).
 
@@ -73,13 +73,13 @@ Hai mẫu chỉ là **cài đặt sẵn** trên cùng một két mới tên `Sha
 | Mã | Quyết định | Trạng thái |
 |---|---|---|
 | D1 | Xây tiếp trên `origin/demo`, không viết lại từ đầu | Đã quyết |
-| D2 | Đích 15/12 là **gần production**, chia ba tầng (§6). Đăng nhập bằng tên và mật khẩu (A2) là bắt buộc; MetaMask ở tầng 2; Google ở tầng 3. Chạy cả app trên Base Sepolia (bản công khai): **trước 15/12**, theo ADR-014, nếu xong trước Mốc 5; trục trặc thì không chặn video, vì video quay trên máy local. Trả gas hộ, tiền thật, mainnet: sau 15/12 | Đã quyết (sửa 8/12; sửa 12/12 bởi người điều phối: thêm bản công khai) |
+| D2 | Đích 15/12 là **gần production**, chia ba tầng (§6). Đăng nhập bằng tên và mật khẩu (A2) là bắt buộc; MetaMask ở tầng 2; Google ở tầng 3. Chạy cả app trên Base Sepolia (bản công khai): **trước 15/12**, theo ADR-014 (hai thành viên duyệt ngày 13/12/2026, theo người điều phối báo; file ADR nằm trong PR #24), nếu xong trước Mốc 5; trục trặc thì không chặn video, vì video quay trên máy local. Trả gas hộ, tiền thật, mainnet: sau 15/12 | Đã quyết (sửa 8/12; sửa 12/12 bởi người điều phối: thêm bản công khai; 13/12: ADR-014 được duyệt) |
 | D3 | Tính năng nào liên quan blockchain thì phải đủ. Ví dụ: đăng nhập xong là có ngay một ví thật, xuất chìa sang MetaMask ra đúng địa chỉ đó | Đã quyết |
 | D4 | Một nền két, hai mẫu quỹ: Nhóm bạn và CLB | Đã quyết |
 | D5 | Giữ luồng CLB hiện có làm phao, không sửa đè lên nó ([§4](#4-chế-độ-phao)) | Đã quyết |
 | D6 | Bộ tài liệu này không chứa code. Người viết code: theo O10 (một người điều phối nhiều session AI song song) | Đã quyết |
-| D7 | Tài liệu trước, code sau. Code từ Mốc 1 tới Mốc 5 (thứ Hai 14/12, 21:00), chia thành 5 luồng nhỏ chạy song song ([07](07-plan.md)) | Đã quyết |
-| D8 | Khóa code muộn nhất **thứ Hai 14/12, 21:00**, đặt tag `demo-1512-rc` ([07](07-plan.md) Mốc 5). Két khóa sớm hơn, ở Mốc 2 (khi két qua mọi test ở [03](03-contract.md) §11.1–§11.4) | Đã quyết |
+| D7 | Tài liệu trước, code sau. Code từ Mốc 1 tới Mốc 5 (Chủ Nhật 13/12, 18:00; sửa ngày 12/12 bởi người điều phối), chia thành 5 luồng nhỏ chạy song song ([07](07-plan.md)) | Đã quyết |
+| D8 | Khóa code muộn nhất **Chủ Nhật 13/12, 18:00** (sửa ngày 12/12 bởi người điều phối; trước là thứ Hai 14/12, 21:00), đặt tag `demo-1512-rc` ([07](07-plan.md) Mốc 5). Két khóa sớm hơn, ở Mốc 2 (khi két qua mọi test ở [03](03-contract.md) §11.1–§11.4) | Đã quyết |
 | D9 | Sau 15/12 có thể chỉ còn người giữ thiết kế làm tiếp. Tài liệu phải đủ rõ để làm tiếp mà không phải thiết kế lại | Đã quyết |
 | D10 | Merge `demo` vào `main` **một lần, ngay sau Mốc 5** (khóa code), trước khi đưa web lên mạng và quay video, bằng merge commit (không squash: giữ từng commit và tác giả, lần gộp sau không xung đột lại), kèm [06 Bảng chỗ lệch](06-gap.md). Bản đưa lên mạng và bản quay video lấy từ `main`; tag `demo-1512-rc` đặt lên commit merge trên `main`. ADR gộp hai bộ luật làm sau 15/12 ([06](06-gap.md) §4) | Đã quyết (người điều phối, 12/12/2026) |
 | D11 | Chọn mẫu quỹ theo câu hỏi "tiền bỏ vào còn là của người bỏ, hay cho hẳn?". Hai mẫu là cài đặt sẵn trên cùng một két hai ngăn. Tới 15/12: không chuyển đổi mẫu, không bầu ban; ban tự thêm hoặc bớt người bằng bỏ phiếu. Ủng hộ là cho hẳn; tiền góp vẫn là của người góp, và khoản chi tiêu tiền ủng hộ trước (O15) | Đã quyết |
@@ -96,7 +96,7 @@ Hai mẫu chỉ là **cài đặt sẵn** trên cùng một két mới tên `Sha
 1. **Quỹ CLB cũ đã có trên chuỗi luôn dùng được, không cần bật gì.** Sáu quỹ mẫu và các quỹ CLB khác trong ảnh chụp Anvil chạy mã `CommunityTreasury` cũ. Máy chủ và giao diện PHẢI tiếp tục đọc, góp, bỏ phiếu, thực thi trên các quỹ này như hôm nay. Vì vậy máy chủ nhận **hai xưởng**: xưởng mới `SharedFundFactory` và xưởng cũ `TreasuryFactory`.
 2. **Tạo quỹ mới theo kiểu cũ chỉ khi bật chế độ phao.** Mặc định, mọi quỹ mới của **cả hai mẫu** tạo bằng `SharedFundFactory` (D11). Khi bật chế độ phao, màn hình tạo quỹ dùng lại xưởng cũ và luồng CLB cũ, đúng như code hôm nay.
    - Cách bật: một biến cấu hình máy chủ. Tên biến, giá trị và cách `/config` trả địa chỉ xưởng: [05 App](05-app.md).
-   - Khi nào bật: quyết ở Mốc 5, khóa code thứ Hai 14/12, 21:00 (D8, [07](07-plan.md) §1). Nếu kịch bản demo trên `SharedFund` không chạy trọn **hai lần liên tiếp** không lỗi thì bật phao và tập demo bằng luồng CLB cũ. Tiêu chí chi tiết: [07 Kế hoạch](07-plan.md).
+   - Khi nào bật: quyết ở Mốc 5, khóa code Chủ Nhật 13/12, 18:00 (D8, [07](07-plan.md) §1). Nếu kịch bản demo trên `SharedFund` không chạy trọn **hai lần liên tiếp** không lỗi thì bật phao và tập demo bằng luồng CLB cũ. Tiêu chí chi tiết: [07 Kế hoạch](07-plan.md).
    - Trong lúc demo: nếu một bước trên `SharedFund` hỏng, chuyển sang một quỹ CLB cũ đã chuẩn bị sẵn (lớp 1), không cần khởi động lại.
 
 ---
@@ -210,6 +210,8 @@ Mã **không có gạch nối** và mã `R-`, `T-`, `GAP-`, `SC-` thuộc riêng
 | `index.html` | Dựng lại tự động từ Markdown ngày 8/12. Sửa Markdown sau ngày này thì HTML có thể cũ |
 | `seams.html` | Cập nhật ngày 8/12: O15 chỉ còn phương án (b) |
 | [decisions.html](decisions.html) | Mới ngày 8/12: trang để người giữ code demo đọc và trả lời trước Mốc 1 |
+| [adr/](adr/ADR-013-google-login.md) | ADR-013 (Google, A7): #1–#6, #8–#9 PROPOSED, #7 OPEN QUESTION. ADR-014 (bản công khai trên Base Sepolia): **DECIDED**, hai thành viên duyệt ngày 13/12/2026, theo người điều phối báo. File ADR nằm trong PR #24, chưa vào `demo`; dòng trạng thái và nhật ký trong file PHẢI sửa trên nhánh của PR #24 |
+| `02`, `04`–`08`, README | Cập nhật ngày 13/12/2026 theo code trên `demo` `76c769d` (PR #20–#32) và giờ khóa code mới; trạng thái: [07](07-plan.md) §10.2 |
 
 ---
 
@@ -219,4 +221,4 @@ Câu hỏi ở đây **chưa chốt**. Session AI không tự quyết; người 
 
 | Mã | Câu hỏi | Phải chốt trước | Các lựa chọn | Chi tiết |
 |---|---|---|---|---|
-| O17 | Với link chia sẻ demo (`pnpm demo:share`), khán giả **chỉ xem màn chiếu**, hay **được tự đăng ký** trên máy mình? | Mốc 5: thứ Hai 14/12/2026, 21:00 ([07](07-plan.md) §1) | (a) Khán giả chỉ xem màn chiếu, không tự đăng ký. (b) Cho tự đăng ký, sau khi đã thử trước bằng vài máy qua cổng chuyển tiếp để biết máy chủ thấy một IP hay nhiều IP. Lý do phải chọn: giới hạn tần suất tính theo IP, 20 lần mỗi 60 giây; qua cổng chuyển tiếp, cả phòng có thể chung một IP, nên chung 20 lần đăng ký, đăng nhập, mở khóa mỗi phút. Lần thứ 21 nhận 429 | [04](04-wallet-auth.md) §12 mục 7; [08](08-demo.md) §1 (buổi chính không dùng chế độ chia sẻ); [02](02-rules.md) R-L7 |
+| O17 | Với link chia sẻ demo (`pnpm demo:share`), khán giả **chỉ xem màn chiếu**, hay **được tự đăng ký** trên máy mình? | Mốc 5: Chủ Nhật 13/12/2026, 18:00 ([07](07-plan.md) §1) | (a) Khán giả chỉ xem màn chiếu, không tự đăng ký. (b) Cho tự đăng ký, sau khi đã thử trước bằng vài máy qua cổng chuyển tiếp để biết máy chủ thấy một IP hay nhiều IP. Lý do phải chọn: giới hạn tần suất tính theo IP, 20 lần mỗi 60 giây; qua cổng chuyển tiếp, cả phòng có thể chung một IP, nên chung 20 lần đăng ký, đăng nhập, mở khóa mỗi phút. Lần thứ 21 nhận 429 | [04](04-wallet-auth.md) §12 mục 7; [08](08-demo.md) §1 (buổi chính không dùng chế độ chia sẻ); [02](02-rules.md) R-L7 |

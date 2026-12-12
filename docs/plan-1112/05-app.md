@@ -25,7 +25,7 @@ Tài liệu này là **chỗ nối** giữa máy chủ (S3) và giao diện (S4)
 | Cột và bảng APP mới: mẫu, loại quỹ, mục tiêu góp (M1), thông báo nhắc (M2) | S3 | §3 |
 | Loại quỹ theo chủ đề: danh sách, bộ màu, hình, dữ liệu mẫu | S3 (dữ liệu, API), S4 (giao diện), S5 (dữ liệu mẫu) | §4 |
 | Thành phần UI dùng chung | S4 | §5 |
-| Màn hình SC-01…SC-15 | S4 | §6 |
+| Màn hình SC-01…SC-16 | S4 | §6 |
 | Endpoint mới hoặc đổi | S3 | §7 |
 
 Không thuộc tài liệu này: mã két (S1, [03](03-contract.md)); đăng ký, đăng nhập, mở khóa, xuất chìa (S2, [04](04-wallet-auth.md)). Riêng màn hình tài khoản có mã ở đây (SC-10) vì [04](04-wallet-auth.md) §6 hẹn như vậy.
@@ -492,10 +492,11 @@ Ba cách dùng bắt buộc:
 | Mẫu | `.vote-meter` `App.css:895–913` (cao 10 px, bo 10 px) |
 | Biến | Nền `--t-tint`; phần đã đầy `--t-accent` (≥ 5,81:1 so với nền thanh) |
 | Số liệu | `đã vào = totalContributed() + totalDonated()`, **đọc từ két** (R-70). `mục tiêu`, `hạn chót` từ API. Phần trăm = `⌊đã vào × 100 / mục tiêu⌋`, tính bằng số nguyên |
-| Chữ đi kèm | "3.200 / 5.000 tUSD · 64% · còn 6 ngày" |
+| Chữ đi kèm | "3.200 / 5.000 tUSD · 64% · còn 6 ngày". **Chữ thật (PR #30):** "$3,200 / $5,000 · 64% · 6 days left"; dưới 1 ngày thì "N hours left" (`apps/web/src/goalProgress.ts:17–23`, `:38–43`). Ký hiệu tiền là `$` (`TOKEN_SYMBOL`, `packages/shared/src/format.ts:4`) |
 | Trợ năng | `role="progressbar"`, `aria-valuemin="0"`, `aria-valuemax` = mục tiêu, `aria-valuenow` = `min(đã vào, mục tiêu)`, `aria-valuetext` = câu chữ đi kèm |
-| Vượt mục tiêu | Thanh đầy; chữ "Đã đạt mục tiêu · 112%" |
-| Quá hạn chót | Chữ "Đã hết hạn ngày 20/12. Không đạt mục tiêu thì không tự hoàn tiền." (R-70) |
+| Vượt mục tiêu | Thanh đầy; chữ "Đã đạt mục tiêu · 112%". Chữ thật: "… · Goal reached · 112%" (`goalProgress.ts:40`) |
+| Quá hạn chót | Chữ "Đã hết hạn ngày 20/12. Không đạt mục tiêu thì không tự hoàn tiền." (R-70). Chữ thật: "… · 64% · Ended on 20 Dec. Missing the goal does not refund anyone automatically." (`goalProgress.ts:42`) |
+| Khối trên trang (code 13/12/2026) | Khối "Contribution goal" (`apps/web/src/components/GoalBar.tsx:75`). Thành viên thấy "Set goal" hoặc "Change goal", "Remove goal", và "Save goal" trong form (`:79`, `:83`, `:133`). Chưa có mục tiêu: "No goal yet. A goal only shows progress; it never moves money." (`:105`). Không có mục tiêu và người xem không sửa được thì ẩn cả khối (`:32`). `đã vào` = `totalContributed + totalDonated`; được sửa khi là thành viên và hồ sơ quỹ đã tải; quỹ đã giải thể thì không hiện (`apps/web/src/pages/SharedFund.tsx:469–480`) |
 | Lỗi | Đọc két lỗi: ẩn thanh, hiện "Không đọc được tiến độ". KHÔNG vẽ thanh bằng số từ máy chủ |
 | Quỹ cũ | Không hiện (két cũ không có `totalDonated`) |
 
@@ -507,7 +508,9 @@ Ba cách dùng bắt buộc:
 | Mẫu | `.d-attention` `dfund-gardens-ui.html:196–205`, markup `:427–434` ("Một đề xuất đang cần phiếu của bạn") |
 | Biến | Nền `--d-gold` (sáng `#f3eacb`, tối `#514832`); chữ `--t-text` (10,42:1 sáng, 7,91:1 tối) |
 | Nguồn | Danh sách việc tính từ chuỗi như `apps/web/src/components/Inbox.tsx` hôm nay |
-| Dùng ở | SC-03 (việc của quỹ này), SC-11 (việc trong các quỹ của cộng đồng) |
+| Dùng ở | SC-03 (việc của quỹ này), SC-11 (việc trong các quỹ của cộng đồng). **Code 13/12/2026 (PR #28):** chỉ có ở SC-11 (`apps/web/src/pages/Organizations.tsx:175`); SC-03 chưa có |
+| Thứ tự (code) | Việc đỏ trước (ví dụ "Veto the replacement if you did not request it"), rồi "Your vote is needed", rồi việc khác (`apps/web/src/attention.ts:9–16`; `apps/web/src/tasks.ts:127`, `:133`) |
+| Chữ thật | Vùng có nhãn trợ năng "Needs you"; tên việc đầu, tên quỹ và đề xuất; liên kết "N more task(s)" tới `/tasks` khi còn việc khác; nút "Open →" (`apps/web/src/components/AttentionBar.tsx:37–51`) |
 | Không có việc | Không hiện |
 
 ---
@@ -538,6 +541,7 @@ Ba cách dùng bắt buộc:
 | SC-13 | Kiểm chứng | `/audit/:address?` | `pages/Audit.tsx`; nút ở `Fund.tsx:1054–1056` |
 | SC-14 | Thông báo | `/notifications` (mới) | mới |
 | SC-15 | Việc cần làm | `/tasks` | `pages/Tasks.tsx`, `components/Inbox.tsx`; route `Workspace.tsx:38` |
+| SC-16 | Đăng nhập và tạo tài khoản (thêm 13/12/2026) | `/` khi chưa đăng nhập | `App.tsx:313`; `components/SignInOptions.tsx`, `components/WalletSignIn.tsx`, `components/GoogleSignIn.tsx` |
 
 ### SC-01 Danh sách quỹ
 
@@ -578,7 +582,8 @@ Ba cách dùng bắt buộc:
   - vô hiệu với chính mình;
   - bấm thì gọi `POST /funds/:address/reminders`.
 - **Mục tiêu góp** (M1): `GoalBar` (§5.6). Thành viên thấy nút "Đặt mục tiêu" và "Bỏ mục tiêu" (`PUT`, `DELETE /funds/:address/goal`). Ai được đặt: R-79 (xem §7).
-- **Việc cần làm:** `AttentionBar` (§5.7).
+- **Việc cần làm:** `AttentionBar` (§5.7). **Code 13/12/2026:** chưa có trên SC-03 (PR #28 ghi là việc còn lại).
+- **Kiểm chứng (code 13/12/2026):** trang quỹ `SharedFund` có liên kết "Run verification" tới SC-13 (`apps/web/src/pages/SharedFund.tsx:399–400`).
 - **Nút tiền:** Nhóm bạn: nút chính "Góp" (SC-04), nút phụ "Ủng hộ". CLB: nút chính "Ủng hộ" (SC-05); thành viên ban duyệt vẫn thấy "Góp" (R-20). Theo R-03.
 - **Lịch sử:** `GET /funds/:address/history`. Thêm câu cho event mới, ví dụ:
   - `Donated`: "{địa chỉ} ủng hộ 500 tUSD vào ngăn chung";
@@ -653,6 +658,7 @@ Ba cách dùng bắt buộc:
 
 - **Không còn:** nút "Xếp hàng" (`queue`, `Proposal.tsx:275`) và lựa chọn gửi phiếu hộ (`Proposal.tsx:186`, `:232–237`) với quỹ `SharedFund` (R-40, R-74).
 - **Thực thi lỗi vì thiếu tiền** (R-45): hiện câu lỗi `InsufficientBalance`; đề xuất vẫn chờ, thử lại được trong hạn.
+- **Dòng "Note" trong hộp xác nhận (R-73, code 13/12/2026):** khi người nhận của khoản chi (hoặc của giải thể) là thành viên duyệt, hộp xác nhận có thêm dòng "Note" với nội dung "The recipient is an approving member." (`apps/web/src/pages/SharedProposal.tsx:202–204`, `:226`; quỹ cũ: `apps/web/src/pages/Proposal.tsx:196`, `:216`).
 - **Luật:** R-35–R-46, R-73, R-74.
 - **Quỹ cũ:** giữ nút "Xếp hàng", gửi phiếu hộ, và luật "chỉ người đã đồng ý mới thực thi" (`CommunityFund.sol:337`).
 
@@ -672,6 +678,10 @@ Ba cách dùng bắt buộc:
   - tên đăng nhập, tên hiển thị;
   - nhãn R-66 khi `keySeenByServer = true`: "Máy chủ đã từng thấy chìa của tài khoản này";
   - khối "Xuất chìa" theo đúng [04](04-wallet-auth.md) §6 (R-64, R-68).
+- **Code 13/12/2026:**
+  - Khối "Signing wallet" (A5; `apps/web/src/components/ConnectWallet.tsx:35–64`; `apps/web/src/pages/Account.tsx:29`). Câu trạng thái: "MetaMask signs for this account.", "This browser signs with your password-protected key." hoặc "This account signs with MetaMask. Connect it to sign.". Nút "Connect MetaMask" hoặc "Stop using MetaMask".
+  - Khối "Google sign-in" với nút "Link Google" (A7; `apps/web/src/components/LinkGoogle.tsx`; `Account.tsx:30`). Chỉ hiện khi máy chủ bật Google.
+  - **Tài khoản A6** (chỉ MetaMask) **không có** khối xuất chìa: khối chỉ hiện khi tài khoản có `username` (`Account.tsx:31–42`), vì chìa nằm trong MetaMask ([04](04-wallet-auth.md) §8.3).
 - **Nguồn:** `GET /me`; các endpoint của [04](04-wallet-auth.md) §10.
 - **Lối vào:** một mục mới trong menu tài khoản (`components/Layout.tsx:101`).
 - **Quỹ cũ:** không liên quan.
@@ -682,12 +692,14 @@ Ba cách dùng bắt buộc:
 - **Tới 15/12:** giữ `pages/Organizations.tsx`. **Tầng 2** ([07](07-plan.md) §4.2; [06](06-gap.md) GAP-27): thêm lưới `FundCard` (§5.2) của các quỹ thuộc cộng đồng ngay trên trang cộng đồng, dùng lại bộ lọc `organization_id` của `Home.tsx:49–122`. Thêm `AttentionBar` (§5.7). Thanh tab của mẫu (Ngân quỹ, Đề xuất, Thành viên, Minh bạch; `:397–399`): để sau 15/12.
 - **Nguồn:** API `/organizations/:id` (`apps/backend/src/organizations.ts:47`), `GET /funds`; số dư từ chuỗi.
 - **Luật:** câu "Joining does not grant payment approval rights." giữ nguyên (`Organizations.tsx:202`). Vào cộng đồng không cho quyền duyệt chi.
+- **Code 13/12/2026 (PR #28):** trang cộng đồng có `AttentionBar` (§5.7; `apps/web/src/pages/Organizations.tsx:175`, chỉ khi cộng đồng có quỹ), rồi khối "Funds" là lưới `FundCard` của các quỹ thuộc cộng đồng (`:176–194`); không có quỹ thì "No funds in this organization yet.". Nút "View funds" vẫn giữ (`:167–172`). **Chưa làm:** thanh tab; số quỹ và tổng số dư trên danh sách `/organizations`.
 
 ### SC-12 Yêu cầu chi
 
 - **Mục đích:** luồng yêu cầu chi và báo cáo của mẫu CLB (R-76).
 - **Đổi:** nhận quỹ `SharedFund` (§2.4). Hàm `createRequestProposal` và `requestHash` giữ chữ ký ([06](06-gap.md) §3). Web gọi bằng `sharedFundAbi` (`apps/web/src/pages/Requests.tsx:317`).
 - **Sau khi tạo đề xuất từ yêu cầu:** trạng thái và nút như SC-08.
+- **Dòng "Note" (R-73, code 13/12/2026):** trước khi mở hộp xác nhận, trang đọc danh sách thành viên từ chuỗi; người nhận là thành viên duyệt thì hộp có dòng "Note" với nội dung "The recipient is an approving member."; đọc lỗi thì báo "Could not read the fund's members from the blockchain. Nothing was signed." và không ký (`apps/web/src/pages/Requests.tsx:322–333`).
 - **Quỹ cũ:** như hôm nay.
 
 ### SC-13 Kiểm chứng
@@ -697,6 +709,7 @@ Ba cách dùng bắt buộc:
 - **Quỹ `SharedFund`, lối (2):** trước khi chạy phép kiểm, trang PHẢI gọi `sharedFundVersion()` trên địa chỉ đó. Gọi được thì đó là `SharedFund`: hiện đúng câu trên và KHÔNG ĐƯỢC chạy 17 phép kiểm cũ. Danh sách chọn quỹ PHẢI ghi "(chưa hỗ trợ)" cạnh quỹ `SharedFund`, hoặc bỏ chúng khỏi danh sách ([06](06-gap.md) GAP-21).
 - **Quỹ cũ:** như hôm nay.
 - Viết phép kiểm cho `SharedFund`: tầng 2 ([07](07-plan.md) §4.2), 6–8 giờ, theo INV của `main:docs/onchain/34`.
+- **Code 13/12/2026 (PR #23; thay hai gạch "Quỹ `SharedFund`" ở trên):** phép kiểm cho `SharedFund` đã có. Trang `/audit` gọi `sharedFundVersion()` trước (`apps/web/src/pages/Audit.tsx:111`); với quỹ `SharedFund` thì chạy **24 phép kiểm** chỉ đọc chuỗi (`packages/shared/src/sharedAudit.ts:929–1006`) và hiện báo cáo `SharedAuditReportView` (`Audit.tsx:187`), qua hết thì "All N checks passed across … events and … token transfers" (`apps/web/src/components/SharedAuditReport.tsx:74`). Trang quỹ `SharedFund` có liên kết "Run verification" (`apps/web/src/pages/SharedFund.tsx:399–400`). Luật: R-75.
 
 ### SC-14 Thông báo (M2, O16)
 
@@ -710,6 +723,17 @@ Ba cách dùng bắt buộc:
 
 - **Đổi:** khi tính việc, dùng bảng trạng thái theo loại két (§5.4). Thêm việc "Thực thi" cho đề xuất `Executable` của `SharedFund`, cho **mọi** thành viên (R-46).
 - **Nguồn:** chuỗi, như `components/Inbox.tsx` hôm nay.
+
+### SC-16 Đăng nhập và tạo tài khoản
+
+Thêm ngày 13/12/2026, ghi theo code trên `demo` `76c769d`. Màn này đã có từ trước (form tên + mật khẩu, A1/A2); mã SC-16 được cấp để ghi phần MetaMask và Google.
+
+- **Vị trí:** dưới form mật khẩu, `SignInOptions` gồm `WalletSignIn` và `GoogleSignIn` (`apps/web/src/App.tsx:313`; `apps/web/src/components/SignInOptions.tsx`).
+- **Đăng nhập (A3):** câu "Or use a wallet you already have." và nút "Sign in with MetaMask" (`apps/web/src/components/WalletSignIn.tsx:84–87`). Ví chưa có tài khoản: "This MetaMask account has no DFund account yet. Choose Create an account to make one." (`apps/web/src/walletSession.ts:31–41`).
+- **Tạo tài khoản (A6):** câu "Or create an account without a password. MetaMask keeps your key and signs; DFund never sees it. Friends cannot find this account by username.", ô "Display name", nút "Create account with MetaMask". Ví đã có tài khoản: "…already has a DFund account. Sign in with MetaMask instead." ([04](04-wallet-auth.md) §8.3).
+- **Google (A7):** nút "Continue with Google" chỉ hiện khi máy chủ đặt `GOOGLE_CLIENT_ID` (`apps/web/src/components/GoogleSignIn.tsx:133`). Google chưa có tài khoản thì mở hộp "Create your DFund account" với ô Username và Wallet password (`:243–290`; R-83). Script Google chạy ở một lần tải trang riêng, không chung trang với mật khẩu ví hay chìa (`apps/web/src/pageIsolation.ts`; ADR-013 #8).
+- **Chưa kiểm:** với MetaMask thật và tài khoản Google thật (test giao diện dùng ví giả lập).
+- **Luật:** R-60, R-63, R-67, R-69, R-83.
 
 ---
 
@@ -827,7 +851,7 @@ Ví dụ một dòng N-04 (không có `sender`):
 - [ ] Mở một quỹ `SharedFund` và một quỹ cũ cạnh nhau. Nhãn trạng thái đúng bảng của từng loại (§5.4), kể cả "Hết hạn bỏ phiếu" khác "Quá hạn thực thi".
 - [ ] Hộp "Rời quỹ" hiện đúng `previewExit` đọc từ két. Kiểm bằng cách so với lệnh `cast call <két> "previewExit(address)" <ví>`.
 - [ ] Hộp "Ủng hộ" không cho ký khi chưa đánh dấu ô R-72, ở mọi loại quỹ.
-- [ ] Quỹ `SharedFund`: không có nút "Xếp hàng", không có gửi phiếu hộ, không có liên kết `/audit` (thay bằng câu R-75). Gõ địa chỉ quỹ `SharedFund` vào trang `/audit` thì hiện câu R-75, không chạy phép kiểm; danh sách chọn quỹ đánh dấu hoặc bỏ quỹ đó. Người ngoài quỹ thấy nút "Thực thi" khi `Executable`.
+- [ ] Quỹ `SharedFund`: không có nút "Xếp hàng", không có gửi phiếu hộ. Người ngoài quỹ thấy nút "Thực thi" khi `Executable`. **Sửa 13/12/2026 theo R-75 mới:** liên kết "Run verification" mở `/audit` của quỹ; trang chạy 24 phép kiểm `SharedFund` và qua hết trên quỹ demo (SC-13).
 - [ ] Tạo được quỹ cho cả hai mẫu. Chọn được 8 loại (hoặc 3 loại nếu cắt). Phao bật: câu hỏi mẫu ẩn, dòng báo hiện.
 - [ ] Mỗi loại quỹ dùng đúng 9 biến ở §4.3. Mọi cặp màu đạt bảng tương phản ở §4.3 và §5.4: đo lại bằng công cụ của trình duyệt trên ít nhất 3 loại dùng trong demo.
 - [ ] M1: thanh tiến độ khớp `totalContributed + totalDonated` đọc từ két. M2: nút "Nhắc" vô hiệu đúng 24 giờ; SC-14 hiện lời nhắc ở tài khoản người nhận.
