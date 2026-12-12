@@ -37,6 +37,7 @@ import { FundArt } from "../components/FundArt";
 import { ThemePill } from "../components/ThemePill";
 import { TestFunding } from "../components/TestFunding";
 import { walletCovers } from "../walletBalance";
+import { paysApprover, RECIPIENT_IS_APPROVER } from "../recipientNote";
 import {
   formatRemaining,
   readSharedFund,
@@ -719,7 +720,7 @@ function ProposalForm({
   const memberSet = new Set(fund.members.map((member) => member.toLowerCase()));
   const recipientIsMember =
     (kind === SharedKind.Spend || kind === SharedKind.Dissolve) &&
-    memberSet.has(target.trim().toLowerCase());
+    paysApprover(target, fund.members);
 
   function build(): { target: Address; value: bigint; rows: [string, string][] } {
     const address0 = target.trim();
@@ -821,9 +822,7 @@ function ProposalForm({
         title: "Create this proposal?",
         rows: [
           ...built.rows,
-          ...(recipientIsMember
-            ? ([["Note", "The recipient is an approving member"]] as [string, string][])
-            : []),
+          ...(recipientIsMember ? ([["Note", RECIPIENT_IS_APPROVER]] as [string, string][]) : []),
           ["Approvals needed", `${approvalsNeeded(fund, kind, built.value)} of ${n}`],
           ["Description", text],
         ],
@@ -900,7 +899,7 @@ function ProposalForm({
           />
         </label>
       )}
-      {recipientIsMember && <Notice message="The recipient is an approving member." />}
+      {recipientIsMember && <Notice message={RECIPIENT_IS_APPROVER} />}
       {kind === SharedKind.ReplaceMember && (
         <label>
           New wallet

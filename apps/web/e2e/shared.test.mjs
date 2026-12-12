@@ -143,6 +143,8 @@ try {
 
   await clickText(page, "button", "New proposal");
   await fill(page, "Recipient wallet", b.address);
+  // R-73: B approves payments too, so the form flags it (a signal, not proof).
+  await waitText(page, "The recipient is an approving member.");
   await fill(page, "Amount ($)", "30");
   await fill(page, "Description", "Snacks for the meeting");
   await clickText(page, "button", "Create proposal");

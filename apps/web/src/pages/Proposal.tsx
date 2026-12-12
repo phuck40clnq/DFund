@@ -17,6 +17,7 @@ import { api, fetchConfig, fetchMemberNames, json } from "../api";
 import { askConfirm } from "../confirm";
 import { useAutoRefresh, useFundKind } from "../hooks";
 import { SharedProposalPage } from "./SharedProposal";
+import { paysApprover, RECIPIENT_IS_APPROVER } from "../recipientNote";
 import { changesRules, policySentences, proposalSummary, statePills } from "../proposalText";
 import {
   addressOfValue,
@@ -192,6 +193,7 @@ function LegacyProposalPage({ wallet }: { wallet: EvmWallet }) {
   const policy = fund.policy;
   const summary = proposalSummary(value.proposal, nameOf);
   const spends = kind === Kind.Spend;
+  const recipientIsMember = spends && paysApprover(value.proposal.recipient, fund.members);
   const isProposer = value.proposal.proposer.toLowerCase() === wallet.address.toLowerCase();
   const delay = waitFor(policy, kind);
   const me = wallet.address.toLowerCase();
@@ -211,6 +213,7 @@ function LegacyProposalPage({ wallet }: { wallet: EvmWallet }) {
         ["Amount", money(value.proposal.amount)],
         ["Recipient", nameOf(value.proposal.recipient)],
         ["Recipient wallet", value.proposal.recipient],
+        ...(recipientIsMember ? ([["Note", RECIPIENT_IS_APPROVER]] as [string, string][]) : []),
       ]
     : [
         ["Details", summary],
@@ -374,6 +377,7 @@ function LegacyProposalPage({ wallet }: { wallet: EvmWallet }) {
           <section className="card form-card proposal-intro">
             <h2>{kindLabels[kind]}</h2>
             <p>{summary}</p>
+            {recipientIsMember && <Notice message={RECIPIENT_IS_APPROVER} />}
           </section>
           {requestProof && (
             <section className="card form-card">
