@@ -88,6 +88,11 @@ export async function initializeDatabase() {
      WHERE hash_version = 1;
     ALTER TABLE password_accounts ALTER COLUMN hash_version DROP DEFAULT;
     COMMIT;
+    -- ADR-013 (plan-1112, PROPOSED): a Google account opens a session for one DFund account; never a key.
+    CREATE TABLE IF NOT EXISTS google_identities (
+      sub text PRIMARY KEY, address text UNIQUE NOT NULL REFERENCES users(address),
+      email text NOT NULL, created_at timestamptz NOT NULL DEFAULT now()
+    );
     CREATE TABLE IF NOT EXISTS friendships (
       id uuid PRIMARY KEY, sender text NOT NULL REFERENCES users(address),
       recipient text NOT NULL REFERENCES users(address),

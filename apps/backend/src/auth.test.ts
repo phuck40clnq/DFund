@@ -10,6 +10,7 @@ import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { ClientError, hash } from "./validation.js";
 process.env.NODE_ENV = "development";
 process.env.DEMO_LOCAL = "1";
+delete process.env.GOOGLE_CLIENT_ID;
 process.env.DEMO_DATA_DIR = await mkdtemp(join(tmpdir(), "dfund-password-auth-"));
 const { db, initializeDatabase, closeDatabase } = await import("./db.js");
 const { registerAuthRoutes } = await import("./auth.js");
@@ -283,7 +284,7 @@ test("the migration hashes raw rows exactly once across restarts", async () => {
 
 test("unknown sessions and test-only routes cannot authenticate", async () => {
   await db.query(
-    "INSERT INTO sessions(token_hash,address,expires_at,auth_provider) VALUES($1,$2,now()+interval '1 hour','google')",
+    "INSERT INTO sessions(token_hash,address,expires_at,auth_provider) VALUES($1,$2,now()+interval '1 hour','legacy')",
     [hash("legacy"), first.address.toLowerCase()],
   );
   assert.equal(

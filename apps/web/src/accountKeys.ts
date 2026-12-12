@@ -12,6 +12,7 @@ export const walletOpenError = "Could not open this account's wallet.";
 export async function createAccount(
   username: string,
   password: string,
+  googleIdToken?: string,
 ): Promise<{ user: User; key: Hex }> {
   const key = generatePrivateKey();
   const account = privateKeyToAccount(key);
@@ -34,6 +35,8 @@ export async function createAccount(
       authKey: keys.authKey,
       wallet,
       signature,
+      // ADR-013: links the Google account that started this sign-up; it never touches the key.
+      ...(googleIdToken ? { googleIdToken } : {}),
     }),
   });
   return { user, key };

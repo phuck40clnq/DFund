@@ -3,7 +3,7 @@ import { useLocation } from "react-router-dom";
 import { AuditGate } from "./AuditGate";
 import { accountWallet } from "./accountWallet";
 import { UnlockWallet } from "./components/UnlockWallet";
-import { WalletSignIn } from "./components/WalletSignIn";
+import { SignInOptions } from "./components/SignInOptions";
 import { disconnectSigner } from "./injectedWallet.ts";
 import { restoreWalletSigner } from "./walletSession.ts";
 import { PasswordInput } from "./components/PasswordInput";
@@ -310,13 +310,13 @@ function App() {
         >
           {mode === "login" ? "Create an account" : "Already have an account? Sign in"}
         </button>
-        <WalletSignIn
+        <SignInOptions
           key={`wallet-${mode}`}
           mode={mode}
           disabled={busy}
-          onSignedIn={(user) => {
+          onSignedIn={(user, key) => {
             cancelUnlock();
-            openSession(user);
+            openSession(user, key);
           }}
         />
       </form>

@@ -4,6 +4,7 @@ import type { User } from "../api";
 import { AddressDetails, Notice } from "../ui";
 import { ExportKey } from "../components/ExportKey";
 import { ConnectWallet } from "../components/ConnectWallet";
+import { LinkGoogle } from "../components/LinkGoogle";
 
 // SC-10 of docs/plan-1112/05-app.md: wallet address, names, the R-66 label and key export (A4).
 export function AccountPage({ user }: { user: User }) {
@@ -26,6 +27,7 @@ export function AccountPage({ user }: { user: User }) {
         )}
       </section>
       <ConnectWallet user={user} />
+      <LinkGoogle user={user} />
       {user.username && (
         <section className="card form-card">
           <h2>Export private key</h2>
