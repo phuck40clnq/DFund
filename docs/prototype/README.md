@@ -1,6 +1,6 @@
 # DFund — mục lục tài liệu prototype
 
-> **Lưu trữ.** Thư mục này mô tả **prototype**, tức mã nguồn hiện có trên nhánh `dev/long` (contract, backend, web, chế độ demo Anvil). Luật và lộ trình dẫn tới sản phẩm nằm ở [bộ thiết kế](../README.md). Khi hai bên khác nhau, bộ thiết kế là hướng đi; thư mục này chỉ đúng với mã prototype. Thư mục được giữ cho tới khi mã xây theo bộ thiết kế thay thế hoàn toàn prototype.
+> **Lưu trữ.** Thư mục này mô tả **prototype**, tức mã nguồn trên nhánh `dev/long` (contract, backend, web, chế độ demo Anvil). Từ ngày 13/12/2026, mã trên `main` là mã gộp từ `demo`, làm theo [plan-1112](../plan-1112/README.md), không còn là prototype. Luật và lộ trình dẫn tới sản phẩm nằm ở [bộ thiết kế](../README.md). Khi hai bên khác nhau, bộ thiết kế là hướng đi; thư mục này chỉ đúng với mã prototype. Thư mục được giữ cho tới khi mã xây theo bộ thiết kế thay thế hoàn toàn prototype.
 
 Đây là bản đồ của prototype. Mỗi mục dẫn tới đúng file chứa nội dung chi tiết, nên không phải đọc một file dài. Tổng quan ngắn và cách chạy nhanh nằm ở [README gốc](../../README.md).
 

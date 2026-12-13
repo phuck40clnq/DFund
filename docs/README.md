@@ -4,7 +4,8 @@
 
 Đây là **bộ luật và lộ trình** dẫn DFund tới một sản phẩm thật, thông qua các bản thiết kế tỉ mỉ. Nó không phải một phiên bản phát hành; nó là nền mà mọi phiên bản về sau xây lên. Nó là "hợp đồng" giữa mọi thành phần (contract, backend, indexer, giao diện, vận hành) và giữa những người làm ra chúng. Kế hoạch triển khai chi tiết được lập riêng dựa trên bộ này.
 
-- Mã nguồn hiện có trên nhánh `dev/long` là **prototype**; tài liệu của nó nằm ở [prototype/](prototype/README.md). Khi prototype và bộ thiết kế khác nhau, bộ thiết kế là hướng đi.
+- Mã trên `main` từ ngày 13/12/2026 là mã gộp từ nhánh `demo` (PR #38), làm theo luật ở [plan-1112/](plan-1112/README.md); chỗ lệch với bộ thiết kế này ghi ở [plan-1112/06-gap.md](plan-1112/06-gap.md). ADR đưa hai bộ luật về một làm sau 15/12/2026 ([06](plan-1112/06-gap.md) §4 bước 7).
+- Mã prototype cũ nằm trên nhánh `dev/long`; tài liệu của nó nằm ở [prototype/](prototype/README.md). Khi prototype và bộ thiết kế khác nhau, bộ thiết kế là hướng đi.
 - Quy ước viết tài liệu và viết mã: [02 Quy ước](02-conventions.md). Mọi người (và trợ lý AI) đều tuân theo.
 
 ## 1. Bản đồ tài liệu
