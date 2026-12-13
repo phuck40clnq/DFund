@@ -1,28 +1,93 @@
 # DFund
 
-**Shared decisions. Clear spending.**
+**Quỹ chung mà không ai, kể cả người lập quỹ hay máy chủ DFund, rút được tiền một mình.**
 
-DFund helps organizations and communities manage purpose-based funds, review funding requests and approve spending together. The interface uses plain English and a light, green design inspired by Gardens.
+Đồ án môn Công nghệ Blockchain (lớp `2627I_INT3231_1`).
 
-The current version uses **test tokens only**. Organizations, invitations, requests and comments are stored in the database. Contributions, approvals and payments are real transactions on a local EVM chain or Base Sepolia. Card payments are simulated; no real card details are collected.
+| Mục | Giá trị |
+|---|---|
+| Bản công khai trên Base Sepolia | [PUBLIC_URL] |
+| Xưởng `SharedFundFactory` đã verify trên Basescan | [BASESCAN_FACTORY_URL] |
+| Mạng | Chuỗi Anvil chạy trên máy (chain `31337`) và mạng thử Base Sepolia (chain `84532`). Chỉ có tiền thử |
 
-## What works
+## 1. DFund là gì
 
-- **Organizations:** create an organization, invite members with single-use links that expire after seven days, and group multiple funds under it.
-- **Separate permissions:** organization members can submit requests and discuss them. Each fund has its own approvers. Being an organization admin does not grant a spending vote.
-- **Fund setup:** save a draft immediately, invite approvers and activate later. Drafts appear alongside active funds; contributions and payments become available only after activation.
-- **Contributions:** anyone can donate test tokens to a V2 treasury. Contributions do not grant votes, ownership or a proportional withdrawal right.
-- **Funding requests:** submit a plan, budget and recipient; discuss it, request changes, revise the plan, decline it or mark it ready for approval. An approver submits the reviewed details for an on-chain vote. The contract records the request version's hash alongside the payment.
-- **Approval and payment:** one immutable vote per approver, majority approval, optional stricter rules for large payments, waiting periods, vetoes, cancellation and execution. A proposal can be executed only once.
-- **Outcome reports:** the requester can report the result after the payment is executed. These reports are self-reported, not proof that off-chain work occurred.
-- **Test payments:** simulate successful, declined and pending payments using a fixed demo card. Only success can credit tUSD. Credits are limited, issuer-controlled and protected against duplicate retries on-chain.
-- **My tasks:** find requests needing review, requests needing changes, votes, queued payments and missing outcome reports across your funds.
-- **Reports and verification:** browse older proposals, export the complete indexed activity as CSV, view contribution and balance charts, and independently replay contract events on the public `/audit` page.
-- **English UI:** navigation, forms, confirmations, transaction messages, error messages and verification results use English. User-written content is preserved as entered.
+DFund là ứng dụng quỹ chung cho một nhóm bạn hoặc một câu lạc bộ. Tiền nằm trong một smart contract (gọi là **két**) trên blockchain, không nằm trong tài khoản của ai. Muốn chi tiền, một thành viên tạo đề xuất; đề xuất phải đủ phiếu rồi chờ hết một thời gian chờ bắt buộc mới thực thi được. Trong lúc chờ, người không đồng ý có thể rời quỹ và mang phần tiền góp của mình đi.
 
-## Run locally
+Quỹ có hai mẫu, khác nhau ở một câu hỏi: tiền bỏ vào **còn là của người bỏ** (mẫu Nhóm bạn: "góp"), hay **cho hẳn** (mẫu CLB: "ủng hộ")? Hai mẫu chạy trên cùng một két `SharedFund` có hai ngăn: ngăn vốn thành viên và ngăn chung.
 
-Use Node.js 24 and the pnpm version declared in `package.json`. Foundry provides `forge` and `anvil`. Contract dependencies are Git submodules.
+## 2. Tính năng chính
+
+**Két `SharedFund`** (`contracts/src/shared/`):
+
+- Góp vào ngăn vốn thành viên và nhận đơn vị sở hữu. Ủng hộ vào ngăn chung; ai cũng ủng hộ được, kể cả người ngoài quỹ.
+- Đề xuất 7 loại: chi tiền, thêm thành viên, loại thành viên, thay ví, đổi ngưỡng, đổi luật, giải thể. Mỗi thành viên một phiếu.
+- Thời gian chờ bắt buộc từ 60 giây tới 14 ngày, tự bắt đầu khi đủ phiếu. Có thể bật phủ quyết. Hạn thực thi 7 ngày.
+- Hết thời gian chờ thì **bất kỳ ai** cũng bấm thực thi được; người bấm không đổi được số tiền hay người nhận.
+- Rời quỹ bất cứ lúc nào và nhận đúng phần vốn của mình, tính theo đơn vị sở hữu. Giải thể quỹ rồi mỗi thành viên tự nhận phần.
+- Không có chủ, quản trị viên, nút tạm dừng hay nâng cấp. Luật chỉ đổi bằng đề xuất được bỏ phiếu.
+
+**Tài khoản và ví:**
+
+- Đăng ký bằng tên và mật khẩu. Chìa ví (private key) được tạo, khóa và mở **trong trình duyệt**; máy chủ chỉ cất hộp chìa đã khóa.
+- Xuất chìa sang MetaMask, ra đúng địa chỉ ví trong DFund.
+- Đăng nhập bằng MetaMask, nối MetaMask có sẵn vào tài khoản, hoặc tạo tài khoản chỉ bằng MetaMask (không mật khẩu; máy chủ không cất gì về chìa).
+- Đăng nhập Google: chỉ bật khi máy chủ có biến `GOOGLE_CLIENT_ID`. Google chỉ mở phiên; chìa vẫn mở bằng mật khẩu ví. Thiết kế ở [ADR-013](docs/plan-1112/adr/ADR-013-google-login.md) (PROPOSED).
+
+**Ứng dụng:**
+
+- 8 loại quỹ theo chủ đề (Du lịch, Từ thiện, Môi trường…), có hình và bộ màu riêng. Loại quỹ không đổi luật tiền.
+- Cộng đồng gom nhiều quỹ; trang cộng đồng có lưới thẻ quỹ và thanh "việc cần bạn".
+- Mục tiêu góp có thanh tiến độ đọc từ két; danh sách ai đã góp và nút "Remind"; chuông thông báo trong app.
+- Luồng yêu cầu chi cho mẫu CLB: gửi kế hoạch, thảo luận, sửa, rồi đưa lên chuỗi bỏ phiếu; báo cáo kết quả sau khi chi.
+- Hộp xác nhận trước mỗi chữ ký đọc số liệu quan trọng thẳng từ két, ví dụ số tiền nhận khi rời quỹ. Có nhãn cảnh báo khi người nhận khoản chi là thành viên duyệt.
+- Trang `/audit` công khai, không cần đăng nhập: trình duyệt tự đọc mọi sự kiện của quỹ trên chuỗi, chơi lại theo luật của két và chạy 24 phép kiểm, không hỏi máy chủ DFund. Lệnh tương đương: `pnpm verify:fund <địa chỉ quỹ>`.
+
+## 3. Niềm tin: két giữ tiền, máy chủ thì không
+
+Két là bên duy nhất chuyển được tiền của quỹ. Máy chủ DFund lưu tên, mô tả, lời mời, thông báo và gửi trang web. Máy chủ **không có endpoint nào** tạo đề xuất, bỏ phiếu, thực thi, góp, ủng hộ, rời quỹ hay nhận phần cho quỹ `SharedFund`. Mọi giao dịch tiền do chính người dùng ký trong trình duyệt hoặc trong MetaMask.
+
+| Cần bảo đảm | Ai bảo đảm |
+|---|---|
+| Tiền chỉ ra khỏi quỹ khi đề xuất đủ phiếu và qua thời gian chờ | Két |
+| Mỗi thành viên một phiếu; một đề xuất thực thi tối đa một lần | Két |
+| Người rời quỹ nhận đúng phần vốn của mình | Két |
+| Ai cũng kiểm được lịch sử mà không cần tin máy chủ | Sự kiện công khai trên chuỗi + trang `/audit` |
+| Tên, lời mời, bản nháp, thông báo, danh sách | Máy chủ và cơ sở dữ liệu |
+
+Những việc máy chủ **vẫn** làm được, phải nói rõ:
+
+- Máy chủ gửi mã trang web. Máy chủ bị chiếm thì có thể gửi trang đã sửa để lấy mật khẩu hoặc chìa lúc người dùng gõ.
+- Máy chủ cất hộp chìa đã khóa của tài khoản có mật khẩu. Lộ cơ sở dữ liệu thì kẻ xấu phải dò mật khẩu; mật khẩu yếu thì dò được.
+- Máy chủ giữ khóa phát tiền thử tUSD. Quỹ CLB kiểu cũ (`CommunityTreasury`) còn dùng relayer: máy chủ gửi hộ phiếu bằng khóa riêng.
+- Ở chế độ chia sẻ demo qua link (`pnpm demo:share`), mọi giao dịch đã ký đi qua `/rpc` của máy chủ. Máy chủ không sửa được giao dịch, nhưng giữ lại hoặc làm chậm được.
+
+Chi tiết: [docs/plan-1112/02-rules.md](docs/plan-1112/02-rules.md) §9 và [docs/plan-1112/04-wallet-auth.md](docs/plan-1112/04-wallet-auth.md) §12.
+
+## 4. Kiến trúc
+
+```mermaid
+flowchart LR
+    B["Trình duyệt (React SPA): tạo và mở chìa, ký giao dịch"] -->|"giao dịch đã ký"| C["Chuỗi EVM: SharedFundFactory, SharedFund, tUSD thử"]
+    M["MetaMask (tùy chọn)"] -->|"ký thay chìa trong tab"| C
+    B -->|"REST + cookie phiên"| S["Máy chủ Fastify: API + indexer"]
+    S -->|"chỉ đọc sự kiện"| C
+    S --> D["PostgreSQL (PGlite khi chạy trên máy)"]
+```
+
+Trình duyệt gửi giao dịch tiền thẳng lên chuỗi. Máy chủ chỉ đọc sự kiện để dựng danh sách, lịch sử và thông báo. Bộ két cũ (`TreasuryFactory`, `CommunityTreasury`) vẫn được triển khai cùng lượt để làm phương án dự phòng.
+
+| Phần | Thư mục | Công nghệ |
+|---|---|---|
+| Két | `contracts/` | Solidity 0.8.30, Foundry, OpenZeppelin |
+| Máy chủ | `apps/backend/` | Node.js 24, TypeScript, Fastify |
+| Giao diện | `apps/web/` | React, Vite, TypeScript, viem |
+| Mã dùng chung | `packages/shared/` | ABI, định dạng tiền, bộ kiểm chứng của `/audit` |
+| Triển khai | `infra/` | Sổ tay đưa két lên Base Sepolia |
+
+## 5. Chạy trên máy
+
+Cần: Node.js 24 (`.nvmrc`), pnpm 11.20.0 (khai báo trong `package.json`), Foundry (`forge`, `anvil` trên `PATH`). Thư viện của két là Git submodule.
 
 ```sh
 git submodule update --init --recursive
@@ -30,87 +95,52 @@ pnpm install
 pnpm demo
 ```
 
-Open **http://127.0.0.1:5173** after the terminal prints `DFund demo is ready`. Choose **Create an account** to register with a username and password. No external authentication setup is needed. Reloading keeps your account signed in while the session cookie is valid. Your first signature after a reload asks for your password to unlock the wallet; keys stay in memory only. Sample accounts and time controls are no longer available. Local wallets receive test gas automatically; Base Sepolia wallets need test ETH.
+Chờ terminal in `DFund demo is ready`, rồi mở **http://127.0.0.1:5173**. Bấm **Create an account** để tạo tài khoản bằng tên và mật khẩu. Ví trên chuỗi cục bộ được nạp ETH thử tự động. Chữ trên giao diện là tiếng Anh.
 
-The demo keeps database and chain state between restarts. When contract code changes, the launcher deploys a new token and treasury factory while preserving existing funds. **Create a new fund to use V2 features.** Existing V1 contracts retain their original withdrawal and membership rules.
+- Dữ liệu chuỗi và cơ sở dữ liệu nằm trong `.demo/` (Git bỏ qua) và được giữ giữa các lần chạy.
+- Còn phiên cũ giữ cổng 8545, 3001 hoặc 5173 thì chạy `pnpm demo:stop` trước.
+- `pnpm demo:reset` xóa vĩnh viễn dữ liệu demo cục bộ.
+- Chia sẻ demo qua link: `pnpm demo:share` (Windows: `share.cmd`), theo [docs/SHARE_WITH_VSCODE.md](docs/SHARE_WITH_VSCODE.md).
+- Windows báo không tìm thấy `forge`: cài Foundry và thêm vào `PATH`, hoặc đặt `forge.exe`, `anvil.exe` vào `.tools/foundry/`.
 
-If a previous demo is still running, stop it in its terminal or run `pnpm demo:stop` before restarting. `pnpm demo:reset` permanently clears local demo data; it is not needed for the V2 update.
-
-### Windows: Forge is not recognized
-
-Install Foundry and add its folder to `PATH`, or place `forge.exe` and `anvil.exe` in `.tools/foundry/`. The check and demo scripts detect these local binaries. If available, `.tools/solc.exe` is used for contract compilation.
-
-```powershell
-pnpm lint:contracts
-pnpm test:contracts
-pnpm check
-```
-
-## Try the new workflow
-
-1. An organizer creates an account, creates an organization and invites a member.
-2. The organizer creates a fund and invites a second approver using their own account.
-3. The organizer uses **Add test tokens**, then **Contribute**.
-4. The member opens **Requests** and submits a plan, amount and recipient wallet. Members can contribute without becoming an approver.
-5. An approver reviews the request, optionally asks for a revision, marks it ready and submits it for on-chain approval.
-6. The approvers vote. An approving wallet starts any required waiting period and executes the payment when eligible.
-7. The requester posts an outcome report. Anyone can inspect the fund's on-chain history through **Verify**.
-
-## Checks
+## 6. Kiểm thử
 
 ```sh
-pnpm check          # typecheck, lint, formatting, tests and build
-pnpm test:local     # API + real local-chain V2 smoke flow; requires available demo ports
-pnpm test:ui        # auth + three-account V2 browser workflow against running demo; no reset
+pnpm check            # kiểu, lint, định dạng, test đơn vị (shared, backend, web), test két, build
+pnpm test:ui          # test trình duyệt thật (auth, shared, v2, metamask, google); cần pnpm demo đang chạy
+pnpm test:local       # luồng đầu-cuối qua API trên chuỗi cục bộ; tự mở và tắt dịch vụ
+pnpm test:contracts   # chỉ test két (forge test)
+pnpm lint:contracts   # forge fmt --check
+pnpm verify:fund <địa chỉ quỹ>   # kiểm chứng một quỹ từ dòng lệnh, như trang /audit
 ```
 
-If pnpm cannot start on Windows, use `check.cmd` or `node scripts/check.mjs --share`.
-The direct runner uses the installed tools and writes its frontend build to
-`.demo/check-web`, preserving the bundle served by a running `share.cmd`.
-For browser checks on the saved HTTPS sharing link, leave `share.cmd` running and
-use `node scripts/ui-test.mjs --share`. This adds five test accounts across the two
-suites, an organization and funds; it never resets existing data. Screenshots for
-the complete workflow are saved under `.demo/screens-v2/<run>/`.
+Két `SharedFund` còn được soi bằng Slither và `forge lint`; cách chạy và kết quả ở [docs/plan-1112/03-contract.md](docs/plan-1112/03-contract.md) §13. Hai công cụ này không thay được kiểm toán độc lập.
 
-The backend workflow tests use an isolated PGlite database and stubbed chain reads.
-They include concurrent top-up quota and conflicting retry checks. Solidity tests
-exercise the actual contracts. The browser suite uses real password accounts and
-checks contribution, request revision, two approvals, payment, outcome and audit,
-plus fund/account/wallet layouts at 1366, 1024, 768, 390 and 320 pixels. It requires
-a working browser and running local or shared services. Passing an offline layer
-is not a claim that the live sharing link has been tested.
+## 7. Tài liệu
 
-## Architecture
+| Tài liệu | Nội dung |
+|---|---|
+| [docs/plan-1112/README.md](docs/plan-1112/README.md) | Kế hoạch tới buổi demo 15/12/2026: quyết định, phạm vi, thứ tự đọc |
+| [docs/plan-1112/03-contract.md](docs/plan-1112/03-contract.md) | Thiết kế két `SharedFund`: hàm, sự kiện, lỗi, test |
+| [docs/plan-1112/04-wallet-auth.md](docs/plan-1112/04-wallet-auth.md) | Ví và đăng nhập: chìa nằm ở đâu, ai thấy gì |
+| [docs/plan-1112/06-gap.md](docs/plan-1112/06-gap.md) | Chỗ khác nhau giữa code, kế hoạch và thiết kế dài hạn |
+| [docs/plan-1112/08-demo.md](docs/plan-1112/08-demo.md) | Kịch bản demo và câu hỏi chuẩn bị sẵn |
+| [docs/README.md](docs/README.md) | Trên nhánh `main`: bộ thiết kế dài hạn (kiến trúc, đặc tả két, mô hình đe dọa, ADR) |
+| [infra/README.md](infra/README.md) | Sổ tay đưa két lên Base Sepolia và verify trên Basescan |
 
-| Part                                        | Responsibility                                                                               |
-| ------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| React / Vite frontend                       | English workspace, wallet signatures, confirmations and transaction status                   |
-| Fastify / TypeScript API                    | Wallet sessions, organization access, requests, comments, invitations and simulated payments |
-| PostgreSQL / local PGlite                   | Application data, request workflow, evidence files and indexed event history                 |
-| `CommunityTreasury` / `TreasuryFactory`     | V2 donations, approver governance, spending and immutable request hashes                     |
-| `TreasuryTestUSD`                           | Issuer-controlled test-token credits, with one credit per payment ID                         |
-| `CommunityFund` / `FundFactory` / `TestUSD` | Existing V1 funds and regression coverage                                                    |
-| `packages/shared`                           | ABIs, validation helpers, vocabulary and independent event verification                      |
+## 8. Giới hạn đã biết
 
-Application admins and the token issuer cannot bypass the contract's spending rules. The token issuer can mint test tokens; it has no special permission to withdraw treasury assets. Approved payments do not reserve funds: the balance is checked at execution.
+- **Chỉ mạng thử, chỉ tiền thử.** tUSD không có giá trị. DFund chưa chạy trên mainnet và không xử lý tiền thật.
+- **Két chưa được kiểm toán độc lập.** Đã có test đơn vị, test bất biến, Slither và `forge lint`; các công cụ này không thay được kiểm toán.
+- **Một đa số đủ phiếu vẫn chi được tiền của quỹ**, kể cả cho chính họ. DFund cho người không đồng ý thời gian để rời quỹ; DFund không bảo đảm đa số luôn tốt.
+- **DFund không biết các tài khoản có phải cùng một người hay không.** Nhãn "Từ thiện" hay "Môi trường" do người lập quỹ tự chọn.
+- **Quên mật khẩu là mất ví** nếu chưa xuất chìa sang MetaMask.
+- **Mọi thứ trên chuỗi là công khai:** địa chỉ, số tiền, phiếu, mô tả đề xuất.
+- Đăng nhập, máy chủ và giao diện là dịch vụ tập trung (§3).
 
-## Public deployment and remaining work
+## 9. Nhóm thực hiện
 
-For a teacher demo hosted on your own computer, run `share.cmd` on Windows or `node scripts/share.mjs`. The first run walks you through forwarding port 3001 in VS Code and asks for its HTTPS URL; subsequent runs reuse the saved URL. See [sharing with VS Code Ports](docs/SHARE_WITH_VSCODE.md). This uses the existing local database and Anvil rather than public infrastructure.
-
-See [the deployment guide](docs/FREE_DEPLOY.md) and [V2 scope and status](docs/DFUND_V2_PROPOSAL.md). This change does not publish a site or upgrade existing contracts.
-
-Public hosting requires configured PostgreSQL, RPC access, a deployed V2 factory and a funded test-token sponsor. Username/password accounts are built in; no external login provider is needed. The sponsor must match `TreasuryTestUSD.issuer()`.
-
-Registration creates a password-protected wallet; sign-in uses the account username and password. Multiple linked wallets, email notifications, complete request revision history, organization role/removal management, object storage, production migrations, load testing and backup/restore rehearsals remain follow-up work. The system is not ready to handle real money.
-
-Older documents under `docs/` describe the V1 product and may contain Vietnamese wording or withdrawal behavior that does not apply to new V2 treasuries. Use the V2 scope/status document for the current implementation.
-
-## Contributors
-
-Blockchain Technology course project (`2627I_INT3231_1`).
-
-| Name             | Student ID |
-| ---------------- | ---------- |
-| Nguyễn Công Phúc | 24021598   |
-| Đỗ Đức Long      | 24021550   |
+| Họ và tên        | Mã sinh viên |
+| ---------------- | ------------ |
+| Nguyễn Công Phúc | 24021598     |
+| Đỗ Đức Long      | 24021550     |
