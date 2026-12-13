@@ -131,7 +131,7 @@ export function Layout({
               <Link className="text-button" to="/account">
                 Account
               </Link>
-              {user.username && (
+              {user.hasPassword && (
                 <button
                   className="text-button"
                   onClick={() => {

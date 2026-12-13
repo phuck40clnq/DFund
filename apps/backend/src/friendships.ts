@@ -7,8 +7,8 @@ import { usernameOf } from "./passwords.js";
 async function findAccount(username: string) {
   const { rows } = await db.query<{ address: string; displayName: string }>(
     `SELECT u.address, u.display_name AS "displayName"
-       FROM password_accounts p JOIN users u ON u.address=p.address
-      WHERE p.username=$1`,
+       FROM account_usernames a JOIN users u ON u.address=a.address
+      WHERE a.username=$1`,
     [username],
   );
   return rows[0];
@@ -21,12 +21,12 @@ export function registerFriendshipRoutes(app: FastifyInstance) {
   app.get("/friendships", async (request, reply) => {
     const user = (await requireAddress(request)).toLowerCase();
     const { rows } = await db.query(
-      `SELECT f.id, p.username, u.display_name AS "displayName",
+      `SELECT f.id, a.username, u.display_name AS "displayName",
               CASE WHEN f.accepted_at IS NOT NULL THEN 'friend'
                    WHEN f.sender=$1 THEN 'outgoing' ELSE 'incoming' END AS status
          FROM friendships f
          JOIN users u ON u.address=CASE WHEN f.sender=$1 THEN f.recipient ELSE f.sender END
-         LEFT JOIN password_accounts p ON p.address=u.address
+         LEFT JOIN account_usernames a ON a.address=u.address
         WHERE f.sender=$1 OR f.recipient=$1
         ORDER BY lower(u.display_name), f.id`,
       [user],

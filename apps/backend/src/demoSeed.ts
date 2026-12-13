@@ -131,7 +131,7 @@ export async function applyPendingDemoSeed(log: (message: string) => void) {
     // Check every collision before adding any accounts; never replace an existing identity.
     for (const account of manifest.accounts) {
       const existing = await db.query<{ address: string }>(
-        "SELECT address FROM password_accounts WHERE username=$1",
+        "SELECT address FROM account_usernames WHERE username=$1",
         [account.username],
       );
       if (existing.rows[0] && existing.rows[0].address !== account.address)

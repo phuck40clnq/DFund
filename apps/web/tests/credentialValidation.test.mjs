@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { usernameIssue, passwordIssue, confirmationIssue } from "../src/credentialValidation.ts";
+import {
+  usernameIssue,
+  passwordIssue,
+  confirmationIssue,
+  isUsernameTaken,
+} from "../src/credentialValidation.ts";
 
 test("username feedback identifies the failed rule and follows server trimming", () => {
   assert.match(usernameIssue(""), /Enter/);
@@ -31,4 +36,17 @@ test("password confirmation compares exact text including spaces and case", () =
   assert.equal(confirmationIssue("Password1", "Password1"), "");
   for (const confirmation of ["password1", "Password1 ", " Password1"])
     assert.equal(confirmationIssue("Password1", confirmation), "Passwords do not match.");
+});
+
+test("a 409 means the username is taken only when the server says so, not when the wallet is known", () => {
+  const failure = (status, message) => Object.assign(new Error(message), { status });
+  assert.equal(isUsernameTaken(failure(409, "This username is already taken.")), true);
+  for (const cause of [
+    failure(409, "This wallet already has a DFund account."),
+    failure(400, "Username must be 3–30 letters, numbers or underscores."),
+    new Error("This username is already taken."),
+    undefined,
+    "This username is already taken.",
+  ])
+    assert.equal(isUsernameTaken(cause), false, String(cause?.message ?? cause));
 });

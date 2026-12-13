@@ -54,15 +54,15 @@ function eligibleFriends(
   username?: string,
 ) {
   return client.query<{ address: string; username: string; displayName: string; pending: boolean }>(
-    `SELECT p.address, p.username, u.display_name AS "displayName", i.id IS NOT NULL AS pending
+    `SELECT a.address, a.username, u.display_name AS "displayName", i.id IS NOT NULL AS pending
        FROM drafts d CROSS JOIN friendships f
-       JOIN password_accounts p ON p.address=CASE WHEN f.sender=$2 THEN f.recipient ELSE f.sender END
-       JOIN users u ON u.address=p.address
-       LEFT JOIN fund_friend_invites i ON i.draft_id=$1 AND i.recipient=p.address AND i.role=$4 AND i.expires_at>now()
+       JOIN account_usernames a ON a.address=CASE WHEN f.sender=$2 THEN f.recipient ELSE f.sender END
+       JOIN users u ON u.address=a.address
+       LEFT JOIN fund_friend_invites i ON i.draft_id=$1 AND i.recipient=a.address AND i.role=$4 AND i.expires_at>now()
       WHERE d.id=$1 AND f.accepted_at IS NOT NULL AND (f.sender=$2 OR f.recipient=$2)
-        AND ($3::text IS NULL OR p.username=$3)
-        AND NOT EXISTS (SELECT 1 FROM (${fundParticipantsSql}) participant WHERE participant.address=p.address)
-      ORDER BY p.username`,
+        AND ($3::text IS NULL OR a.username=$3)
+        AND NOT EXISTS (SELECT 1 FROM (${fundParticipantsSql}) participant WHERE participant.address=a.address)
+      ORDER BY a.username`,
     [draftId, owner, username ?? null, role],
   );
 }

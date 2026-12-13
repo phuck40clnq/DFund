@@ -204,21 +204,23 @@ test("a closed session refuses to sign through the extension", async () => {
 
 test("restoring a session reconnects silently, never with a prompt", async () => {
   const provider = mockProvider(undefined, { chainId: 31337 });
-  const user = { address: provider.account.address, username: "pw_user" };
+  const user = { address: provider.account.address, username: "pw_user", hasPassword: true };
   // A password account that never chose MetaMask keeps the password unlock.
   await restoreSigner(user, provider, target);
   assert.equal(activeSigner(user.address), undefined);
-  // An account without a password can only sign with the extension.
-  await restoreSigner({ ...user, username: null }, provider, target);
-  assert.ok(activeSigner(user.address));
-  disconnectSigner();
+  // An account without a password can only sign with the extension, with or without a username (A6).
+  for (const username of ["mm_user", null]) {
+    await restoreSigner({ ...user, username, hasPassword: false }, provider, target);
+    assert.ok(activeSigner(user.address), String(username));
+    disconnectSigner();
+  }
   // Locked extension: nothing happens until the user signs, and no prompt opens on page load.
   provider.locked = true;
-  await restoreSigner({ ...user, username: null }, provider, target);
+  await restoreSigner({ ...user, hasPassword: false }, provider, target);
   assert.equal(activeSigner(user.address), undefined);
   assert.ok(!provider.calls.includes("eth_requestAccounts"));
   // No extension at all.
-  await restoreSigner({ ...user, username: null }, undefined, target);
+  await restoreSigner({ ...user, hasPassword: false }, undefined, target);
   assert.equal(activeSigner(user.address), undefined);
 });
 
@@ -337,7 +339,7 @@ test("connecting again, or stopping by hand, clears the notice and old listeners
 
 test("a restored session also watches for account switches", async () => {
   const provider = mockProvider(undefined, { chainId: 31337 });
-  const user = { address: provider.account.address, username: null };
+  const user = { address: provider.account.address, username: "mm_user", hasPassword: false };
   await restoreSigner(user, provider, target);
   assert.ok(activeSigner(user.address));
   provider.emit("accountsChanged", []);

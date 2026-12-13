@@ -240,3 +240,57 @@ test("creator can invite accepted friends to a draft fund as approvers before ac
   assert.equal((await call("alice2", "GET", outgoing)).statusCode, 400);
   assert.equal((await call("alice2", "POST", outgoing, { username: "daisy2" })).statusCode, 400);
 });
+
+test("a MetaMask-only friend is invited by username; one with no username yet is not offered", async () => {
+  const [owner, named, unnamed] = [address(21), address(22), address(23)] as const;
+  await db.query(
+    "INSERT INTO users(address,display_name) VALUES($1,'alice3'),($2,'Mai'),($3,'Old')",
+    [owner, named, unnamed],
+  );
+  await db.query(
+    "INSERT INTO password_accounts(username,address,salt,password_hash,hash_version,wallet_cipher,wallet_iv,wallet_tag) VALUES('alice3',$1,'','',2,'','','')",
+    [owner],
+  );
+  await db.query("INSERT INTO wallet_usernames(username,address) VALUES('mai_wallet',$1)", [named]);
+  for (const [user, token] of [
+    [owner, "alice3"],
+    [named, "mai_wallet"],
+  ] as const)
+    await db.query(
+      "INSERT INTO sessions(token_hash,address,expires_at,auth_provider) VALUES($1,$2,now()+interval '1 hour','password')",
+      [hash(token), user],
+    );
+  await db.query(
+    "INSERT INTO friendships(id,sender,recipient,accepted_at) VALUES($1,$2,$3,now()),($4,$5,$2,now())",
+    [randomUUID(), owner, named, randomUUID(), unnamed],
+  );
+  const fund = address(300),
+    fundDraft = randomUUID();
+  await db.query(
+    "INSERT INTO drafts(id,owner_address,name,description,threshold,voting_duration,fund_address) VALUES($1,$2,'Trip','Bus',1,86400,$3)",
+    [fundDraft, owner, fund],
+  );
+  await db.query("INSERT INTO fund_community_members(draft_id,address) VALUES($1,$2)", [
+    fundDraft,
+    owner,
+  ]);
+  const offered = [{ username: "mai_wallet", displayName: "Mai", pending: false }];
+  const toFund = `/funds/${fund}/friend-invites`;
+  assert.deepEqual((await call("alice3", "GET", toFund)).json().friends, offered);
+  const sent = await call("alice3", "POST", toFund, { username: "MAI_WALLET" });
+  assert.equal(sent.statusCode, 200, sent.body);
+  assert.equal((await call("mai_wallet", "GET", "/fund-friend-invites")).json().invites.length, 1);
+
+  const draft = await call("alice3", "POST", "/drafts", {
+    name: "Picnic",
+    description: "Food for the picnic",
+    votingDuration: 86400,
+  });
+  assert.equal(draft.statusCode, 200, draft.body);
+  const toDraft = `/drafts/${draft.json().id}/friend-invites`;
+  assert.deepEqual((await call("alice3", "GET", toDraft)).json().friends, offered);
+  const approver = await call("alice3", "POST", toDraft, { username: "mai_wallet" });
+  assert.equal(approver.statusCode, 200, approver.body);
+  const state = (await call("alice3", "GET", `/drafts/${draft.json().id}`)).json();
+  assert.equal(state.friendInvites[0].username, "mai_wallet");
+});

@@ -8,6 +8,7 @@ import { db } from "./db.js";
 import { chain } from "./chain.js";
 import { ClientError, addressOf, bodyOf, createRateLimiter, hexOf, textOf } from "./helpers.js";
 import { usernameOf } from "./passwords.js";
+import { publicUser, usernameTaken } from "./accounts.js";
 
 const testMode = () => process.env.NODE_ENV === "test" && process.env.DEMO_LOCAL === "1";
 const CHALLENGE_SECONDS = 300;
@@ -84,11 +85,11 @@ export function registerWalletAuth(app: FastifyInstance, openSession: Session) {
     if (!allowChallenge(request.ip))
       throw new ClientError("Too many attempts. Try again in a minute.", 429);
     const purpose = body.purpose;
-    const username = purpose === "register" ? usernameOf(body.username) : null;
+    const username = purpose === "login" ? null : usernameOf(body.username);
     const address = getAddress(addressOf(body.address));
     if (username) {
-      const taken = await db.query("SELECT 1 FROM password_accounts WHERE username=$1", [username]);
-      if (taken.rows.length) throw new ClientError("This username is already taken.", 409);
+      const taken = await db.query("SELECT 1 FROM account_usernames WHERE username=$1", [username]);
+      if (taken.rows.length) throw new ClientError(usernameTaken, 409);
     }
     if (purpose === "wallet-register") {
       const known = await db.query("SELECT 1 FROM users WHERE address=$1", [address.toLowerCase()]);
@@ -99,11 +100,12 @@ export function registerWalletAuth(app: FastifyInstance, openSession: Session) {
     const expiresAt = new Date(issuedAt.getTime() + CHALLENGE_SECONDS * 1000);
     const message = challengeMessage({
       address,
-      statement: username
-        ? `Create DFund account ${username}`
-        : purpose === "wallet-register"
-          ? "Create a DFund account with this wallet"
-          : "Sign in to DFund",
+      statement:
+        purpose === "register"
+          ? `Create DFund account ${username}`
+          : purpose === "wallet-register"
+            ? `Create DFund account ${username} with this wallet`
+            : "Sign in to DFund",
       nonce,
       issuedAt,
       expiresAt,
@@ -144,26 +146,10 @@ export function registerWalletAuth(app: FastifyInstance, openSession: Session) {
       await openSession(request, reply, address, "test-wallet");
       return { address, displayName };
     }
-    const user = await db.query<{
-      display_name: string;
-      username: string | null;
-      key_seen_by_server: boolean | null;
-    }>(
-      `SELECT u.display_name, p.username, p.key_seen_by_server
-         FROM users u LEFT JOIN password_accounts p ON p.address = u.address WHERE u.address = $1`,
-      [address.toLowerCase()],
-    );
-    const account = user.rows[0];
-    if (!account) throw new ClientError("This wallet has no DFund account.", 404);
+    const user = await publicUser(db, address);
+    if (!user) throw new ClientError("This wallet has no DFund account.", 404);
     await openSession(request, reply, address, "wallet");
-    return {
-      user: {
-        address: getAddress(address),
-        username: account.username,
-        displayName: account.display_name,
-        keySeenByServer: account.key_seen_by_server ?? false,
-      },
-    };
+    return { user };
   });
 }
 
@@ -230,9 +216,16 @@ async function spendSigned(
   throw new ClientError("Invalid signature", 401);
 }
 
-/** Spends a MetaMask-only registration challenge (A6) once the wallet's signature checks out. */
-export async function consumeWalletRegisterChallenge(address: Address, signature: `0x${string}`) {
-  const rows = await openChallenges(address, ["wallet-register"]);
+/** Spends a MetaMask-only registration challenge (A6) issued for `username` once the signature checks out. */
+export async function consumeWalletRegisterChallenge(
+  address: Address,
+  username: string,
+  signature: `0x${string}`,
+) {
+  const rows = (await openChallenges(address, ["wallet-register"])).filter(
+    (row) => row.message && row.username === username,
+  );
+  if (!rows.length) throw new ClientError(expired);
   await spendSigned(address, rows, (row) => row.message ?? "", signature);
 }
 

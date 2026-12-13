@@ -1,6 +1,5 @@
 import { randomBytes } from "node:crypto";
 import type { FastifyInstance, FastifyRequest, FastifyReply } from "fastify";
-import { getAddress } from "viem";
 import { db, transaction, type QueryClient } from "./db.js";
 import {
   ClientError,
@@ -29,6 +28,7 @@ import {
 } from "./testWalletAuth.js";
 import { publicClient } from "./chain.js";
 import { googleClientId, verifyGoogleIdToken } from "./googleAuth.js";
+import { claimUsername, isUniqueViolation, publicUser, userOf, usernameTaken } from "./accounts.js";
 
 // Accounts per docs/plan-1112/04-wallet-auth.md (A2): the browser creates, locks and opens the key. The
 // server never receives a password or a key; it keeps the locked box, the salt and SHA-256(authKey).
@@ -39,23 +39,6 @@ const googleExpired = "Google sign-in expired. Please try again.";
 // A Google nonce is a challenge row of its own purpose, keyed apart from wallet addresses.
 const googleNonceKey = (nonce: string) => `google:${nonce}`;
 
-type PublicUser = {
-  address: string;
-  username: string | null;
-  displayName: string;
-  keySeenByServer: boolean;
-};
-const userOf = (
-  address: string,
-  username: string | null,
-  displayName: string,
-  keySeen: boolean,
-): PublicUser => ({
-  address: getAddress(address),
-  username,
-  displayName,
-  keySeenByServer: keySeen,
-});
 const boxOf = (row: StoredAccount) => ({
   cipher: row.wallet_cipher,
   iv: row.wallet_iv,
@@ -177,6 +160,7 @@ export function registerAuthRoutes(app: FastifyInstance) {
     await consumeRegisterChallenge(address, username, signature);
     try {
       await transaction(async (client) => {
+        await claimUsername(client, username);
         await client.query("INSERT INTO users(address,display_name) VALUES($1,$2)", [
           address.toLowerCase(),
           username,
@@ -196,12 +180,11 @@ export function registerAuthRoutes(app: FastifyInstance) {
         }
       });
     } catch (error) {
-      if (typeof error === "object" && error && "code" in error && error.code === "23505")
-        throw new ClientError("This username is already taken.", 409);
+      if (isUniqueViolation(error)) throw new ClientError(usernameTaken, 409);
       throw error;
     }
     await session(request, reply, address);
-    return { user: userOf(address, username, username, false) };
+    return { user: userOf(address, username, username, false, true) };
   });
 
   // A6 (O12): an account with no password; MetaMask keeps the key and signs everything.
@@ -210,21 +193,54 @@ export function registerAuthRoutes(app: FastifyInstance) {
     const body = bodyOf(request);
     rejectOldClient(body);
     const address = addressOf(body.address);
+    const username = usernameOf(body.username);
     const displayName = textOf(body.displayName, 2, 60, "Display name");
     const signature = hexOf(body.signature, 65, "Signature");
-    await consumeWalletRegisterChallenge(address, signature);
+    await consumeWalletRegisterChallenge(address, username, signature);
     try {
-      await db.query("INSERT INTO users(address,display_name) VALUES($1,$2)", [
-        address.toLowerCase(),
-        displayName,
-      ]);
+      await transaction(async (client) => {
+        await claimUsername(client, username);
+        await client.query("INSERT INTO users(address,display_name) VALUES($1,$2)", [
+          address.toLowerCase(),
+          displayName,
+        ]);
+        await client.query("INSERT INTO wallet_usernames(username,address) VALUES($1,$2)", [
+          username,
+          address.toLowerCase(),
+        ]);
+      });
     } catch (error) {
-      if (typeof error === "object" && error && "code" in error && error.code === "23505")
+      if (isUniqueViolation(error))
         throw new ClientError("This wallet already has a DFund account.", 409);
       throw error;
     }
     await session(request, reply, address, "wallet");
-    return { user: userOf(address, null, displayName, false) };
+    return { user: userOf(address, username, displayName, false, false) };
+  });
+
+  // A MetaMask-only account made before A6 had usernames picks one, once; others already have one.
+  app.post("/account/username", async (request) => {
+    limit(request);
+    const address = (await requireAddress(request)).toLowerCase();
+    const username = usernameOf(bodyOf(request).username);
+    try {
+      await transaction(async (client) => {
+        await client.query("SELECT 1 FROM users WHERE address=$1 FOR UPDATE", [address]);
+        const own = await client.query("SELECT 1 FROM account_usernames WHERE address=$1", [
+          address,
+        ]);
+        if (own.rows.length) throw new ClientError("This account already has a username.", 409);
+        await claimUsername(client, username);
+        await client.query("INSERT INTO wallet_usernames(username,address) VALUES($1,$2)", [
+          username,
+          address,
+        ]);
+      });
+    } catch (error) {
+      if (isUniqueViolation(error)) throw new ClientError(usernameTaken, 409);
+      throw error;
+    }
+    return { user: await publicUser(db, address) };
   });
 
   app.post("/auth/login", async (request, reply) => {
@@ -241,7 +257,7 @@ export function registerAuthRoutes(app: FastifyInstance) {
     if (!verifyAuthKey(authKey, row) || !row) throw new ClientError(wrongCredentials, 401);
     await session(request, reply, row.address);
     return {
-      user: userOf(row.address, row.username, row.display_name, row.key_seen_by_server),
+      user: userOf(row.address, row.username, row.display_name, row.key_seen_by_server, true),
       wallet: boxOf(row),
     };
   });
@@ -268,25 +284,16 @@ export function registerAuthRoutes(app: FastifyInstance) {
     // ADR-013: Google proves who signs in; the wallet password still unlocks the box (R-68).
     app.post("/auth/google", async (request, reply) => {
       const identity = await googleIdentity(request, bodyOf(request).idToken);
-      const result = await db.query<{
-        address: string;
-        username: string | null;
-        display_name: string;
-        key_seen_by_server: boolean | null;
-      }>(
-        `SELECT g.address, p.username, u.display_name, p.key_seen_by_server
-           FROM google_identities g JOIN users u ON u.address=g.address
-           LEFT JOIN password_accounts p ON p.address=g.address WHERE g.sub=$1`,
+      const linked = await db.query<{ address: string }>(
+        "SELECT address FROM google_identities WHERE sub=$1",
         [identity.sub],
       );
-      const row = result.rows[0];
+      const user = linked.rows[0] && (await publicUser(db, linked.rows[0].address));
       // A 404 keeps the nonce: the same token then starts the sign-up.
-      if (!row) throw new ClientError("This Google account has no DFund account.", 404);
+      if (!user) throw new ClientError("This Google account has no DFund account.", 404);
       await spendGoogleNonce(db, identity.nonce);
-      await session(request, reply, row.address, "google");
-      return {
-        user: userOf(row.address, row.username, row.display_name, row.key_seen_by_server ?? false),
-      };
+      await session(request, reply, user.address, "google");
+      return { user };
     });
 
     // Linking needs the session and the password again, like unlocking the box.
@@ -336,22 +343,8 @@ export function registerAuthRoutes(app: FastifyInstance) {
     reply.header("Cache-Control", "no-store");
     const address = await currentAddress(request);
     if (!address) return { user: null };
-    const result = await db.query<{
-      display_name: string;
-      username: string | null;
-      key_seen_by_server: boolean | null;
-    }>(
-      "SELECT u.display_name,p.username,p.key_seen_by_server FROM users u LEFT JOIN password_accounts p ON p.address=u.address WHERE u.address=$1",
-      [address.toLowerCase()],
-    );
-    const row = result.rows[0];
     return {
-      user: userOf(
-        address,
-        row?.username ?? null,
-        row?.display_name ?? "Member",
-        row?.key_seen_by_server ?? false,
-      ),
+      user: (await publicUser(db, address)) ?? userOf(address, null, "Member", false, false),
     };
   });
 

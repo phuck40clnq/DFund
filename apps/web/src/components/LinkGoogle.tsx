@@ -33,7 +33,7 @@ export function LinkGoogle({ user }: { user: User }) {
       active = false;
     };
   }, []);
-  if (!clientId || !user.username) return null;
+  if (!clientId || !user.hasPassword) return null;
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (busy || !idToken) return;

@@ -261,6 +261,7 @@ test("sign-up with Google links the account; Google sign-in opens a session but 
       username: "g_alice",
       displayName: "g_alice",
       keySeenByServer: false,
+      hasPassword: true,
     },
   });
   const session = signedIn.cookies[0];

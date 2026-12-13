@@ -267,10 +267,10 @@ export function registerDraftRoutes(app: FastifyInstance, verifyDeployment = ver
       username: string | null;
       expires_at: string;
     }>(
-      `SELECT i.id, i.recipient AS address, u.display_name, p.username, i.expires_at
+      `SELECT i.id, i.recipient AS address, u.display_name, a.username, i.expires_at
          FROM fund_friend_invites i
          JOIN users u ON u.address = i.recipient
-         LEFT JOIN password_accounts p ON p.address = i.recipient
+         LEFT JOIN account_usernames a ON a.address = i.recipient
         WHERE i.draft_id = $1 AND i.role = 'approver' AND i.expires_at > now()
         ORDER BY i.expires_at DESC, i.id`,
       [id],

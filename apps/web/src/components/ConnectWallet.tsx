@@ -36,7 +36,7 @@ export function ConnectWallet({ user }: { user: User }) {
       <p role="status">
         {connected
           ? "MetaMask signs for this account."
-          : user.username
+          : user.hasPassword
             ? "This browser signs with your password-protected key."
             : "This account signs with MetaMask. Connect it to sign."}
       </p>
@@ -48,7 +48,7 @@ export function ConnectWallet({ user }: { user: User }) {
       {!available ? (
         <small>Install MetaMask in this browser to sign with it.</small>
       ) : connected ? (
-        user.username && (
+        user.hasPassword && (
           <button type="button" className="secondary" onClick={disconnectSigner}>
             Stop using MetaMask
           </button>
@@ -56,7 +56,7 @@ export function ConnectWallet({ user }: { user: User }) {
       ) : (
         <>
           <small>
-            {user.username
+            {user.hasPassword
               ? "MetaMask must hold this account's key: export it here, then import it in MetaMask."
               : "Select this account's address in MetaMask."}
           </small>

@@ -424,7 +424,7 @@ NÊN dùng định dạng SIWE (EIP-4361) qua `createSiweMessage` của `viem/si
 | Khóa của bảng | Bỏ `PRIMARY KEY (address)`; thêm cột `created_at`; chỉ mục duy nhất trên `nonce`; chỉ mục thường trên `(address, purpose)` | `db.ts:62–65` |
 | Số challenge đang sống | Tối đa **5** cho mỗi cặp địa chỉ + mục đích (`LIVE_PER_PURPOSE = 5`). Ghi challenge mới thì xóa các hàng cũ hơn 5 hàng mới nhất (theo `created_at`) và mọi hàng hết hạn. Sống 300 giây | `apps/backend/src/testWalletAuth.ts:13`, `:15`, `:178–199` |
 | Tiêu challenge | Kiểm chữ ký với các challenge đang mở trước, rồi mới `DELETE` **đúng nonce** đã khớp, một lần. Chữ ký rác không tiêu challenge nào; trả 401 "Invalid signature" | `testWalletAuth.ts:202–210`, `:213–231` |
-| `statement` | đăng ký: `Create DFund account <username>`; A6: `Create a DFund account with this wallet`; đăng nhập: `Sign in to DFund` | `testWalletAuth.ts:101–106` |
+| `statement` | đăng ký: `Create DFund account <username>`; A6: `Create DFund account <username> with this wallet`; đăng nhập: `Sign in to DFund` | `testWalletAuth.ts:103–108` |
 | Giới hạn tần suất | `/auth/challenge`: 20 lần mỗi 60 giây mỗi IP | `testWalletAuth.ts:62`, `:84` |
 
 Rủi ro còn lại (PR #32): kẻ xấu xin 5 challenge cho **cùng địa chỉ** của nạn nhân thì đẩy được challenge của nạn nhân ra; nạn nhân chỉ cần xin lại. Kẻ xấu không ký được thay nạn nhân.
@@ -441,7 +441,7 @@ Tầng 2: làm sau Mốc 3, xong trước Mốc 4 (§1.1).
 **Trạng thái ngày 13/12/2026: A3 xong, có giao diện (PR #20).**
 - Màn đăng nhập có nút "Sign in with MetaMask" dưới form mật khẩu (`apps/web/src/App.tsx:313`; `apps/web/src/components/WalletSignIn.tsx:84–87`). Luồng: `signInWithWallet` (`apps/web/src/walletSession.ts:66–78`).
 - Trước khi nhờ MetaMask ký, giao diện kiểm thông điệp: domain, host của URI, chainId, địa chỉ và hạn (`apps/web/src/injectedWallet.ts:60–79`).
-- Ngoài chế độ test, `/auth/verify` giới hạn 20 lần mỗi phút (`testWalletAuth.ts:63`, `:119`) và trả `{user: {address, username, displayName, keySeenByServer}}` (`:159–166`). Địa chỉ chưa có tài khoản: 404 "This wallet has no DFund account." (`:157`); giao diện báo "This MetaMask account has no DFund account yet. Choose Create an account to make one." (`walletSession.ts:31–41`).
+- Ngoài chế độ test, `/auth/verify` giới hạn 20 lần mỗi phút (`testWalletAuth.ts:63`, `:119`) và trả `{user: {address, username, displayName, keySeenByServer, hasPassword}}` (`publicUser`, `apps/backend/src/accounts.ts`). Địa chỉ chưa có tài khoản: 404 "This wallet has no DFund account." (`:157`); giao diện báo "This MetaMask account has no DFund account yet. Choose Create an account to make one." (`walletSession.ts:31–41`).
 
 1. **T** lấy địa chỉ từ MetaMask (§8). Không có MetaMask thì A3 không có lối vào trên giao diện. Phần máy chủ của A3 vẫn làm được độc lập.
 2. **T → M** `POST /auth/challenge` với `{purpose: "login", address}`. **M** trả `{message, expiresAt}`.
@@ -517,11 +517,13 @@ Máy chủ không cần lưu gì mới cho A5.
 - Trên `main`, việc này thuộc F-A08 (ví ngoài, ADR-004 §3 phương án 1).
 
 **Trạng thái ngày 13/12/2026: A6 xong (PR #25).**
-1. **T** xin challenge `{purpose: "wallet-register", address}`. Ví đã có tài khoản: 409 "This wallet already has a DFund account." (`apps/backend/src/testWalletAuth.ts:93–96`).
-2. MetaMask ký; **T → M** `POST /auth/register-wallet` với `{address, displayName, signature}`, `displayName` 2–60 ký tự (`apps/backend/src/auth.ts:207–227`).
-3. **M** tạo tài khoản với `username = NULL`, **không** ghi hàng `password_accounts` (không hộp chìa, salt, băm), mở phiên `'wallet'`, trả `{user}`.
-- Giao diện: form "Create account with MetaMask" có ô "Display name" ở màn tạo tài khoản (`apps/web/src/components/WalletSignIn.tsx`; [05](05-app.md) SC-16). Câu giải thích trên màn: "Friends cannot find this account by username."
-- Tài khoản A6 không có nút xuất chìa (`apps/web/src/pages/Account.tsx:31–42` chỉ hiện khi có `user.username`): chìa nằm trong MetaMask. Gọi `/auth/unlock` thì 401 "Sign in with your password account again." (`auth.ts:261`).
+1. **T** xin challenge `{purpose: "wallet-register", address, username}`. `username` theo đúng luật của đăng ký mật khẩu (`usernameOf`: 3–30 ký tự `a-z A-Z 0-9 _`, bỏ khoảng trắng hai đầu, lưu chữ thường); sai dạng: 400. Tên đã có ở **bất kỳ** loại tài khoản nào: 409 "This username is already taken.", trước khi MetaMask ký. Ví đã có tài khoản: 409 "This wallet already has a DFund account." (`apps/backend/src/testWalletAuth.ts:88–97`). Thông điệp ghi tên: `Create DFund account <username> with this wallet`.
+2. MetaMask ký; **T → M** `POST /auth/register-wallet` với `{address, username, displayName, signature}`, `displayName` 2–60 ký tự (`apps/backend/src/auth.ts:191–219`). `username` PHẢI trùng tên trong challenge đã ký; khác tên: 400 "Verification expired. Please try again." và challenge không bị tiêu.
+3. **M**, trong một giao dịch CSDL: khóa tên (`pg_advisory_xact_lock(hashtext(username))`), kiểm view `account_usernames`, rồi ghi `users` và `wallet_usernames(username, address)` (`claimUsername`, `apps/backend/src/accounts.ts`). Tên vừa bị lấy sau challenge: 409 "This username is already taken.", không ghi gì. **Không** ghi hàng `password_accounts` (không hộp chìa, salt, băm). Mở phiên `'wallet'`, trả `{user}` với `username` và `hasPassword: false`.
+- Tên là duy nhất trên **cả hai** loại tài khoản: `password_accounts.username` và `wallet_usernames.username`. View `account_usernames` (`apps/backend/src/db.ts:97–102`) gộp hai bảng; mọi chỗ tìm hoặc hiện tên (bạn bè, mời bạn vào quỹ, người nhận, `/me`, `/auth/verify`) đọc view này. `POST /auth/register` cũng khóa tên và kiểm view, nên tên của tài khoản MetaMask không dùng được cho tài khoản mật khẩu (409 ở challenge và ở `/auth/register`). Đăng nhập bằng mật khẩu với tên của tài khoản MetaMask: 401 như tên không có.
+- Tài khoản A6 tạo **trước** khi có tên (`username = NULL`): chọn tên **một lần** ở màn tài khoản qua `POST /account/username` `{username}` (`auth.ts:222–244`). Cần phiên; khóa hàng `users` của tài khoản, rồi khóa và kiểm tên như bước 3. Tài khoản đã có tên (kể cả mọi tài khoản mật khẩu): 409 "This account already has a username.". Tên đã có: 409 "This username is already taken.".
+- Giao diện: form "Create account with MetaMask" có ô "Username" và "Display name" ở màn tạo tài khoản (`apps/web/src/components/WalletSignIn.tsx`; [05](05-app.md) SC-16). Câu giải thích trên màn: "Friends find you by your username."
+- Web phân biệt tài khoản mật khẩu bằng `user.hasPassword`, **không** bằng `user.username`. Tài khoản A6 không có nút xuất chìa (`apps/web/src/pages/Account.tsx:40` chỉ hiện khi `user.hasPassword`): chìa nằm trong MetaMask. Gọi `/auth/unlock` thì 401 "Sign in with your password account again." (`auth.ts`).
 - Đăng nhập lại: A3 (§7.3). Tải lại trang: nối lại MetaMask không cần lựa chọn đã lưu (`apps/web/src/injectedWallet.ts:209–219`).
 ---
 
@@ -574,15 +576,16 @@ Với tài khoản tạo **trước** A2, máy chủ đã từng thấy chìa. S
 | `POST /auth/salt` | **Thêm** | `{username}` | `{salt}` (thật hoặc giả, §2.3) | 400 tên sai dạng; 429 |
 | `POST /auth/login` | **Đổi** | `{username, authKey}`. **Bỏ** `password` | `{user, wallet: {cipher, iv, tag}}` + cookie phiên. **Bỏ** `privateKey` | 400 sai định dạng hoặc tab cũ; 401 "Incorrect username or password."; 429 |
 | `POST /auth/unlock` | **Đổi** | `{authKey}` + cookie phiên. **Bỏ** `password` | `{wallet: {cipher, iv, tag}}`. **Bỏ** `privateKey` | 401 không có phiên ("Sign in to continue"), không có hàng mật khẩu, hoặc `authKey` sai ("Incorrect username or password."); 400 `authKey` thiếu hoặc sai định dạng, hoặc tab cũ; 429 |
-| `POST /auth/verify` | **Giữ** như hôm nay: chỉ có khi test (`testWalletAuth.ts:35–79`), thêm điều kiện `purpose` (§7.1 #3). Bật ngoài test là A3, **tầng 2**. **Ngày 13/12/2026: đã bật (A3)** | `{address, signature}` | `{user: {address, username, displayName, keySeenByServer}}` + cookie phiên `'wallet'` (`testWalletAuth.ts:159–166`) | 401 "Invalid signature"; 404 "This wallet has no DFund account."; 429 |
-| `POST /auth/register-wallet` | **Thêm** ngày 12/12 (A6, §8.3; `auth.ts:207–227`) | `{address, displayName, signature}`; `displayName` 2–60 ký tự; challenge `wallet-register` | `{user}` với `username: null` + cookie phiên `'wallet'` | 400; 401 "Invalid signature"; 409 "This wallet already has a DFund account."; 429 |
+| `POST /auth/verify` | **Giữ** như hôm nay: chỉ có khi test (`testWalletAuth.ts:35–79`), thêm điều kiện `purpose` (§7.1 #3). Bật ngoài test là A3, **tầng 2**. **Ngày 13/12/2026: đã bật (A3)** | `{address, signature}` | `{user: {address, username, displayName, keySeenByServer, hasPassword}}` + cookie phiên `'wallet'` | 401 "Invalid signature"; 404 "This wallet has no DFund account."; 429 |
+| `POST /auth/register-wallet` | **Thêm** ngày 12/12 (A6, §8.3). **Đổi** ngày 13/12: bắt buộc `username` | `{address, username, displayName, signature}`; `displayName` 2–60 ký tự; challenge `wallet-register` cấp cho đúng `username` này | `{user}` với `username` và `hasPassword: false` + cookie phiên `'wallet'` | 400 (sai dạng, hoặc challenge hết hạn, đã dùng, khác tên); 401 "Invalid signature"; 409 "This username is already taken." hoặc "This wallet already has a DFund account."; 429 |
+| `POST /account/username` | **Thêm** ngày 13/12 (A6, §8.3) | `{username}` + cookie phiên | `{user}` với tên mới | 400 tên sai dạng; 401 không có phiên; 409 "This account already has a username." hoặc "This username is already taken."; 429 |
 | `GET /auth/config` | **Thêm** (A7; `auth.ts:132`) | — | `{googleClientId}` | — |
 | `POST /auth/google/nonce` | **Thêm** (A7; chỉ có khi đặt `GOOGLE_CLIENT_ID`; `auth.ts:134–145`) | — | `{nonce}`: 32 ký tự hex, sống 10 phút | 404 khi tắt Google; 429 |
 | `POST /auth/google` | **Thêm** (A7; `auth.ts:268–289`) | `{idToken}` | `{user}` + cookie phiên `'google'` | 401 token sai hoặc nonce hết hạn ("Google sign-in expired. Please try again."); 404 "This Google account has no DFund account." (không tiêu nonce, để đăng ký tiếp); 429 |
 | `POST /auth/google/link` | **Thêm** (A7; `auth.ts:292–322`) | `{idToken, authKey}` + cookie phiên | `{ok, email}` | 401; 409 "This Google account or this DFund account is already linked."; 429 |
 | `POST /auth/register` | **Đổi thêm** (A7; `auth.ts:158–204`): nhận thêm `googleIdToken` tùy chọn để nối Google ngay lúc đăng ký; token được kiểm trước khi tiêu challenge (`:171–174`) | như trên + `googleIdToken?` | như trên | như trên; 409 "This Google account already has a DFund account." |
 | `POST /auth/logout` | Giữ (`auth.ts:109–116`) | — | `{ok: true}` | — |
-| `GET /me` | **Đổi nhỏ**: `user` thêm `keySeenByServer` | — | `{user: {address, username, displayName, keySeenByServer}}` hoặc `{user: null}`. Phiên test không có hàng `password_accounts`: `keySeenByServer = false` | — |
+| `GET /me` | **Đổi nhỏ**: `user` thêm `keySeenByServer`; ngày 13/12 thêm `hasPassword` | — | `{user: {address, username, displayName, keySeenByServer, hasPassword}}` hoặc `{user: null}`. Không có hàng `password_accounts`: `keySeenByServer = false`, `hasPassword = false`; `username` lấy từ view `account_usernames` | — |
 | `POST /wallet/local-gas` | Giữ, chỉ khi chạy cục bộ (`auth.ts:133–145`) | — | `{ok: true}` | 401 |
 
 Ví dụ request đăng nhập (giá trị giả):
