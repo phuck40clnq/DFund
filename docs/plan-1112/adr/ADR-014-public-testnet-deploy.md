@@ -2,9 +2,9 @@
 
 | Thuộc tính | Giá trị |
 |---|---|
-| Trạng thái | #1–#13: **PROPOSED**. Chưa người nào duyệt |
+| Trạng thái | #1–#13: **DECIDED** (2026-12-13). Hai thành viên đã duyệt |
 | Ngày | 2026-12-12 |
-| Người quyết định | Người điều phối (chưa duyệt). Session AI không tự đổi nhãn |
+| Người quyết định | Hai thành viên nhóm, duyệt ngày 2026-12-13 |
 | Thay thế | — |
 | Liên quan | [README](../README.md) D2, §6 (B1); [06](../06-gap.md) GAP-03, GAP-04, GAP-07, GAP-19, GAP-20; [02](../02-rules.md) R-74, R-L7; `main:docs/adr/ADR-004-wallet-model.md` #1; `main:docs/adr/ADR-005-testnet-first.md`; `main:docs/adr/ADR-010-wallet-auth-gas.md` #4, #7; `main:docs/architecture/21-trust-and-boundaries.md` §5 (K-01, K-06, K-09, K-10, K-11); [`infra/README.md`](../../../infra/README.md) |
 
@@ -59,19 +59,19 @@ Giới hạn đã kiểm:
 
 | # | Quyết định | Nhãn | Chi phí đảo ngược |
 |---|---|---|---|
-| 1 | Bản công khai chạy trên **Base Sepolia (84532)**, dùng đúng bộ contract do B1 triển khai (`deployments/base-sepolia.json`). Không triển khai lên mainnet | PROPOSED | Thấp |
-| 2 | Giao diện trên **Cloudflare Pages**; Pages Function `infra/cloudflare/functions/[[path]].ts` chuyển mọi lời gọi không phải trang HTML sang máy chủ, giữ cookie cùng nguồn | PROPOSED | Thấp |
-| 3 | Máy chủ (API + indexer trong cùng tiến trình) trên **Render free** theo `render.yaml`; CSDL trên **Supabase free** qua session pooler | PROPOSED | Vừa (chuyển dữ liệu nếu đổi CSDL) |
-| 4 | Máy chủ giữ **đúng một khóa**: `FAUCET_PRIVATE_KEY` (K-11). Khóa này phát tUSD thử (là `issuer` của tUSD) và nhỏ giọt ETH thử. Ví faucet **khác** ví triển khai; ví triển khai (K-01) không bao giờ có trên máy chủ | PROPOSED | Cao nếu lộ: `issuer` của tUSD không đổi được, phải triển khai lại cả bộ |
-| 5 | Nhỏ giọt ETH: mặc định **0,001 ETH**, **một lần** cho mỗi tài khoản, chỉ khi số dư dưới 0,0002 ETH; tối đa **50 tài khoản mỗi 24 giờ** cho cả máy chủ; tối đa **3 tài khoản mỗi 24 giờ** và **20 lần thử mỗi giờ** cho mỗi mạng (một địa chỉ IPv4, hoặc một khối IPv6 /64); không gửi nếu ví faucet còn dưới mức nhỏ giọt + 0,001 ETH. Chỉ chạy khi chuỗi là 84532. **Không** giới hạn cho thành viên quỹ (phương án A' ở §3.2). CSDL chỉ lưu HMAC-SHA256 của mạng (khóa `PROXY_SECRET`), không lưu IP | PROPOSED | Thấp |
-| 6 | **Tắt relayer** gửi hộ phiếu (`/relay/vote`, khóa nóng, GAP-03): **không đặt** `RELAYER_PRIVATE_KEY`. `/config` trả `relayer: false`; người dùng tự bỏ phiếu bằng ví mình với gas nhỏ giọt | PROPOSED | Thấp |
-| 7 | Tắt trên bản công khai: chế độ phao (`FALLBACK_MODE`), chế độ demo cục bộ (`DEMO_LOCAL`), chế độ chia sẻ và `/rpc` (`DEMO_SHARE`, GAP-19). Trình duyệt đọc chuỗi và gửi giao dịch **thẳng** tới RPC công khai `https://sepolia.base.org` | PROPOSED | Thấp |
-| 8 | Ví triển khai dùng khóa trong file `.env.deployer` (quyền 600, Git bỏ qua) trên máy người triển khai, như code `demo` hôm nay. **Lệch** `main` K-01 (keystore Foundry mã hóa); chấp nhận vì chỉ testnet | PROPOSED | Thấp |
-| 10 | Máy chủ công khai (`NODE_ENV=production`, không `SERVE_WEB`, không `DEMO_LOCAL`) **chỉ nhận lời gọi từ Pages Function**. Function gửi kèm header `x-dfund-proxy` bằng bí mật `PROXY_SECRET` (32–128 ký tự, đặt ở cả Cloudflare và Render) và header `x-dfund-client-ip` bằng `CF-Connecting-IP`. Máy chủ so bí mật (so độ dài cố định), sai hoặc thiếu thì trả **403**, trừ `/health` (Render kiểm tra sức khỏe gọi thẳng). IP người dùng lấy **chỉ** từ `x-dfund-client-ip` sau khi bí mật khớp; `X-Forwarded-For` người gọi gửi bị ghi đè. Thiếu `PROXY_SECRET` thì máy chủ không khởi động | PROPOSED | Thấp |
-| 11 | Cookie phiên luôn `SameSite=Lax` (`Secure` khi production): mọi cách triển khai đều cùng nguồn (`SERVE_WEB` hoặc proxy Pages). Khi production, lời gọi đổi dữ liệu (POST/PUT/PATCH/DELETE) **không có** header `Origin` bị từ chối 403 | PROPOSED | Thấp |
-| 12 | Giao diện chỉ xin nhỏ giọt khi số dư ETH **dưới 2 lần** phí ước tính của giao dịch sắp ký (`estimateContractGas` × `maxFeePerGas`), và hiện trạng thái "Getting test ETH…" trong lúc chờ (tối đa 60 giây). Không đọc được số dư thì bỏ qua; không ước tính được phí thì chỉ xin khi số dư bằng 0 | PROPOSED | Thấp |
-| 13 | Bảng `test_gas_drips` khai báo trong `apps/backend/src/db.ts` cùng các bảng APP khác | PROPOSED | Thấp |
-| 9 | Kết nối Supabase dùng `sslmode=require` kiểu libpq (`uselibpqcompat=true`): **mã hóa nhưng không kiểm chứng chỉ máy chủ**. Muốn chặt hơn: tải chứng chỉ gốc Supabase, đặt `sslmode=verify-full&sslrootcert=…` | PROPOSED | Thấp |
+| 1 | Bản công khai chạy trên **Base Sepolia (84532)**, dùng đúng bộ contract do B1 triển khai (`deployments/base-sepolia.json`). Không triển khai lên mainnet | DECIDED | Thấp |
+| 2 | Giao diện trên **Cloudflare Pages**; Pages Function `infra/cloudflare/functions/[[path]].ts` chuyển mọi lời gọi không phải trang HTML sang máy chủ, giữ cookie cùng nguồn | DECIDED | Thấp |
+| 3 | Máy chủ (API + indexer trong cùng tiến trình) trên **Render free** theo `render.yaml`; CSDL trên **Supabase free** qua session pooler | DECIDED | Vừa (chuyển dữ liệu nếu đổi CSDL) |
+| 4 | Máy chủ giữ **đúng một khóa**: `FAUCET_PRIVATE_KEY` (K-11). Khóa này phát tUSD thử (là `issuer` của tUSD) và nhỏ giọt ETH thử. Ví faucet **khác** ví triển khai; ví triển khai (K-01) không bao giờ có trên máy chủ | DECIDED | Cao nếu lộ: `issuer` của tUSD không đổi được, phải triển khai lại cả bộ |
+| 5 | Nhỏ giọt ETH: mặc định **0,001 ETH**, **một lần** cho mỗi tài khoản, chỉ khi số dư dưới 0,0002 ETH; tối đa **50 tài khoản mỗi 24 giờ** cho cả máy chủ; tối đa **3 tài khoản mỗi 24 giờ** và **20 lần thử mỗi giờ** cho mỗi mạng (một địa chỉ IPv4, hoặc một khối IPv6 /64); không gửi nếu ví faucet còn dưới mức nhỏ giọt + 0,001 ETH. Chỉ chạy khi chuỗi là 84532. **Không** giới hạn cho thành viên quỹ (phương án A' ở §3.2). CSDL chỉ lưu HMAC-SHA256 của mạng (khóa `PROXY_SECRET`), không lưu IP | DECIDED | Thấp |
+| 6 | **Tắt relayer** gửi hộ phiếu (`/relay/vote`, khóa nóng, GAP-03): **không đặt** `RELAYER_PRIVATE_KEY`. `/config` trả `relayer: false`; người dùng tự bỏ phiếu bằng ví mình với gas nhỏ giọt | DECIDED | Thấp |
+| 7 | Tắt trên bản công khai: chế độ phao (`FALLBACK_MODE`), chế độ demo cục bộ (`DEMO_LOCAL`), chế độ chia sẻ và `/rpc` (`DEMO_SHARE`, GAP-19). Trình duyệt đọc chuỗi và gửi giao dịch **thẳng** tới RPC công khai `https://sepolia.base.org` | DECIDED | Thấp |
+| 8 | Ví triển khai dùng khóa trong file `.env.deployer` (quyền 600, Git bỏ qua) trên máy người triển khai, như code `demo` hôm nay. **Lệch** `main` K-01 (keystore Foundry mã hóa); chấp nhận vì chỉ testnet | DECIDED | Thấp |
+| 10 | Máy chủ công khai (`NODE_ENV=production`, không `SERVE_WEB`, không `DEMO_LOCAL`) **chỉ nhận lời gọi từ Pages Function**. Function gửi kèm header `x-dfund-proxy` bằng bí mật `PROXY_SECRET` (32–128 ký tự, đặt ở cả Cloudflare và Render) và header `x-dfund-client-ip` bằng `CF-Connecting-IP`. Máy chủ so bí mật (so độ dài cố định), sai hoặc thiếu thì trả **403**, trừ `/health` (Render kiểm tra sức khỏe gọi thẳng). IP người dùng lấy **chỉ** từ `x-dfund-client-ip` sau khi bí mật khớp; `X-Forwarded-For` người gọi gửi bị ghi đè. Thiếu `PROXY_SECRET` thì máy chủ không khởi động | DECIDED | Thấp |
+| 11 | Cookie phiên luôn `SameSite=Lax` (`Secure` khi production): mọi cách triển khai đều cùng nguồn (`SERVE_WEB` hoặc proxy Pages). Khi production, lời gọi đổi dữ liệu (POST/PUT/PATCH/DELETE) **không có** header `Origin` bị từ chối 403 | DECIDED | Thấp |
+| 12 | Giao diện chỉ xin nhỏ giọt khi số dư ETH **dưới 2 lần** phí ước tính của giao dịch sắp ký (`estimateContractGas` × `maxFeePerGas`), và hiện trạng thái "Getting test ETH…" trong lúc chờ (tối đa 60 giây). Không đọc được số dư thì bỏ qua; không ước tính được phí thì chỉ xin khi số dư bằng 0 | DECIDED | Thấp |
+| 13 | Bảng `test_gas_drips` khai báo trong `apps/backend/src/db.ts` cùng các bảng APP khác | DECIDED | Thấp |
+| 9 | Kết nối Supabase dùng `sslmode=require` kiểu libpq (`uselibpqcompat=true`): **mã hóa nhưng không kiểm chứng chỉ máy chủ**. Muốn chặt hơn: tải chứng chỉ gốc Supabase, đặt `sslmode=verify-full&sslrootcert=…` | DECIDED | Thấp |
 
 ### 4.1 Mọi khóa và bí mật
 
@@ -127,3 +127,4 @@ Không phải bí mật: `WEB_ORIGIN`, `FACTORY_ADDRESS`, `SHARED_FACTORY_ADDRES
 |---|---|---|
 | 2026-12-12 | Session AI luồng S5 | Tạo, mọi điểm PROPOSED |
 | 2026-12-12 | Session AI luồng S5, theo review độc lập PR #24 | Thêm #10–#13; #5 thêm trần 3 tài khoản/mạng/ngày; viết lại rủi ro 2–3; thêm đánh đổi một khóa hai việc; ghi chú D2 cần người điều phối sửa |
+| 2026-12-13 | Bàn điều phối, theo duyệt của hai thành viên | #1–#13: PROPOSED → DECIDED |
