@@ -1544,8 +1544,12 @@ input[type="radio"] {
   .modal {
     padding: 20px;
   }
+  .modal-actions {
+    flex-wrap: wrap;
+  }
   .modal-actions > button {
-    flex: 1;
+    flex: 1 1 auto;
+    white-space: nowrap;
   }
   .page-heading > .primary {
     width: 100%;
@@ -3864,4 +3868,18 @@ h2 {
   overflow: hidden;
   clip: rect(0 0 0 0);
   white-space: nowrap;
+}
+.section-gap {
+  margin-top: 22px;
+}
+input[type="file"]::file-selector-button {
+  margin-right: 10px;
+  border: 1px solid var(--line, currentColor);
+  border-radius: 999px;
+  padding: 6px 14px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
 }

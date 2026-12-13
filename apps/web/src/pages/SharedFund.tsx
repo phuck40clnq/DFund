@@ -33,6 +33,7 @@ import { askConfirm } from "../confirm";
 import { useAutoRefresh, useNow } from "../hooks";
 import { fundDisplayDescription, fundDisplayName } from "../fundDisplayName";
 import { AddressDetails, Notice, ShowMore, TxProgress } from "../ui";
+import { ownershipText } from "../ownership";
 import { FundArt } from "../components/FundArt";
 import { ThemePill } from "../components/ThemePill";
 import { TestFunding } from "../components/TestFunding";
@@ -237,13 +238,24 @@ export function SharedFundPage({ address, wallet }: { address: Address; wallet: 
       await walletCovers(publicClient, { token: info.token, owner: me, value, money }),
     );
     let shares: bigint;
+    let total: bigint;
+    let mine: bigint;
     try {
-      shares = await publicClient.readContract({
-        address,
-        abi: sharedFundAbi,
-        functionName: "previewContribute",
-        args: [value],
-      });
+      [shares, total, mine] = await Promise.all([
+        publicClient.readContract({
+          address,
+          abi: sharedFundAbi,
+          functionName: "previewContribute",
+          args: [value],
+        }),
+        publicClient.readContract({ address, abi: sharedFundAbi, functionName: "totalShares" }),
+        publicClient.readContract({
+          address,
+          abi: sharedFundAbi,
+          functionName: "sharesOf",
+          args: [me],
+        }),
+      ]);
     } catch {
       throw new Error("Could not read the fund's numbers. Nothing was signed.");
     }
@@ -252,7 +264,7 @@ export function SharedFundPage({ address, wallet }: { address: Address; wallet: 
       title: `Contribute ${money(value)}`,
       rows: [
         ["Amount", money(value)],
-        ["Ownership units you receive", shares.toString()],
+        ["Ownership units you receive", ownershipText(shares, mine, total)],
         ["Token permission", `${money(value)}, for this fund only`],
       ],
       message: first
@@ -392,8 +404,8 @@ export function SharedFundPage({ address, wallet }: { address: Address; wallet: 
           {description && <p>{description}</p>}
           <p className="muted">
             {template === "friends"
-              ? "Friends fund: money you contribute stays yours."
-              : "Club fund: donations are gifts; the board approves spending."}
+              ? "Friends rules: money you contribute stays yours."
+              : "Club rules: donations are gifts; the board approves spending."}
           </p>
           {/* SC-13 entry (1): the SharedFund checks of B6 run in the browser, from the chain. */}
           <Link className="secondary-link" to={`/audit/${address}`}>

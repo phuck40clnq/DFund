@@ -1,4 +1,9 @@
-import { formatDuration, type SharedAuditReport, type SharedFundEvent } from "@dfund/shared";
+import {
+  counted,
+  formatDuration,
+  type SharedAuditReport,
+  type SharedFundEvent,
+} from "@dfund/shared";
 import { localDemo, money, shortAddress } from "../chain";
 import { useNow } from "../hooks";
 import { stateView } from "../sharedState";
@@ -92,7 +97,8 @@ export function SharedAuditReportView({ report }: { report: SharedAuditReport })
           <dd className="audit-metric-note">
             voting period {formatDuration(Number(report.votingDuration))} · waiting period{" "}
             {formatDuration(report.policy.timelock)}
-            {report.policy.vetoThreshold > 0 && ` · ${report.policy.vetoThreshold} vetoes`}
+            {report.policy.vetoThreshold > 0 &&
+              ` · ${counted(report.policy.vetoThreshold, "veto", "vetoes")}`}
           </dd>
         </div>
         <div className="fund-metric">
@@ -185,7 +191,7 @@ export function SharedAuditReportView({ report }: { report: SharedAuditReport })
                     <small>
                       {sharedProposalSummary(proposal, shortAddress)} · {proposal.approvals}{" "}
                       approvals / {proposal.rejections} rejections · requires {proposal.required}
-                      {proposal.vetoes > 0 && ` · ${proposal.vetoes} vetoes`}
+                      {proposal.vetoes > 0 && ` · ${counted(proposal.vetoes, "veto", "vetoes")}`}
                     </small>
                   </div>
                   <span className={`pill ${view.tone}`}>{view.label}</span>

@@ -6,6 +6,7 @@ import {
   MAX_TIMELOCK,
   MIN_TIMELOCK,
   RECOVERY_DELAY,
+  counted,
   minThreshold,
   samePolicy,
   unpackPolicy,
@@ -925,7 +926,7 @@ export function checkSharedFund(
     fail("closed", `Contract says closed=${snapshot.closed}; events say ${closed}`);
 
   const executed = [...proposals.values()].filter((p) => p.executions > 0).length;
-  const supplyText = `${current.length} members, ${snapshot.totalShares} units`;
+  const supplyText = `${counted(current.length, "member")}, ${counted(snapshot.totalShares, "unit")}`;
   add(
     "actors",
     "Only members contribute, propose, vote, veto and attach evidence",
@@ -936,7 +937,11 @@ export function checkSharedFund(
     "One vote per member per proposal, cast while voting is open",
     "No duplicate or late votes",
   );
-  add("proposals", "Every proposal has exactly one creation event", `${proposals.size} proposals`);
+  add(
+    "proposals",
+    "Every proposal has exactly one creation event",
+    counted(proposals.size, "proposal"),
+  );
   add(
     "content",
     "Proposals were not changed after they were created",
@@ -947,13 +952,13 @@ export function checkSharedFund(
     "required",
     "Each proposal needs the approvals the rules required when it was created",
     exact === snapshot.proposals.length
-      ? `${exact} proposals match the formula exactly`
+      ? `${counted(exact, "proposal")} ${exact === 1 ? "matches" : "match"} the formula exactly`
       : `${exact} match the formula exactly; ${snapshot.proposals.length - exact} are within majority bounds (starting threshold unknown)`,
   );
   add(
     "approved",
     "Every executed change was approved by enough votes first",
-    `${executed} executed proposals`,
+    counted(executed, "executed proposal"),
   );
   add("executed-once", "Each proposal is executed at most once", "No duplicate executions");
   add(
@@ -992,9 +997,13 @@ export function checkSharedFund(
   add(
     "capital",
     "Member capital follows the rules: payments use donations first",
-    `${spendsFromPool} payments from donations only, ${spendsFromCapital} also used member capital`,
+    `${counted(spendsFromPool, "payment")} from donations only, ${spendsFromCapital} also used member capital`,
   );
-  add("roster", `Fund has up to ${MAX_MEMBERS} distinct members`, `${current.length} members`);
+  add(
+    "roster",
+    `Fund has up to ${MAX_MEMBERS} distinct members`,
+    counted(current.length, "member"),
+  );
   add(
     "threshold",
     "Required approvals remain a strict majority",

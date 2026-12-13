@@ -407,7 +407,7 @@ export function RequestPage({ wallet }: { wallet: EvmWallet }) {
             </div>
           </details>
           {row.review_note && <Notice message={row.review_note} />}
-          <h3>Discussion</h3>
+          <h3 className="section-gap">Discussion</h3>
           {data.comments.map((item) => (
             <div className="request-comment" key={item.id}>
               <strong>{item.display_name}</strong>
@@ -617,7 +617,7 @@ export function RequestPage({ wallet }: { wallet: EvmWallet }) {
           )}
           {row.result && (
             <>
-              <h3>Reported outcome</h3>
+              <h3 className="section-gap">Reported outcome</h3>
               <p className="preserve-lines">{row.result}</p>
               <small className="field-help">Self-reported by the requester.</small>
             </>

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { getAddress, type PublicClient } from "viem";
 import {
+  counted,
   auditFund,
   auditSharedFund,
   formatDuration,
@@ -210,7 +211,8 @@ export function AuditPage({ signedIn = false }: { signedIn?: boolean }) {
                 voting period {formatDuration(Number(report.votingDuration))}
                 {report.policy.timelock > 0 &&
                   ` · waiting period ${formatDuration(report.policy.timelock)}`}
-                {report.policy.vetoThreshold > 0 && ` · ${report.policy.vetoThreshold} vetoes`}
+                {report.policy.vetoThreshold > 0 &&
+                  ` · ${counted(report.policy.vetoThreshold, "veto", "vetoes")}`}
               </dd>
             </div>
             <div className="fund-metric">
@@ -297,7 +299,7 @@ export function AuditPage({ signedIn = false }: { signedIn?: boolean }) {
                       <small>
                         {kindLabels[proposal.kind]} · {proposal.approvals} approvals /{" "}
                         {proposal.rejections} rejections · requires {proposal.required.toString()}
-                        {proposal.vetoes > 0 && ` · ${proposal.vetoes} vetoes`}
+                        {proposal.vetoes > 0 && ` · ${counted(proposal.vetoes, "veto", "vetoes")}`}
                         {proposal.kind === 0 && ` · ${money(proposal.amount)}`}
                       </small>
                     </div>
