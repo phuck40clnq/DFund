@@ -3883,3 +3883,42 @@ input[type="file"]::file-selector-button {
   font-weight: 700;
   cursor: pointer;
 }
+input[type="file"] {
+  color: transparent;
+  width: auto;
+  max-width: 100%;
+}
+input[type="file"]::file-selector-button {
+  color: var(--ink);
+}
+.file-name {
+  display: block;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+  color: var(--muted, inherit);
+}
+.modal {
+  max-height: calc(100dvh - 32px);
+}
+@media (max-width: 660px) {
+  .modal-actions {
+    position: sticky;
+    bottom: -20px;
+    margin-inline: -20px;
+    margin-bottom: -20px;
+    padding: 12px 20px 20px;
+    background: var(--surface);
+    border-top: 1px solid var(--line);
+  }
+}
+@media (max-width: 990px) and (min-width: 820px) {
+  .workspace-sidebar nav {
+    flex-wrap: nowrap;
+  }
+}
+@media (max-width: 819px) and (min-width: 461px) {
+  .workspace-sidebar nav {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}

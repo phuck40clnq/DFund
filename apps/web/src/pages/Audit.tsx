@@ -255,9 +255,11 @@ export function AuditPage({ signedIn = false }: { signedIn?: boolean }) {
               </strong>
               <span>Token</span>
               <strong>
-                <ExplorerLink type="address" value={report.token}>
-                  {report.token}
-                </ExplorerLink>
+                <span className="address-chip" title={report.token}>
+                  <ExplorerLink type="address" value={report.token}>
+                    {report.token}
+                  </ExplorerLink>
+                </span>
               </strong>
               <span>Contract size</span>
               <strong>{report.codeSize} bytes; no upgrade or owner privileges</strong>

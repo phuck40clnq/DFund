@@ -52,7 +52,7 @@ function describe(event: FundEvent) {
     case "PolicyChanged":
       return `Rules: wait ${formatDuration(e.policy.timelock)}, ${
         e.policy.vetoThreshold
-          ? `${e.policy.vetoThreshold} vetoes stop a proposal`
+          ? `${counted(e.policy.vetoThreshold, "veto", "vetoes")} ${e.policy.vetoThreshold === 1 ? "stops" : "stop"} a proposal`
           : "vetoes disabled"
       }${e.policy.largeSpendBps ? `, payments over ${e.policy.largeSpendBps / 100}% need ${e.policy.largeThreshold} approvals` : ""}`;
     case "EvidenceAttached":
@@ -141,9 +141,11 @@ export function SharedAuditReportView({ report }: { report: SharedAuditReport })
           </strong>
           <span>Token</span>
           <strong>
-            <ExplorerLink type="address" value={report.token}>
-              {report.token}
-            </ExplorerLink>
+            <span className="address-chip" title={report.token}>
+              <ExplorerLink type="address" value={report.token}>
+                {report.token}
+              </ExplorerLink>
+            </span>
           </strong>
           <span>Contract size</span>
           <strong>{report.codeSize} bytes; no upgrade or owner privileges</strong>

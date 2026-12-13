@@ -513,7 +513,7 @@ export function SharedFundPage({ address, wallet }: { address: Address; wallet: 
           ) : (
             <div className="two-columns fund-overview">
               <section className="card form-card">
-                <h2>{template === "friends" && isMember ? "Contribute" : "Donate"}</h2>
+                <h2>{isMember ? "Contribute or donate" : "Donate"}</h2>
                 {isMember && (
                   <>
                     <label>
