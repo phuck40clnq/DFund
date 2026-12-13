@@ -910,6 +910,10 @@
   margin: 8px 0 4px;
   font-weight: 700;
 }
+.tx-note {
+  margin: 8px 0 4px;
+  font-weight: 600;
+}
 .vote-meter {
   margin: -8px 0 18px;
 }

@@ -94,7 +94,8 @@ export function registerAuthRoutes(app: FastifyInstance) {
     reply.setCookie(cookieName, token, {
       httpOnly: true,
       secure: production,
-      sameSite: production && process.env.SERVE_WEB !== "1" ? "none" : "lax",
+      // Same origin in every deploy (SERVE_WEB or the Pages proxy, ADR-014 #11), so Lax is enough.
+      sameSite: "lax",
       path: "/",
       maxAge: 7 * 86400,
     });

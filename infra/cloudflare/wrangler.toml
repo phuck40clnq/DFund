@@ -1,0 +1,9 @@
+# Cloudflare Pages project for the public DFund site (ADR-014 #2, infra/README.md P4).
+# Deploy with: node infra/cloudflare/deploy-pages.mjs
+name = "dfund"
+pages_build_output_dir = "../../apps/web/dist"
+compatibility_date = "2026-12-01"
+
+[vars]
+# The Render backend's https address, no path. Not a secret. Replace before the first deploy.
+BACKEND_ORIGIN = "https://replace-me.onrender.com"

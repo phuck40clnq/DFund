@@ -169,6 +169,12 @@ export async function initializeDatabase() {
       amount integer NOT NULL CHECK(amount BETWEEN 1 AND 1000), scenario text NOT NULL, status text NOT NULL,
       created_at timestamptz NOT NULL DEFAULT now()
     );
+    -- ADR-014 #5: one test-ETH drip per account; network_key is a keyed hash, never an IP.
+    CREATE TABLE IF NOT EXISTS test_gas_drips (
+      address text PRIMARY KEY REFERENCES users(address), network_key text NOT NULL,
+      status text NOT NULL CHECK (status IN ('sending','sent')), amount text NOT NULL,
+      transaction_hash text, created_at timestamptz NOT NULL DEFAULT now()
+    );
     CREATE TABLE IF NOT EXISTS funding_requests (
       id uuid PRIMARY KEY, fund_address text NOT NULL, creator text NOT NULL REFERENCES users(address),
       title text NOT NULL, details text NOT NULL, amount text NOT NULL, recipient text NOT NULL,

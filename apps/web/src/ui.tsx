@@ -82,7 +82,8 @@ const txSteps = [
 export function TxProgress({ stage, label }: { stage: TxStage | null; label?: string }) {
   if (!stage) return null;
   const failed = stage.step === "failed";
-  const activeIndex = failed ? -1 : txSteps.findIndex(([step]) => step === stage.step);
+  const shown = stage.step === "funding" ? "checking" : stage.step;
+  const activeIndex = failed ? -1 : txSteps.findIndex(([step]) => step === shown);
   const hash = "hash" in stage ? stage.hash : undefined;
   return (
     <div className={`tx-progress ${failed ? "failed" : ""}`} role="status" aria-live="polite">
@@ -106,6 +107,11 @@ export function TxProgress({ stage, label }: { stage: TxStage | null; label?: st
           </li>
         ))}
       </ol>
+      {stage.step === "funding" && (
+        <p className="tx-note">
+          Getting test ETH for the network fee… this can take up to a minute.
+        </p>
+      )}
       {failed && <p className="tx-error">✕ {stage.message}</p>}
       {hash && (
         <ExplorerLink type="tx" value={hash}>

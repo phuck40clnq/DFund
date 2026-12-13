@@ -46,8 +46,15 @@ export async function checkPublicDeployment(
     config.factoryAddress.toLowerCase() !== expectedFactory.toLowerCase()
   )
     throw new Error("/config: chain or factory does not match the expected deployment");
-  if (config.relayer !== true) throw new Error("/config: vote sponsor is disabled");
-  checked.push("Base Sepolia, expected factory and sponsor enabled");
+  if (
+    typeof config.sharedFactoryAddress !== "string" ||
+    config.sharedFactoryAddress.toLowerCase() !== expectedFactory.toLowerCase()
+  )
+    throw new Error("/config: new funds must use the expected SharedFundFactory");
+  if (config.fallbackMode !== false) throw new Error("/config: fallback mode must be off");
+  // ADR-014 #6: no vote relay hot key on the public server.
+  if (config.relayer !== false) throw new Error("/config: the vote relay must be off");
+  checked.push("Base Sepolia, expected SharedFundFactory, fallback and relay off");
   const html = await (await get("/", "text/html")).text();
   if (!html.includes('id="root"')) throw new Error("/: DFund application mount is missing");
   const script = html.match(/<script\b[^>]*\bsrc="(\/assets\/[^"?#]+\.js)"/i)?.[1];
