@@ -2,7 +2,7 @@
 
 **Quỹ chung mà không ai, kể cả người lập quỹ hay máy chủ DFund, rút được tiền một mình.**
 
-Đồ án môn Công nghệ Blockchain (lớp `2627I_INT3231_1`). Bản công khai: **<https://dfund.pages.dev>**, chạy trên mạng thử Base Sepolia, chỉ có tiền thử. Két đã verify trên Basescan: [`SharedFundFactory` 0x9CA5…9B2E](https://sepolia.basescan.org/address/0x9CA57939a7503Ddf6b72aBDcc7cb2E35fD7c9B2E#code).
+Đồ án môn Công nghệ Blockchain (lớp `2627I_INT3231_1`). Bản công khai: **<https://dfund.pages.dev>**, chạy trên mạng thử Base Sepolia, chỉ có tiền thử. Xưởng tạo két đã verify trên Basescan: [`SharedFundFactory` 0x9CA5…9B2E](https://sepolia.basescan.org/address/0x9CA57939a7503Ddf6b72aBDcc7cb2E35fD7c9B2E#code).
 
 ## Nhóm thực hiện
 
@@ -66,9 +66,9 @@ Máy chủ **không có endpoint nào** tạo đề xuất, bỏ phiếu, thực
 
 ## Xem tận mắt
 
-| Đề xuất chi: phiếu và thời gian chờ | Hộp xác nhận trước khi ký |
+| Đề xuất chi: phiếu và thời gian chờ | Hộp xác nhận trước khi ký (cửa sổ của demo_c) |
 | --- | --- |
-| ![Đề xuất chi $900: 2 trên 2 phiếu đồng ý, trạng thái sẵn sàng thực thi, còn 6 ngày 23 giờ để thực thi](docs/images/readme/proposal.webp) | ![Hộp xác nhận trước khi rời quỹ: nhận $200, 1 đề xuất đang mở sẽ bị thay thế, tiền ủng hộ ở lại quỹ](docs/images/readme/confirm-dialog.webp) |
+| ![Đề xuất chi $900: đủ 2 phiếu đồng ý cần có (quỹ 3 người, demo_c chưa bỏ phiếu), sẵn sàng thực thi, còn 6 ngày 23 giờ để thực thi](docs/images/readme/proposal.webp) | ![Hộp xác nhận trước khi demo_c rời quỹ: nhận $200, 1 đề xuất đang mở sẽ bị thay thế, tiền ủng hộ ở lại quỹ](docs/images/readme/confirm-dialog.webp) |
 
 ![Trang Verify (/audit): qua cả 24 phép kiểm trên 9 sự kiện và 4 lần chuyển token](docs/images/readme/audit.webp)
 
@@ -192,5 +192,6 @@ Chi tiết về niềm tin: [docs/plan-1112/02-rules.md](docs/plan-1112/02-rules
 - **DFund không biết các tài khoản có phải cùng một người hay không.** Nhãn "Từ thiện" hay "Môi trường" do người lập quỹ tự chọn.
 - **Quên mật khẩu là mất ví** nếu chưa xuất chìa sang MetaMask.
 - **Mọi thứ trên chuỗi là công khai:** địa chỉ, số tiền, phiếu, mô tả đề xuất.
-- **Trang `/audit` trên bản công khai chậm dần theo tuổi quỹ.** Trình duyệt đọc lịch sử quỹ từ RPC công khai `sepolia.base.org`, mỗi lần tối đa 200 khối (giới hạn của RPC này). Đo ngày 13/12/2026: khoảng 10 giây với quỹ vài giờ tuổi, vài phút với quỹ vài ngày tuổi; quỹ vài tháng tuổi có thể không chạy xong.
+- **Trang `/audit` trên bản công khai chậm dần theo tuổi quỹ.** Trình duyệt đọc lịch sử quỹ từ RPC công khai `sepolia.base.org`, mỗi lần tối đa 200 khối (giới hạn của RPC này). Ước tính từ số đo ngày 13/12/2026 (khoảng 0,45 giây mỗi 200 khối): khoảng 10 giây với quỹ vài giờ tuổi, vài phút với quỹ vài ngày tuổi; quỹ vài tháng tuổi có thể không chạy xong.
+- **Bản công khai chạy trên gói miễn phí.** Máy chủ ngủ sau 15 phút không ai dùng, lần gọi API đầu tiên sau đó chờ khoảng 1 phút; cơ sở dữ liệu tạm dừng sau 7 ngày không hoạt động ([infra/README.md](infra/README.md)).
 - Đăng nhập, máy chủ và giao diện là dịch vụ tập trung (mục "Ai giữ tiền, ai không").
