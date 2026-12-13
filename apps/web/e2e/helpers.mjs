@@ -138,6 +138,10 @@ export async function assertLayout(page) {
     }
     const backdrop = document.querySelector(".modal-backdrop");
     if (visible(backdrop)) {
+      const sign = backdrop.querySelector(".modal-actions button:last-child");
+      const signRect = sign?.getBoundingClientRect();
+      if (signRect && (signRect.bottom > innerHeight + 1 || signRect.top < -1))
+        failures.push(`confirmation button "${sign.textContent.trim()}" outside viewport`);
       const top = document.elementFromPoint(5, 5);
       if (!backdrop.contains(top))
         failures.push(
