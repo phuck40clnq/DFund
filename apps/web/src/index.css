@@ -1,7 +1,7 @@
 :root {
   font-family: "Inter", "Segoe UI", Roboto, Arial, sans-serif;
-  color: #263b2d;
-  background: #eef1e6;
+  color: light-dark(#263b2d, #eef1e7);
+  background: light-dark(#eef1e6, #1e231e);
   font-size: 16px;
   line-height: 1.5;
   font-synthesis: none;
@@ -25,14 +25,14 @@ button {
   cursor: pointer;
 }
 a {
-  color: #315a3c;
+  color: light-dark(#315a3c, #bfe3a4);
   text-decoration: none;
 }
 a:hover {
   text-decoration: underline;
 }
 :focus-visible {
-  outline: 3px solid #a3bc78;
+  outline: 3px solid light-dark(#a3bc78, #7f9c5a);
   outline-offset: 3px;
 }
 h1,
