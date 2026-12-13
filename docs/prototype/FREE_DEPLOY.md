@@ -1,95 +1,137 @@
-# DFund — triển khai bản demo công khai
+# DFund: local setup and public deployment
 
-Bản demo công khai chạy trên Base Sepolia. Người khác có thể mở đường dẫn Render và tự thử bằng tài khoản Google, ví nhúng Privy và ETH thử nghiệm. Chỉ sử dụng các gói miễn phí và kiểm tra điều kiện hiện hành của nhà cung cấp trước khi đăng ký.
+The local demo uses Anvil and PGlite. Public hosting uses Base Sepolia, PostgreSQL and built-in username/password accounts. Payments remain simulated in both environments. This guide does not claim a public deployment has been completed or tested.
 
-**Có thể triển khai với chi phí $0 cho quy mô môn học**, nếu chọn đúng gói Free và ở trong hạn mức. Đây không phải cam kết dịch vụ sẽ luôn miễn phí hoặc luôn hoạt động. Trước khi tạo dịch vụ:
+## Account setup
 
-| Thành phần | Gói dùng cho demo | Giới hạn cần biết |
-| --- | --- | --- |
-| Web và API | [Render Free](https://render.com/docs/free) | Ngủ sau 15 phút không truy cập; có hạn mức giờ chạy, băng thông và thời gian build. Nếu đã thêm phương thức thanh toán, Render có thể tính phí khi vượt một số hạn mức; không thêm phương thức thanh toán thì dịch vụ/build có thể bị tạm dừng khi hết hạn mức. |
-| PostgreSQL | [Neon Free](https://neon.com/pricing) | Có hạn mức compute, dung lượng và truyền dữ liệu. Dùng Neon thay cho Render Postgres Free nếu cần giữ dữ liệu lâu hơn 30 ngày; [Render Postgres Free hết hạn sau 30 ngày](https://render.com/docs/free). |
-| Đăng nhập và ví nhúng | [Privy Developer Free](https://www.privy.io/pricing) | Trang giá hiện nêu miễn phí cho dưới 500 người dùng hoạt động mỗi tháng; vượt ngưỡng cần xem lại gói. |
-| Blockchain | [Base Sepolia](https://docs.base.org/get-started/get-funds) | ETH thử nghiệm lấy từ faucet để trả gas; faucet có thể giới hạn cấp phát. Không dùng Base mainnet hoặc ETH thật. |
+New passwords use printable ASCII (English letters, numbers, spaces and symbols).
+Existing passwords containing Unicode characters still work for sign-in and wallet
+unlock. Credential inputs request English and disable autocorrection, capitalization
+and spellchecking; the user still controls the operating system's keyboard language.
 
-Nên chọn **Render Free + Neon Free + Privy Developer Free**, không thêm thẻ hay bật nâng cấp tự động cho tài khoản demo. Kiểm tra trang giá tại thời điểm tạo tài khoản vì chính sách có thể thay đổi.
+No Google, Privy, OAuth keys or paid authentication service is required. Open the app, choose **Create an account**, enter a username and password, confirm the password, then choose **Create account**. Usernames contain 3–30 ASCII letters, numbers or underscores and are case insensitive; passwords contain 8–128 characters and are not trimmed. A new account receives a unique randomly generated wallet.
 
-| | Đường A: chạy cục bộ | Đường B: demo công khai |
-| --- | --- | --- |
-| Chi phí | 0 đồng, không cần tài khoản | 0 đồng nếu dùng gói miễn phí và faucet, nhưng cần đăng ký một số dịch vụ |
-| Blockchain | Anvil (đi kèm Foundry) | Base Sepolia, mạng thử nghiệm |
-| Cơ sở dữ liệu | PGlite nhúng, không cài gì | PostgreSQL miễn phí (Neon hoặc Supabase) |
-| Đăng nhập | 3 ví demo An/Bình/Chi | Google qua Privy |
-| Độ tin cậy cho buổi trình bày | Không phụ thuộc mạng ngoài | Phụ thuộc mạng và các dịch vụ miễn phí |
-| Đã được kiểm thử tự động | Có (`pnpm check`, `pnpm test:local`) | **Chưa kiểm thử đầu cuối** |
+Passwords are protected with a random salt and scrypt (N=32768, r=8, p=3). The wallet is encrypted with AES-256-GCM using a separate part of the password-derived key and the wallet address as authenticated data. On a successful sign-in, the API unlocks that wallet and sends it to the browser over the application connection; the browser keeps the signing account in memory only. Auth responses are marked no-store. Public hosting must use HTTPS. Session cookies use Secure and HttpOnly in production, with SameSite=Lax for same-origin hosting or SameSite=None for separate frontend/API hosting.
 
-## Đường A: cục bộ (dự phòng và phát triển)
+Reloading or reopening the app restores the signed-in account from its valid HTTP-only session cookie. Reading the workspace does not unlock the wallet. The first signature after a reload asks for the password through `/auth/unlock`, which unlocks only the current session's wallet and does not rotate the cookie. Keys remain in memory; no wallet key is written to browser storage. There is no password reset or recovery flow in this demo. Do not use these wallets for real assets. Existing Google/demo records are preserved but cannot be accessed through password sign-in; register a new account. Old authentication sessions are rejected.
 
-Cài một lần:
+On local Anvil, transactions request a small gas allocation for the signed-in user's own wallet. This local-only API is not registered on Base Sepolia. On Base Sepolia, users need test ETH in their new wallet; the signed-vote relay and test-token issuer remain as configured.
 
-1. [Node.js 24](https://nodejs.org/) (xem `.nvmrc`). Miễn phí.
-2. [pnpm 11](https://pnpm.io/installation): `corepack enable` (đi kèm Node).
-3. [Foundry 1.8.1](https://book.getfoundry.sh/getting-started/installation), cung cấp `forge` và `anvil`. Windows: tải `foundry_v1.8.1_win32_amd64.zip` ở [trang release](https://github.com/foundry-rs/foundry/releases/tag/v1.8.1), giải nén vào một thư mục rồi thêm thư mục đó vào `PATH`. Kiểm tra bằng `forge --version` và `anvil --version`.
+The historical Alex/Blake/Casey browser fixtures are not the current sign-in flow. Backend tests cover registration, duplicate usernames, encrypted wallet persistence, sign-in, session rotation, logout, invalid credentials, scoped wallet unlock and throttling. Contract smoke fixtures are registered only when both NODE_ENV=test and DEMO_LOCAL=1.
 
-Chạy:
+## Local development
 
-```bash
-git clone --recurse-submodules https://github.com/phuck40clnq/DFund.git
-cd DFund
+Use Node.js 24, the pnpm version in `package.json`, and Foundry. On Windows, put `forge.exe` and `anvil.exe` on `PATH` or in `.tools/foundry/`. An optional `.tools/solc.exe` avoids a compiler download. Linux/macOS use the same paths without `.exe`.
+
+```sh
+git submodule update --init --recursive
 pnpm install
-pnpm check         # kiểm tra toàn bộ mã nguồn
-pnpm demo:reset    # đưa dữ liệu demo về trạng thái sạch
-pnpm demo          # mở http://127.0.0.1:5173
+pnpm check
+pnpm demo
 ```
 
-Kịch bản trình bày nằm ở [DEMO_SCRIPT.md](DEMO_SCRIPT.md). Nếu một cổng đang bận: `pnpm demo:stop`.
+Open http://127.0.0.1:5173. The launcher owns the services it starts and stops them on Ctrl+C. State is preserved in the local demo directory. New contract code creates a new V2 deployment; existing funds keep their original rules. No reset is required for this update.
 
-## Đường B: đưa lên internet miễn phí
+`pnpm demo:stop` stops demo services occupying the standard ports. `pnpm demo:reset` clears local data permanently. Run `pnpm test:ui` with `pnpm demo` already running to check the username/password UI. It creates one test account and does not reset data. Use UI_BASE for a different local address.
 
-Thực hiện B1–B5 theo thứ tự. Cần tài khoản tại nơi lưu PostgreSQL, [Privy](https://dashboard.privy.io) và [Render](https://render.com). Nếu dịch vụ yêu cầu thanh toán, kiểm tra lại gói đã chọn trước khi tiếp tục. Không gửi khóa riêng, chuỗi kết nối database hay mật khẩu qua chat.
+## Fund creation and activation
 
-### B1. Ví triển khai và ETH thử nghiệm
+Create fund saves an inactive draft and returns to Workspace (or its organization).
+The draft remains available in the Funds list without another approver or a wallet
+transaction. Open Set up later to invite approvers and save the approval rules.
+Activate fund deploys its contract only after setup is ready; before activation
+there is no fund contract address to receive contributions or execute payments.
+The server verifies the deployed contract against the saved setup before adding
+it to the active fund list. Existing draft and active fund data requires no reset.
 
-```bash
-pnpm --filter @dfund/backend create:deployer   # tạo ví mới trong .env.deployer ở thư mục gốc (Git bỏ qua)
+## Prepare public infrastructure
+
+Run `pnpm deploy:check` first. See [the deployment checkpoint](DEPLOYMENT_STATUS.md)
+for the actual missing prerequisites; a passing build is not a completed deployment.
+
+Provision persistent PostgreSQL, a server that can serve the API and web app, a Base Sepolia RPC endpoint. Choose provider plans after checking their current terms and quotas; no zero-cost or availability guarantee is assumed here.
+
+The existing `render.yaml` provides a same-origin web/API deployment. Keep the service root at the repository root. Set WEB_ORIGIN to match the actual public URL.
+
+## Deploy V2 contracts
+
+Create a deployer wallet with the existing helper:
+
+```sh
+pnpm --filter @dfund/backend create:deployer
 ```
 
-Lệnh in ra địa chỉ công khai của ví. Lấy Base Sepolia ETH thử nghiệm miễn phí từ một faucet trong [danh sách chính thức của Base](https://docs.base.org/base-chain/tools/network-faucets), gửi vào địa chỉ đó. ETH thử nghiệm không có giá trị tiền thật. Không bao giờ đưa khóa riêng vào Git hay gửi qua chat.
-Nếu `.env.deployer` đã tồn tại, lệnh sẽ từ chối ghi đè; dùng lại ví đó hoặc tự quản lý bản sao lưu an toàn trước khi tạo ví khác.
+It writes a local deployer environment file and prints its public address. Fund the deployer with Base Sepolia test ETH. Also prepare a dedicated sponsor wallet with test ETH.
 
-### B2. Triển khai contract
+Set `RELAYER_PRIVATE_KEY` in the deployment process environment or `apps/backend/.env` **before** deploying. The deployment script reads `apps/backend/.env` and `.env.deployer`; existing process environment values take priority. It validates keys and confirms the RPC network is Base Sepolia before deploying. The script sets the new `TreasuryTestUSD` issuer to the configured sponsor. If no sponsor is supplied, the deployer becomes the issuer, and the backend sponsor must later use that same wallet for top-ups.
 
-```bash
+```sh
 pnpm test:contracts
 pnpm --filter @dfund/backend deploy:testnet
 ```
 
-Lệnh in `factoryAddress` và lưu vào `deployments/base-sepolia.json`. Ghi lại để dùng ở B4.
+This deploys `TreasuryTestUSD` and `TreasuryFactory`, then saves their addresses in `deployments/base-sepolia.json`. The script refuses to overwrite an existing public deployment record. Manage an older deployment explicitly; existing funds cannot be upgraded in place.
 
-Tùy chọn: xác minh mã nguồn trên trình khám phá khối (Basescan) để ai cũng đọc được contract. Cần một API key miễn phí của Etherscan/Basescan và lệnh `forge verify-contract` (xem [tài liệu Foundry](https://book.getfoundry.sh/forge/deploying#verifying-a-pre-existing-contract)); tên tham số có thể đổi theo phiên bản nên hãy làm theo tài liệu hiện hành. Bỏ qua bước này không ảnh hưởng gì tới chức năng, vì trang `/audit` đã cho phép kiểm chứng độc lập.
+## Configure the application
 
-### B3. PostgreSQL miễn phí
+| Variable              | Where                                 | Purpose                                                                  |
+| --------------------- | ------------------------------------- | ------------------------------------------------------------------------ |
+| `DATABASE_URL`        | API                                   | Persistent PostgreSQL connection                                         |
+| `FACTORY_ADDRESS`     | API                                   | Newly deployed V2 treasury factory                                       |
+| `RPC_URL`             | API                                   | Base Sepolia RPC endpoint                                                |
+| `RELAYER_PRIVATE_KEY` | API and contract deployment           | Test-token issuer and signed-vote sponsor; needs test ETH                |
+| `SERVE_WEB=1`         | API                                   | Serve the built frontend on the API origin                               |
+| `WEB_ORIGIN`          | API                                   | Public web origin, if it cannot be inferred from the hosting environment |
+| `VITE_RPC_URL`        | Frontend build, optional              | Browser RPC endpoint                                                     |
+| `VITE_API_URL`        | Frontend build, separate hosting only | API origin; omit for same-origin hosting                                 |
 
-Tạo một project trên [Neon](https://neon.tech) hoặc [Supabase](https://supabase.com), lấy chuỗi kết nối (`postgres://…?sslmode=require`). Không cần chạy migration: backend tự tạo bảng khi khởi động.
+Do not set `DEMO_LOCAL` or `VITE_DEMO_LOCAL` in a public deployment. Keys and connection strings belong in server secrets, never in `VITE_` variables.
 
-### B4. Privy và Render
+The current backend initializes its schema on startup using additive statements. It does not yet provide a production migration/versioning system. Evidence files are stored in PostgreSQL, not external object storage; size and backup planning must account for them.
 
-1. Tạo app tại [Privy](https://dashboard.privy.io), bật đăng nhập Google và ví nhúng. Ghi lại **App ID** công khai.
-2. Trên Render, tạo **Blueprint** từ repo/nhánh chứa `render.yaml`. Blueprint tạo một web service `dfund`, build cả giao diện và backend từ thư mục gốc. Điền ba biến được hỏi: `DATABASE_URL` (B3), `FACTORY_ADDRESS` (B2), `VITE_PRIVY_APP_ID` (B4.1). `VITE_PRIVY_APP_ID` phải có trước lúc build. Không đặt `Root Directory` thành `apps/backend`.
-3. Sau khi Render cấp URL dạng `https://…onrender.com`, thêm URL này vào danh sách domain được phép của app Privy. Cấu hình URL chính xác theo dashboard Privy, gồm custom domain nếu dùng. `WEB_ORIGIN` không cần đặt với URL Render mặc định vì backend đọc `RENDER_EXTERNAL_URL`; nếu dùng custom domain, đặt `WEB_ORIGIN` bằng URL đó và triển khai lại.
-4. Mở URL Render. Giao diện và API dùng cùng một domain để phiên đăng nhập hoạt động trong trình duyệt. Nếu chỉnh `VITE_PRIVY_APP_ID`, cần build/deploy lại vì Vite nhúng giá trị này vào giao diện khi build.
+The issuer is immutable. If the configured sponsor does not match it, top-ups return a configuration error rather than pretending to succeed. Existing credited payment IDs remain idempotent even if the database save needs to be retried.
 
-Render gói Free có thể tạm dừng service khi không có truy cập; mở URL vài phút trước khi trình bày và chờ `/health` trả lời. Gói Free, chính sách ngủ và giá có thể thay đổi; xem [Render Free](https://render.com/docs/free) trước khi tạo dịch vụ.
+## Build and start
 
-### B5. Kiểm tra trước khi gửi link cho người khác
+```sh
+pnpm --filter @dfund/shared build
+pnpm --filter @dfund/backend build
+pnpm --filter @dfund/web build
+pnpm --filter @dfund/backend start:prod
+```
 
-1. Mở `<URL Render>/health`: cần nhận JSON với `status: "ok"`. Mở `<URL Render>/config`: cần thấy `chainId: 84532` và `factoryAddress` đúng B2. Mở `<URL Render>/` và tải lại trực tiếp một đường dẫn con, ví dụ `/audit/0x…`, để kiểm tra trang web không trả 404.
-2. Thử đăng nhập bằng **hai hoặc ba tài khoản Google khác nhau**, mỗi tài khoản có ví nhúng Privy. Cấp cho mỗi ví một ít Base Sepolia ETH từ [faucet của Base](https://docs.base.org/base-chain/tools/network-faucets) để trả gas; người dùng thử chức năng ghi blockchain cũng cần ETH thử nghiệm. Không gửi tài sản thật.
-3. Tạo quỹ với hai thành viên, chấp nhận lời mời, triển khai quỹ, mint TestUSD thử nghiệm, nạp tiền, tạo đề xuất, bỏ phiếu và thực thi. Đăng xuất/đăng nhập lại và tải lại trang để xác nhận dữ liệu còn. Thử từ trình duyệt khác hoặc cửa sổ riêng tư như người ngoài sẽ dùng.
-4. Mở `<URL Render>/audit/<địa chỉ quỹ>`: trang kiểm chứng công khai phải báo đạt các kiểm tra. Từ máy có Node, có thể đối chiếu bằng `pnpm verify:fund <địa chỉ quỹ> --rpc https://sepolia.base.org` (thêm `--from <số block>` nếu RPC công khai từ chối truy vấn lịch sử).
-5. Gửi URL Render và hướng dẫn cấp ETH thử nghiệm cho người thử. Trước buổi demo, mở URL để service khởi động, kiểm tra `/health`, đăng nhập và thử một giao dịch nhỏ.
+Set `NODE_ENV=production`, `HOST=0.0.0.0` and `SERVE_WEB=1` in the hosting environment. TLS is provided by the host or reverse proxy. Keep frontend and API on one origin unless separate hosting is required.
 
-**Trạng thái hiện tại:** chưa có dịch vụ, App ID hay contract Base Sepolia được tạo trong phiên làm việc này, nên chưa thể xác nhận B5 trên môi trường thật. Bản cục bộ đã qua kiểm thử tự động.
+## Verify the actual deployment
 
-## Khi môi trường công khai gặp sự cố
+After hosting, run the read-only HTTP check:
 
-Kiểm tra `/health` trước để phân biệt service đang ngủ, lỗi database và lỗi giao diện. Nếu `/health` ổn nhưng đăng nhập lỗi, kiểm tra domain Privy và `VITE_PRIVY_APP_ID`. Nếu đọc được quỹ nhưng không gửi giao dịch, kiểm tra mạng Base Sepolia và ETH thử nghiệm trong ví đang đăng nhập. Giữ bản cục bộ (đường A) làm bản dự phòng cho buổi trình bày.
+```sh
+pnpm deploy:verify https://your-app.onrender.com
+# Without a local deployment record, supply the expected factory explicitly:
+pnpm deploy:verify https://your-app.onrender.com 0xYOUR_FACTORY_ADDRESS
+```
+
+This uses only GET requests. It checks database/API health, Base Sepolia and the
+expected factory in `/config`, whether the sponsor is enabled, the compiled
+frontend entry asset and the SPA fallback for an audit deep link. It does not
+register users, submit transactions or verify issuer matching on-chain. HTTPS
+is required. The initial request allows 90 seconds for a sleeping host to start.
+If the pnpm launcher is unavailable, run from the repository root:
+
+```sh
+node apps/backend/node_modules/tsx/dist/cli.mjs apps/backend/scripts/verify-public.ts https://your-app.onrender.com
+```
+
+Before inviting a pilot organization:
+
+1. Check `/health` and `/config`. Confirm chain ID `84532` and the expected V2 factory.
+2. Sign in from separate browsers using distinct registered accounts. Reload deep links and confirm sessions and data persist.
+3. Create an organization. Invite a member who is not a fund approver, then create a fund with at least two approvers.
+4. Try successful, declined and pending test payments. Retry the same successful payment and confirm it credits only once. Confirm a member can donate without gaining voting rights.
+5. Submit a funding request. Request a revision, mark it ready, create its on-chain proposal, approve it and execute according to the chosen policy. Verify recipient and amount on-chain.
+6. Confirm an unauthorized account cannot read private requests, review them, or submit another user's outcome. Confirm the requester can report an outcome only after execution.
+7. Open `/audit/<fund address>` without signing in. Reconcile CSV activity, on-chain balance, donor records and votes. Direct token transfers may make the balance differ from recorded contribution activity; the verifier reports this distinction.
+8. Rehearse restart, database backup/restore and event replay. Test failed RPC requests and an empty sponsor gas balance before calling the deployment ready.
+
+This implementation has local contract, API workflow and UI layout coverage. A full end-to-end run against the public deployment remains required. A fixed demo card never connects to a card network, collects real card details or moves real money.

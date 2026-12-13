@@ -5,6 +5,8 @@ export type ConfirmRequest = {
   message?: string;
   confirmLabel?: string;
   tone?: "primary" | "danger";
+  /** A sentence the user must tick before the confirm button works (05-app.md §5.5). */
+  acknowledge?: string;
 };
 type Pending = ConfirmRequest & { resolve: (ok: boolean) => void };
 

@@ -1,6 +1,6 @@
 # DFund — mục lục tài liệu prototype
 
-> **Lưu trữ.** Thư mục này mô tả **prototype**, tức mã nguồn hiện có trên nhánh `dev/long` (contract, backend, web, chế độ demo Anvil). Luật và lộ trình dẫn tới sản phẩm nằm ở [bộ thiết kế](../README.md). Khi hai bên khác nhau, bộ thiết kế là hướng đi; thư mục này chỉ đúng với mã prototype. Thư mục được giữ cho tới khi mã xây theo bộ thiết kế thay thế hoàn toàn prototype.
+> **Lưu trữ.** Thư mục này mô tả **prototype**, tức mã nguồn trên nhánh `dev/long` (contract, backend, web, chế độ demo Anvil). Từ ngày 13/12/2026, mã trên `main` là mã gộp từ `demo`, làm theo [plan-1112](../plan-1112/README.md), không còn là prototype. Luật và lộ trình dẫn tới sản phẩm nằm ở [bộ thiết kế](../README.md). Khi hai bên khác nhau, bộ thiết kế là hướng đi; thư mục này chỉ đúng với mã prototype. Thư mục được giữ cho tới khi mã xây theo bộ thiết kế thay thế hoàn toàn prototype.
 
 Đây là bản đồ của prototype. Mỗi mục dẫn tới đúng file chứa nội dung chi tiết, nên không phải đọc một file dài. Tổng quan ngắn và cách chạy nhanh nằm ở [README gốc](../../README.md).
 
@@ -11,6 +11,8 @@
 | Bạn muốn…                                     | Đọc                                                                                       |
 | --------------------------------------------- | ----------------------------------------------------------------------------------------- |
 | Hiểu dự án trong 5 phút                       | [README gốc](../../README.md)                                                                |
+| Hiểu phần mềm, các tính năng & cách sử dụng   | [USER_GUIDE.md](USER_GUIDE.md)                                                            |
+| Hiểu kiến trúc & mô tả chi tiết toàn bộ code  | [CODEBASE.md](CODEBASE.md)                                                                |
 | Biết vì sao quỹ đồng ý và duyệt chi như vậy   | [GOVERNANCE_DESIGN.md](GOVERNANCE_DESIGN.md)                                              |
 | Chạy demo và trình bày với thầy               | [DEMO_SCRIPT.md](DEMO_SCRIPT.md), mục "Chạy nhanh" bên dưới                               |
 | Biết hệ thống an toàn tới đâu, giới hạn ở đâu | [THREAT_MODEL.md](THREAT_MODEL.md), [SECURITY_REVIEW.md](../../contracts/SECURITY_REVIEW.md) |
@@ -44,6 +46,19 @@
 | -------------------------------- | ------------------------------------------------------------------------------ |
 | [DEMO_SCRIPT.md](DEMO_SCRIPT.md) | Kịch bản trình bày theo từng phút và câu hỏi thường gặp                        |
 | [FREE_DEPLOY.md](FREE_DEPLOY.md) | Chạy cục bộ, triển khai Base Sepolia + Render + Neon + Privy bằng gói miễn phí |
+
+### Tài liệu thêm từ nhánh `demo` (gộp vào `main` ngày 13/12/2026)
+
+Các file dưới đây được viết trên nhánh `demo` và nằm ở `docs/` của nhánh đó. Khi gộp vào `main`, chúng được chuyển vào thư mục này để `docs/` chỉ còn bộ thiết kế. Chúng mô tả code `demo` trước két `SharedFund`; kế hoạch và luật hiện hành tới 15/12/2026 nằm ở [docs/plan-1112/](../plan-1112/README.md).
+
+| File | Nội dung |
+| --- | --- |
+| [USER_GUIDE.md](USER_GUIDE.md) | Hướng dẫn dùng phần mềm |
+| [CODEBASE.md](CODEBASE.md) | Mô tả mã nguồn nhánh `demo` |
+| [DFUND_V2_PROPOSAL.md](DFUND_V2_PROPOSAL.md) | Phạm vi và trạng thái bản V2 (`CommunityTreasury`) |
+| [DEPLOYMENT_STATUS.md](DEPLOYMENT_STATUS.md) | Trạng thái triển khai và kết quả chạy thử tới 17/11/2026 |
+| [SHARE_WITH_VSCODE.md](SHARE_WITH_VSCODE.md) | Chia sẻ demo qua cổng chuyển tiếp của VS Code (`pnpm demo:share`) |
+| [AUTONOMOUS_QUEUE.md](AUTONOMOUS_QUEUE.md) | Hàng đợi việc của các session tự động trên `demo` |
 
 ## Chạy nhanh
 

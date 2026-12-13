@@ -1,0 +1,939 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Chỗ nối: két SharedFund và ví A2 — DFund tới 15/12</title>
+    <style>
+      :root {
+        --bg: #f6f6f2;
+        --card: #ffffff;
+        --ink: #1d2430;
+        --muted: #5b6470;
+        --line: #e1e1d9;
+        --soft: #f0f0ea;
+        --teal: #0f766e;
+        --teal-bg: #e6f4f1;
+        --teal-line: #a8dcd1;
+        --blue: #1f4fd1;
+        --blue-bg: #ebf1ff;
+        --blue-line: #bccdfb;
+        --amber: #9a4f06;
+        --amber-bg: #fff2df;
+        --amber-line: #f3cf9c;
+        --violet: #6a2fcc;
+        --violet-bg: #f2edff;
+        --gray: #475569;
+        --gray-bg: #edf0f4;
+        --warn: #a3261b;
+        --warn-bg: #fdf0ee;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html {
+        -webkit-text-size-adjust: 100%;
+        scroll-behavior: smooth;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font:
+          17px/1.65 -apple-system,
+          BlinkMacSystemFont,
+          "Segoe UI",
+          Roboto,
+          "Helvetica Neue",
+          Arial,
+          "Noto Sans",
+          sans-serif;
+      }
+      .wrap {
+        max-width: 960px;
+        margin: 0 auto;
+        padding: 0 18px;
+      }
+      code {
+        font:
+          0.86em/1.4 ui-monospace,
+          SFMono-Regular,
+          Menlo,
+          Consolas,
+          monospace;
+        background: var(--soft);
+        padding: 1px 5px;
+        border-radius: 5px;
+        word-break: break-word;
+      }
+      a {
+        color: var(--blue);
+      }
+      p {
+        margin: 10px 0;
+      }
+      ul,
+      ol {
+        padding-left: 22px;
+        margin: 8px 0;
+      }
+      li {
+        margin: 5px 0;
+      }
+      .top {
+        background: #fff;
+        border-bottom: 1px solid var(--line);
+      }
+      .top .wrap {
+        padding-top: 22px;
+        padding-bottom: 16px;
+      }
+      .top h1 {
+        font-size: 1.75rem;
+        line-height: 1.25;
+        margin: 0 0 8px;
+      }
+      .lead {
+        margin: 0 0 12px;
+        color: #333b46;
+      }
+      .meta {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+        gap: 6px 14px;
+        margin: 0;
+        font-size: 0.88rem;
+        color: var(--muted);
+      }
+      .meta div {
+        display: flex;
+        flex-direction: column;
+      }
+      .meta dt {
+        font-weight: 700;
+        color: var(--ink);
+        font-size: 0.78rem;
+        text-transform: uppercase;
+        letter-spacing: 0.03em;
+      }
+      .meta dd {
+        margin: 0;
+      }
+      nav.tabs {
+        position: sticky;
+        top: 0;
+        z-index: 20;
+        background: rgba(246, 246, 242, 0.97);
+        border-bottom: 1px solid var(--line);
+      }
+      nav.tabs .wrap {
+        display: flex;
+        gap: 6px;
+        overflow-x: auto;
+        padding: 10px 18px;
+      }
+      nav.tabs a {
+        flex: 0 0 auto;
+        border: 1px solid var(--line);
+        background: #fff;
+        color: var(--ink);
+        border-radius: 999px;
+        padding: 6px 14px;
+        font-size: 15px;
+        text-decoration: none;
+        white-space: nowrap;
+      }
+      nav.tabs a:hover {
+        border-color: #b9b9ae;
+      }
+      nav.tabs a.home {
+        background: var(--ink);
+        color: #fff;
+        border-color: var(--ink);
+      }
+      main {
+        padding: 22px 0 30px;
+      }
+      section {
+        scroll-margin-top: 70px;
+        margin-bottom: 34px;
+      }
+      h2 {
+        font-size: 1.55rem;
+        line-height: 1.3;
+        margin: 4px 0 10px;
+      }
+      h3 {
+        font-size: 1.15rem;
+        line-height: 1.35;
+        margin: 26px 0 8px;
+      }
+      .src {
+        font-size: 0.88rem;
+        color: var(--muted);
+        background: #fff;
+        border: 1px dashed var(--line);
+        border-radius: 10px;
+        padding: 8px 12px;
+      }
+      .card {
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        padding: 14px 18px;
+        margin: 14px 0;
+      }
+      .note {
+        background: var(--soft);
+        border-radius: 12px;
+        padding: 10px 14px;
+        margin: 14px 0;
+        font-size: 0.95rem;
+      }
+      .honest {
+        background: var(--warn-bg);
+        border-left: 4px solid var(--warn);
+        border-radius: 0 12px 12px 0;
+        padding: 10px 14px;
+        margin: 14px 0;
+      }
+      .decided {
+        display: inline-block;
+        font-size: 0.78em;
+        font-weight: 700;
+        border-radius: 6px;
+        padding: 0 6px;
+        color: var(--teal);
+        background: var(--teal-bg);
+        white-space: nowrap;
+      }
+      .wait {
+        display: inline-block;
+        font-size: 0.78em;
+        font-weight: 700;
+        border-radius: 6px;
+        padding: 0 6px;
+        color: var(--amber);
+        background: var(--amber-bg);
+        white-space: nowrap;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        background: #fff;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        overflow: hidden;
+        font-size: 0.93rem;
+        margin: 12px 0;
+      }
+      th,
+      td {
+        text-align: left;
+        vertical-align: top;
+        padding: 7px 10px;
+        border-bottom: 1px solid var(--line);
+      }
+      th {
+        background: var(--soft);
+        font-size: 0.85rem;
+      }
+      tr:last-child td {
+        border-bottom: 0;
+      }
+      td.num,
+      th.num {
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+      }
+      .scroll {
+        overflow-x: auto;
+      }
+
+      /* Vòng đời đề xuất */
+      .flow {
+        display: grid;
+        grid-template-columns: 1fr 28px 1fr 28px 1fr 28px 1fr;
+        align-items: stretch;
+        gap: 0;
+        margin: 16px 0 6px;
+      }
+      .st {
+        border: 2px solid;
+        border-radius: 14px;
+        padding: 10px 12px;
+        background: #fff;
+      }
+      .st b {
+        display: block;
+        font-size: 1.02rem;
+      }
+      .st small {
+        color: var(--muted);
+        font-size: 0.8rem;
+      }
+      .st.active {
+        border-color: var(--blue-line);
+        background: var(--blue-bg);
+      }
+      .st.lock {
+        border-color: var(--amber-line);
+        background: var(--amber-bg);
+      }
+      .st.ready {
+        border-color: var(--teal-line);
+        background: var(--teal-bg);
+      }
+      .st.done {
+        border-color: var(--teal);
+        background: #fff;
+      }
+      .arrow {
+        display: grid;
+        place-items: center;
+        color: #8a8a80;
+        font-size: 1.3rem;
+      }
+      .why {
+        font-size: 0.8rem;
+        color: var(--muted);
+        text-align: center;
+        line-height: 1.3;
+      }
+      .exits {
+        display: grid;
+        grid-template-columns: 1fr 28px 1fr 28px 1fr 28px 1fr;
+        margin-top: 8px;
+      }
+      .exits ul {
+        list-style: none;
+        padding: 0;
+        margin: 0;
+      }
+      .exits li {
+        font-size: 0.84rem;
+        background: var(--gray-bg);
+        color: var(--gray);
+        border-radius: 8px;
+        padding: 4px 8px;
+        margin: 0 0 5px;
+        line-height: 1.35;
+      }
+      .exits li b {
+        color: var(--ink);
+      }
+      @media (max-width: 760px) {
+        .flow,
+        .exits {
+          grid-template-columns: 1fr;
+        }
+        .flow .arrow {
+          transform: rotate(90deg);
+          height: 26px;
+        }
+        .exits > div:empty {
+          display: none;
+        }
+      }
+
+      /* Hai ngăn */
+      .bars {
+        display: grid;
+        gap: 10px;
+        margin: 14px 0;
+      }
+      .barrow {
+        display: grid;
+        grid-template-columns: 210px 1fr;
+        gap: 12px;
+        align-items: center;
+      }
+      .barrow .lbl {
+        font-size: 0.9rem;
+      }
+      .barrow .lbl small {
+        display: block;
+        color: var(--muted);
+      }
+      .bar {
+        display: flex;
+        height: 30px;
+        border-radius: 8px;
+        overflow: hidden;
+        background: var(--soft);
+      }
+      .bar span {
+        display: grid;
+        place-items: center;
+        font-size: 0.8rem;
+        font-weight: 700;
+        white-space: nowrap;
+        overflow: hidden;
+      }
+      .bar .mc {
+        background: var(--teal);
+        color: #fff;
+      }
+      .bar .cp {
+        background: var(--amber-line);
+        color: #5a2e00;
+      }
+      .legend {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px 18px;
+        font-size: 0.9rem;
+      }
+      .sw {
+        display: inline-block;
+        width: 14px;
+        height: 14px;
+        border-radius: 4px;
+        vertical-align: -2px;
+        margin-right: 6px;
+      }
+      @media (max-width: 640px) {
+        .barrow {
+          grid-template-columns: 1fr;
+          gap: 4px;
+        }
+      }
+
+      /* So sánh 55 và 10 */
+      .vs {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 12px;
+        margin: 14px 0;
+      }
+      .vs .card {
+        margin: 0;
+      }
+      .vs .big {
+        font-size: 2.2rem;
+        font-weight: 800;
+        line-height: 1.1;
+      }
+      .vs .old {
+        border-color: #f1c4bd;
+        background: var(--warn-bg);
+      }
+      .vs .old .big {
+        color: var(--warn);
+      }
+      .vs .new {
+        border-color: var(--teal-line);
+        background: var(--teal-bg);
+      }
+      .vs .new .big {
+        color: var(--teal);
+      }
+      @media (max-width: 640px) {
+        .vs {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      /* Ví trước và sau A2 */
+      .two {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 12px;
+        margin: 14px 0;
+      }
+      .two .card {
+        margin: 0;
+      }
+      .two h4 {
+        margin: 0 0 8px;
+        font-size: 1.02rem;
+      }
+      .lane {
+        border-radius: 10px;
+        padding: 8px 10px;
+        margin: 6px 0;
+        font-size: 0.9rem;
+        line-height: 1.45;
+      }
+      .lane b {
+        display: block;
+        font-size: 0.78rem;
+        text-transform: uppercase;
+        letter-spacing: 0.03em;
+      }
+      .lane.br {
+        background: var(--violet-bg);
+      }
+      .lane.sv {
+        background: var(--amber-bg);
+      }
+      .lane.db {
+        background: var(--gray-bg);
+      }
+      .down {
+        text-align: center;
+        color: #8a8a80;
+        font-size: 0.82rem;
+        line-height: 1.2;
+      }
+      .bad {
+        color: var(--warn);
+        font-weight: 700;
+      }
+      .good {
+        color: var(--teal);
+        font-weight: 700;
+      }
+      @media (max-width: 720px) {
+        .two {
+          grid-template-columns: 1fr;
+        }
+      }
+      footer {
+        border-top: 1px solid var(--line);
+        color: var(--muted);
+        font-size: 0.88rem;
+        padding: 16px 0 30px;
+      }
+    </style>
+  </head>
+  <body>
+    <header class="top">
+      <div class="wrap">
+        <h1>Chỗ nối: két <code>SharedFund</code> và ví A2</h1>
+        <p class="lead">
+          Trang minh họa cho <a href="03-contract.md">03 Két</a> và
+          <a href="04-wallet-auth.md">04 Ví</a>. Mọi con số chép từ Markdown. Markdown là nguồn sự
+          thật: trang này lệch chỗ nào thì Markdown đúng.
+        </p>
+        <dl class="meta">
+          <div>
+            <dt>Trạng thái</dt>
+            <dd>O1–O16 ĐÃ CHỐT ngày 8/12/2026</dd>
+          </div>
+          <div>
+            <dt>Điểm đã chốt liên quan</dt>
+            <dd>O2, O6, O7, O8, O15 (két); O9 (ví)</dd>
+          </div>
+          <div>
+            <dt>Đơn vị trong ví dụ</dt>
+            <dd>1 tUSD = 1 đơn vị, cho dễ đọc</dd>
+          </div>
+        </dl>
+      </div>
+    </header>
+
+    <nav class="tabs" aria-label="Các phần">
+      <div class="wrap">
+        <a class="home" href="index.html">← Trang đầu</a>
+        <a href="#vong-doi">1. Vòng đời đề xuất</a>
+        <a href="#hai-ngan">2. Hai ngăn</a>
+        <a href="#don-vi">3. Đơn vị sở hữu</a>
+        <a href="#vi">4. Ví trước và sau A2</a>
+      </div>
+    </nav>
+
+    <main class="wrap">
+      <!-- 1 -->
+      <section id="vong-doi">
+        <h2>1. Vòng đời một đề xuất</h2>
+        <p class="src">
+          Nguồn: <a href="03-contract.md">03</a> §4 (máy trạng thái), §4.3 (mốc thời gian);
+          <a href="02-rules.md">02</a> R-35…R-44, §10.4.
+        </p>
+
+        <div
+          class="flow"
+          role="img"
+          aria-label="Đang bỏ phiếu, rồi Đang chờ, rồi Sẵn sàng thực thi, rồi Đã thực thi"
+        >
+          <div class="st active">
+            <b>Đang bỏ phiếu</b><small><code>Active</code> · mã 0</small>
+          </div>
+          <div class="arrow">→</div>
+          <div class="st lock">
+            <b>Đang chờ</b><small><code>Timelocked</code> · mã 3</small>
+          </div>
+          <div class="arrow">→</div>
+          <div class="st ready">
+            <b>Sẵn sàng thực thi</b><small><code>Executable</code> · mã 4</small>
+          </div>
+          <div class="arrow">→</div>
+          <div class="st done">
+            <b>Đã thực thi</b><small><code>Executed</code> · mã 5</small>
+          </div>
+        </div>
+        <div class="exits" aria-hidden="false">
+          <div class="why">phiếu đồng ý làm đủ số cần<br />→ bắt đầu chờ ngay</div>
+          <div></div>
+          <div class="why">hết thời gian chờ<br /><code>t ≥ executableAt</code></div>
+          <div></div>
+          <div class="why">bất kỳ ai gọi <code>execute</code> <span class="decided">O7</span></div>
+          <div></div>
+          <div></div>
+        </div>
+        <div class="exits">
+          <ul>
+            <li><b>Bị bác</b>: <code>N − phiếu từ chối &lt; số cần</code></li>
+            <li><b>Hết hạn bỏ phiếu</b>: <code>t ≥ deadline</code></li>
+            <li><b>Đã hủy</b>: người đề xuất hủy</li>
+            <li><b>Bị phủ quyết</b>: chỉ chủ ví cũ, trong đề xuất thay ví</li>
+            <li><b>Bị thay thế</b>: <code>epoch</code> tăng</li>
+          </ul>
+          <div></div>
+          <ul>
+            <li>
+              <b>Bị phủ quyết</b>: đủ <code>min(vetoThreshold, N)</code> phủ quyết, hoặc chủ ví cũ
+            </li>
+            <li><b>Đã hủy</b>: người đề xuất hủy</li>
+            <li><b>Bị thay thế</b>: <code>epoch</code> tăng</li>
+          </ul>
+          <div></div>
+          <ul>
+            <li><b>Quá hạn thực thi</b>: <code>t ≥ executionDeadline</code></li>
+            <li><b>Đã hủy</b>: người đề xuất hủy</li>
+            <li><b>Bị thay thế</b>: <code>epoch</code> tăng</li>
+          </ul>
+          <div></div>
+          <div></div>
+        </div>
+        <p class="note">
+          Ô xám là trạng thái kết thúc. "Hết hạn bỏ phiếu" và "Quá hạn thực thi" là cùng một mã
+          <code>Expired</code> (2); giao diện phân biệt bằng <code>approvedAt</code>.
+          <code>epoch</code> tăng khi thực thi thêm, loại, thay ví, đổi ngưỡng, đổi chính sách, giải
+          thể, và khi một thành viên rời quỹ <span class="decided">ĐÃ CHỐT O8</span>.
+        </p>
+
+        <h3>Mốc thời gian, quỹ demo chờ 120 giây</h3>
+        <svg
+          viewBox="0 0 900 170"
+          width="100%"
+          role="img"
+          aria-label="Dòng thời gian từ phiếu quyết định tới hết hạn thực thi"
+        >
+          <line x1="40" y1="80" x2="870" y2="80" stroke="#c9c9bf" stroke-width="2" />
+          <rect x="60" y="66" width="270" height="28" rx="6" fill="#fff2df" stroke="#f3cf9c" />
+          <text x="195" y="85" text-anchor="middle" font-size="14" fill="#9a4f06" font-weight="700">
+            Đang chờ: phủ quyết, rời quỹ được
+          </text>
+          <rect x="330" y="66" width="480" height="28" rx="6" fill="#e6f4f1" stroke="#a8dcd1" />
+          <text x="570" y="85" text-anchor="middle" font-size="14" fill="#0f766e" font-weight="700">
+            Sẵn sàng thực thi: 7 ngày (604.800 giây)
+          </text>
+          <rect x="810" y="66" width="60" height="28" rx="6" fill="#edf0f4" stroke="#cfd6df" />
+          <text x="840" y="85" text-anchor="middle" font-size="13" fill="#475569">Quá hạn</text>
+          <g font-size="13" fill="#1d2430">
+            <line x1="60" y1="50" x2="60" y2="110" stroke="#1d2430" />
+            <text x="60" y="40" text-anchor="middle" font-weight="700">t = 1.000</text>
+            <text x="60" y="128" text-anchor="middle">phiếu thứ M</text>
+            <line x1="330" y1="50" x2="330" y2="110" stroke="#1d2430" />
+            <text x="330" y="40" text-anchor="middle" font-weight="700">t = 1.120</text>
+            <text x="330" y="128" text-anchor="middle">
+              <tspan font-family="ui-monospace,Menlo,monospace">executableAt</tspan>
+            </text>
+            <text x="300" y="148" text-anchor="end" fill="#5b6470">1.119: lần cuối phủ quyết</text>
+            <line x1="810" y1="50" x2="810" y2="110" stroke="#1d2430" />
+            <text x="810" y="40" text-anchor="middle" font-weight="700">t = 605.920</text>
+            <text x="810" y="128" text-anchor="middle">
+              <tspan font-family="ui-monospace,Menlo,monospace">executionDeadline</tspan>
+            </text>
+            <text x="790" y="148" text-anchor="end" fill="#5b6470">605.919: lần cuối thực thi</text>
+          </g>
+        </svg>
+        <p class="note">
+          Hình không theo tỷ lệ. Thời gian chờ là 60 giây tới 14 ngày, không có lựa chọn "không chờ"
+          <span class="decided">ĐÃ CHỐT O6</span>. Mức gợi ý: Đơn giản 3.600 giây, Cân bằng 86.400
+          giây, Chặt 259.200 giây; quỹ demo 120 giây (<a href="03-contract.md">03</a> §2.3). Số
+          phiếu cần được chốt lúc tạo đề xuất, không đổi khi số dư đổi (R-33).
+        </p>
+      </section>
+
+      <!-- 2 -->
+      <section id="hai-ngan">
+        <h2>2. Hai ngăn: tiền góp và tiền ủng hộ</h2>
+        <p class="src">
+          Nguồn: <a href="02-rules.md">02</a> §10.1 (R-23, R-24). Đây cũng là số của quỹ QD1 trong
+          <a href="08-demo.md">08 Demo</a>, cảnh 4.
+        </p>
+        <p>
+          Quỹ Nhóm bạn 3 người. <strong>Ngăn vốn</strong> (<code>MC</code>) là tiền góp: mỗi người
+          có phần rút trên ngăn này. <strong>Ngăn chung</strong> (<code>CP</code>) là tiền ủng hộ:
+          không ai mang đi khi rời quỹ.
+        </p>
+        <div class="legend">
+          <span><i class="sw" style="background: var(--teal)"></i>Ngăn vốn <code>MC</code></span>
+          <span
+            ><i class="sw" style="background: var(--amber-line)"></i>Ngăn chung
+            <code>CP</code></span
+          >
+        </div>
+        <div class="bars">
+          <div class="barrow">
+            <div class="lbl">
+              A góp 400, B 400, C 200<small>Phần rút A / B / C: 400 / 400 / 200</small>
+            </div>
+            <div class="bar" aria-label="Ngăn vốn 1.000, ngăn chung 0">
+              <span class="mc" style="width: 66.67%">MC 1.000</span>
+            </div>
+          </div>
+          <div class="barrow">
+            <div class="lbl">
+              Một người ngoài ủng hộ 500<small>Phần rút không đổi: 400 / 400 / 200</small>
+            </div>
+            <div class="bar" aria-label="Ngăn vốn 1.000, ngăn chung 500">
+              <span class="mc" style="width: 66.67%">MC 1.000</span
+              ><span class="cp" style="width: 33.33%">CP 500</span>
+            </div>
+          </div>
+        </div>
+        <p>
+          <strong>Chi 900: ngăn chung trước</strong> (<span class="decided">ĐÃ CHỐT O15</span>,
+          <a href="02-rules.md">02</a> R-23). Khoản chi trừ tiền ủng hộ trước. Ngăn vốn chỉ gánh
+          phần còn lại: <code>mp = y − CP</code> khi <code>y &gt; CP</code>, ngược lại
+          <code>mp = 0</code>.
+        </p>
+        <div class="bars">
+          <div class="barrow">
+            <div class="lbl">
+              Chi 900<small
+                >Ngăn chung gánh hết 500; ngăn vốn gánh 900 − 500 = 400. Phần rút: 240 / 240 /
+                120</small
+              >
+            </div>
+            <div class="bar" aria-label="Ngăn vốn 600, ngăn chung 0">
+              <span class="mc" style="width: 40%">MC 600</span>
+            </div>
+          </div>
+          <div class="barrow">
+            <div class="lbl">C rời quỹ, nhận 120<small>Phần rút A / B: 240 / 240</small></div>
+            <div class="bar" aria-label="Ngăn vốn 480, ngăn chung 0">
+              <span class="mc" style="width: 32%">MC 480</span>
+            </div>
+          </div>
+        </div>
+        <p class="note">
+          Trong ngăn vốn mỗi người mất cùng một tỷ lệ phần của mình: 40%. Tiền ủng hộ được tiêu
+          trước. Nếu chia đều khoản chi (không có ủng hộ): chi 900 thì mỗi người gánh 300, mà C chỉ
+          góp 200, nên C âm 100; két không đòi nợ được. Chiều dài thanh tính theo số dư lớn nhất là
+          1.500. Đây là chỗ khác <code>main</code>: BR-23 trên <code>main</code> trừ theo tỷ lệ hai
+          ngăn (<a href="06-gap.md">06</a> GAP-28). Ví dụ khác: <a href="02-rules.md">02</a> §10.6.
+        </p>
+      </section>
+
+      <!-- 3 -->
+      <section id="don-vi">
+        <h2>3. Đơn vị sở hữu: vì sao B nhận 10, không phải 55</h2>
+        <p class="src">
+          Nguồn: <a href="03-contract.md">03</a> §5.2, ví dụ V1; lỗi két cũ:
+          <a href="06-gap.md">06</a> F4.
+        </p>
+        <p>
+          Khi góp, mỗi người nhận <strong>đơn vị sở hữu</strong>. Phần rút của một người bằng phần
+          đơn vị của họ nhân ngăn vốn: <code>p = ⌊k × MC / S⌋</code>. Người góp sau nhận đơn vị theo
+          giá lúc góp: <code>s = ⌊x × S / MC⌋</code>; người góp đầu tiên nhận <code>x × 10⁶</code>.
+        </p>
+        <div class="scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Bước</th>
+                <th class="num">Số dư</th>
+                <th class="num">MC</th>
+                <th class="num">k(A)</th>
+                <th class="num">k(B)</th>
+                <th class="num">k(C)</th>
+                <th class="num">S</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>A, B, C mỗi người góp 100</td>
+                <td class="num">300</td>
+                <td class="num">300</td>
+                <td class="num">100·10⁶</td>
+                <td class="num">100·10⁶</td>
+                <td class="num">100·10⁶</td>
+                <td class="num">300·10⁶</td>
+              </tr>
+              <tr>
+                <td>Chi 270: <code>mp = 270 − CP = 270 − 0 = 270</code></td>
+                <td class="num">30</td>
+                <td class="num">30</td>
+                <td class="num">100·10⁶</td>
+                <td class="num">100·10⁶</td>
+                <td class="num">100·10⁶</td>
+                <td class="num">300·10⁶</td>
+              </tr>
+              <tr>
+                <td>A góp 300: <code>s = ⌊300·300·10⁶/30⌋ = 3000·10⁶</code></td>
+                <td class="num">330</td>
+                <td class="num">330</td>
+                <td class="num">3100·10⁶</td>
+                <td class="num">100·10⁶</td>
+                <td class="num">100·10⁶</td>
+                <td class="num">3300·10⁶</td>
+              </tr>
+              <tr>
+                <td>B rời: <code>p = ⌊100·10⁶·330/3300·10⁶⌋ = 10</code></td>
+                <td class="num">320</td>
+                <td class="num">320</td>
+                <td class="num">3100·10⁶</td>
+                <td class="num">0</td>
+                <td class="num">100·10⁶</td>
+                <td class="num">3200·10⁶</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="vs">
+          <div class="card old">
+            <div class="big">55</div>
+            <p>
+              <strong>Két cũ</strong> chia theo tổng tiền từng góp:
+              <code>330 × 100 / 600 = 55</code>. B lấy cả một phần trong 300 mà A vừa góp.
+            </p>
+          </div>
+          <div class="card new">
+            <div class="big">10</div>
+            <p>
+              <strong>Két mới</strong> chia theo đơn vị sở hữu. Sau khoản chi 270, ngăn vốn còn 30,
+              mỗi người 10. 300 A góp sau là của A.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4 -->
+      <section id="vi">
+        <h2>4. Ví trước và sau A2: ai thấy gì</h2>
+        <p class="src">
+          Nguồn: <a href="04-wallet-auth.md">04</a> §2.1 (sơ đồ dẫn khóa), §9 (ai thấy gì), §12
+          (giới hạn). Phương án ví: <span class="decided">ĐÃ CHỐT O9</span>.
+        </p>
+        <div class="two">
+          <div class="card">
+            <h4>Hôm nay</h4>
+            <div class="lane br">
+              <b>Trình duyệt</b>Gửi <span class="bad">mật khẩu</span> lên máy chủ. Nhận chìa từ máy
+              chủ, giữ trong bộ nhớ tab.
+            </div>
+            <div class="down">↓ mật khẩu</div>
+            <div class="lane sv">
+              <b>Máy chủ</b>Chạy scrypt. <span class="bad">Tạo chìa</span>, mở hộp chìa,
+              <span class="bad">trả chìa</span> về trình duyệt.
+            </div>
+            <div class="down">↓</div>
+            <div class="lane db">
+              <b>CSDL</b>Hộp chìa, salt, <span class="bad"><code>authKey</code> thô</span>.
+            </div>
+          </div>
+          <div class="card">
+            <h4>Sau A2</h4>
+            <div class="lane br">
+              <b>Trình duyệt</b>mật khẩu + salt → scrypt (<code>N=32768, r=8, p=3</code>) → 64
+              byte.<br /><code>authKey</code> = byte 0–31: gửi máy chủ.<br /><code>encKey</code> =
+              byte 32–63: <span class="good">không bao giờ rời trình duyệt</span>, dùng mở hộp chìa
+              (AES-256-GCM). Chìa tự tạo hoặc tự mở tại đây.
+            </div>
+            <div class="down">↓ chỉ <code>authKey</code></div>
+            <div class="lane sv">
+              <b>Máy chủ</b>Tính SHA-256(<code>authKey</code>) rồi so.
+              <span class="good">Không thấy mật khẩu, <code>encKey</code> hay chìa.</span>
+            </div>
+            <div class="down">↓</div>
+            <div class="lane db"><b>CSDL</b>Hộp chìa, salt, SHA-256(<code>authKey</code>).</div>
+          </div>
+        </div>
+
+        <h3>Bảng ai thấy gì (hôm nay → sau A2)</h3>
+        <div class="scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Thứ</th>
+                <th>Trình duyệt</th>
+                <th>Máy chủ (lúc chạy)</th>
+                <th>CSDL</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Mật khẩu</td>
+                <td>Có (người dùng gõ) → Có (tạm)</td>
+                <td><span class="bad">Có, tạm</span> → <span class="good">Không</span></td>
+                <td>Không → Không</td>
+              </tr>
+              <tr>
+                <td><code>authKey</code></td>
+                <td>Không → Có (tạm)</td>
+                <td>Có, tự tính → Có, tạm (nhận trong body)</td>
+                <td><span class="bad">Có, thô</span> → <span class="good">Không</span></td>
+              </tr>
+              <tr>
+                <td>SHA-256(<code>authKey</code>)</td>
+                <td>Không → Không</td>
+                <td>Không → Có (tạm)</td>
+                <td>Không → Có</td>
+              </tr>
+              <tr>
+                <td><code>encKey</code></td>
+                <td>Không → Có (tạm)</td>
+                <td><span class="bad">Có, tạm</span> → <span class="good">Không</span></td>
+                <td>Không → Không</td>
+              </tr>
+              <tr>
+                <td>Chìa</td>
+                <td>Có (bộ nhớ tab, nhận từ máy chủ) → Có (bộ nhớ tab, tự tạo hoặc tự mở)</td>
+                <td><span class="bad">Có</span>: tạo, trả về → <span class="good">Không</span></td>
+                <td>Không → Không</td>
+              </tr>
+              <tr>
+                <td>Hộp chìa</td>
+                <td>Không → Có (tạm, để mở)</td>
+                <td>Có → Có</td>
+                <td>Có → Có</td>
+              </tr>
+              <tr>
+                <td>Salt</td>
+                <td>Không → Có</td>
+                <td>Có → Có</td>
+                <td>Có → Có</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="note">
+          "Tạm" = chỉ có trong bộ nhớ khi đang xử lý, không lưu lại. Không thứ nào trong bảng lên
+          chuỗi; địa chỉ ví công khai khi ví giao dịch.
+        </p>
+
+        <div class="honest">
+          <strong>Giới hạn phải nói thật</strong> (<a href="04-wallet-auth.md">04</a> §12,
+          <a href="02-rules.md">02</a> §9)
+          <ul>
+            <li>
+              Máy chủ vẫn gửi mã trang web. Máy chủ bị chiếm thì có thể sửa trang để lấy chìa lúc
+              người dùng gõ mật khẩu (R-L3).
+            </li>
+            <li>
+              Lộ CSDL thì kẻ xấu có hộp chìa và dò mật khẩu offline được, mỗi lần đoán tốn một lần
+              scrypt. Mật khẩu yếu thì dò được (R-L6).
+            </li>
+            <li>
+              Với tài khoản tạo trước A2, máy chủ đã từng thấy chìa. A2 không xóa được điều đó.
+            </li>
+            <li>Quên mật khẩu là mất ví nếu chưa xuất chìa. Không có cách khôi phục.</li>
+          </ul>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <div class="wrap">
+        Trang tự đủ: không tải gì từ mạng, mở được bằng <code>file://</code>. Nguồn sự thật: các
+        file Markdown trong <code>docs/plan-1112/</code>. <a href="index.html">Về trang đầu</a>.
+      </div>
+    </footer>
+  </body>
+</html>

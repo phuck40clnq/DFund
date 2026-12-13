@@ -1,0 +1,2402 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>DFund: thống nhất hướng đi</title>
+    <style>
+      :root {
+        --bg: #f6f6f2;
+        --card: #ffffff;
+        --ink: #1d2430;
+        --muted: #5b6470;
+        --line: #e1e1d9;
+        --soft: #f0f0ea;
+        --phuc: #0f766e;
+        --phuc-bg: #e6f4f1;
+        --phuc-line: #a8dcd1;
+        --long: #1f4fd1;
+        --long-bg: #ebf1ff;
+        --long-line: #bccdfb;
+        --mix: #9a4f06;
+        --mix-bg: #fff2df;
+        --mix-line: #f3cf9c;
+        --guess: #6a2fcc;
+        --guess-bg: #f2edff;
+        --unk: #475569;
+        --unk-bg: #edf0f4;
+        --est: #835c00;
+        --est-bg: #fff6d1;
+        --key: #fff8d8;
+        --key-line: #e7c34a;
+        --warn: #a3261b;
+        --warn-bg: #fdf0ee;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html {
+        -webkit-text-size-adjust: 100%;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font:
+          17px/1.65 -apple-system,
+          BlinkMacSystemFont,
+          "Segoe UI",
+          Roboto,
+          "Helvetica Neue",
+          Arial,
+          "Noto Sans",
+          sans-serif;
+      }
+      .wrap {
+        max-width: 900px;
+        margin: 0 auto;
+        padding: 0 18px;
+      }
+      code {
+        font:
+          0.86em/1.4 ui-monospace,
+          SFMono-Regular,
+          Menlo,
+          Consolas,
+          monospace;
+        background: var(--soft);
+        padding: 1px 5px;
+        border-radius: 5px;
+        word-break: break-word;
+      }
+      strong {
+        font-weight: 700;
+      }
+      p {
+        margin: 10px 0;
+      }
+      ul,
+      ol {
+        padding-left: 22px;
+        margin: 8px 0;
+      }
+      li {
+        margin: 5px 0;
+      }
+
+      /* Đầu trang */
+      .top {
+        background: #fff;
+        border-bottom: 1px solid var(--line);
+      }
+      .top .wrap {
+        padding-top: 22px;
+        padding-bottom: 16px;
+      }
+      .top h1 {
+        font-size: 1.75rem;
+        line-height: 1.25;
+        margin: 0 0 8px;
+      }
+      .top .lead {
+        margin: 0 0 12px;
+        color: #333b46;
+      }
+      .meta {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+        gap: 6px 14px;
+        margin: 0;
+        font-size: 0.88rem;
+        color: var(--muted);
+      }
+      .meta div {
+        display: flex;
+        flex-direction: column;
+      }
+      .meta dt {
+        font-weight: 700;
+        color: var(--ink);
+        font-size: 0.78rem;
+        text-transform: uppercase;
+        letter-spacing: 0.03em;
+      }
+      .meta dd {
+        margin: 0;
+      }
+
+      /* Thanh tab */
+      .tabs {
+        position: sticky;
+        top: 0;
+        z-index: 20;
+        background: rgba(246, 246, 242, 0.97);
+        border-bottom: 1px solid var(--line);
+      }
+      .tabs .wrap {
+        display: flex;
+        gap: 6px;
+        overflow-x: auto;
+        padding: 10px 18px;
+        scrollbar-width: thin;
+        -webkit-overflow-scrolling: touch;
+      }
+      .tab {
+        flex: 0 0 auto;
+        border: 1px solid var(--line);
+        background: #fff;
+        color: var(--ink);
+        border-radius: 999px;
+        padding: 6px 14px 6px 6px;
+        font: inherit;
+        font-size: 15px;
+        line-height: 1.4;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+      .tab:hover {
+        border-color: #b9b9ae;
+      }
+      .tab:focus-visible {
+        outline: 3px solid #8fb3ff;
+        outline-offset: 2px;
+      }
+      .tab .n {
+        display: inline-grid;
+        place-items: center;
+        width: 24px;
+        height: 24px;
+        border-radius: 50%;
+        background: var(--soft);
+        font-size: 13px;
+        font-weight: 700;
+        margin-right: 7px;
+        vertical-align: -1px;
+      }
+      .tab[aria-selected="true"] {
+        background: var(--ink);
+        color: #fff;
+        border-color: var(--ink);
+      }
+      .tab[aria-selected="true"] .n {
+        background: #fff;
+        color: var(--ink);
+      }
+
+      /* Nội dung */
+      main {
+        padding: 22px 0 30px;
+      }
+      .panel {
+        scroll-margin-top: 70px;
+      }
+      .panel:focus {
+        outline: none;
+      }
+      .panel h2 {
+        font-size: 1.55rem;
+        line-height: 1.3;
+        margin: 4px 0 10px;
+      }
+      .panel h3 {
+        font-size: 1.15rem;
+        line-height: 1.35;
+        margin: 28px 0 8px;
+      }
+      .panel h4 {
+        font-size: 1.02rem;
+        margin: 20px 0 6px;
+      }
+      .src {
+        font-size: 0.88rem;
+        color: var(--muted);
+        background: #fff;
+        border: 1px dashed var(--line);
+        border-radius: 10px;
+        padding: 8px 12px;
+      }
+      .card {
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        padding: 14px 18px;
+        margin: 14px 0;
+      }
+      .card > :first-child {
+        margin-top: 0;
+      }
+      .card > :last-child {
+        margin-bottom: 0;
+      }
+      .quote {
+        border-left: 4px solid var(--ink);
+        background: #fff;
+        border-radius: 0 12px 12px 0;
+        padding: 10px 16px;
+        margin: 14px 0;
+      }
+      .note {
+        background: var(--soft);
+        border-radius: 12px;
+        padding: 10px 14px;
+        margin: 14px 0;
+        font-size: 0.95rem;
+      }
+      .fill {
+        background: #fff;
+        border: 1.5px dashed #b8b8ad;
+        border-radius: 10px;
+        padding: 8px 12px;
+        margin: 14px 0;
+        color: var(--muted);
+      }
+      .honest {
+        background: var(--warn-bg);
+        border-left: 4px solid var(--warn);
+        border-radius: 0 12px 12px 0;
+        padding: 10px 14px;
+        margin: 14px 0;
+      }
+      .hr {
+        height: 1px;
+        background: var(--line);
+        margin: 26px 0;
+      }
+
+      /* Nhãn */
+      .tag {
+        display: inline-block;
+        font-size: 0.78em;
+        font-weight: 700;
+        border-radius: 6px;
+        padding: 0 6px;
+        line-height: 1.65;
+        white-space: nowrap;
+      }
+      .tag.guess {
+        color: var(--guess);
+        background: var(--guess-bg);
+      }
+      .tag.unk {
+        color: var(--unk);
+        background: var(--unk-bg);
+      }
+      .tag.est {
+        color: var(--est);
+        background: var(--est-bg);
+      }
+      .pill {
+        display: inline-block;
+        font-size: 0.8em;
+        font-weight: 700;
+        border-radius: 999px;
+        padding: 1px 10px;
+        white-space: nowrap;
+        border: 1px solid;
+      }
+      .pill.phuc {
+        color: var(--phuc);
+        background: var(--phuc-bg);
+        border-color: var(--phuc-line);
+      }
+      .pill.long {
+        color: var(--long);
+        background: var(--long-bg);
+        border-color: var(--long-line);
+      }
+      .pill.mix {
+        color: var(--mix);
+        background: var(--mix-bg);
+        border-color: var(--mix-line);
+      }
+      .pill.both {
+        color: #374151;
+        background: #eceff3;
+        border-color: #d3d8df;
+      }
+      .legend {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px 16px;
+        font-size: 0.92rem;
+      }
+
+      /* Ba hình ảnh */
+      .trio {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 12px;
+        margin: 14px 0;
+      }
+      .trio .card {
+        margin: 0;
+        padding: 14px;
+      }
+      .trio svg {
+        display: block;
+        width: 46px;
+        height: 46px;
+        margin-bottom: 6px;
+      }
+      .trio h4 {
+        margin: 0 0 4px;
+      }
+      .trio p {
+        margin: 0;
+        font-size: 0.95rem;
+      }
+      @media (max-width: 720px) {
+        .trio {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      /* Hình ba tầng */
+      .tiers {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px 14px;
+        margin: 12px 0 6px;
+      }
+      .tier {
+        border: 2px solid;
+        border-radius: 14px;
+        padding: 10px 12px;
+        text-align: center;
+      }
+      .tier b {
+        display: block;
+        font-size: 1.02rem;
+      }
+      .tier span {
+        font-size: 0.88rem;
+        color: var(--muted);
+      }
+      .tier.browser {
+        grid-column: 1 / 3;
+        border-color: #cdc6f3;
+        background: #f6f4ff;
+      }
+      .tier.desk {
+        border-color: #efcf86;
+        background: #fff8e7;
+      }
+      .tier.safe {
+        border-color: var(--phuc-line);
+        background: var(--phuc-bg);
+      }
+      .tier.safe em {
+        display: block;
+        font-style: normal;
+        font-weight: 800;
+        color: var(--phuc);
+        letter-spacing: 0.04em;
+        margin-top: 2px;
+      }
+      .down {
+        text-align: center;
+        font-size: 0.86rem;
+        color: var(--muted);
+        line-height: 1.35;
+      }
+      .down i {
+        display: block;
+        font-style: normal;
+        font-size: 1.35rem;
+        line-height: 1;
+        color: #8a8a80;
+      }
+      .cap {
+        font-size: 0.88rem;
+        color: var(--muted);
+        margin: 2px 0 14px;
+      }
+
+      /* Quỹ Đà Nẵng */
+      .pot {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 10px;
+        margin: 12px 0;
+      }
+      .person {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        font-size: 0.8rem;
+        color: var(--muted);
+        min-width: 44px;
+      }
+      .person i {
+        width: 40px;
+        height: 40px;
+        border-radius: 50%;
+        display: grid;
+        place-items: center;
+        font-style: normal;
+        font-weight: 800;
+        color: #fff;
+        background: var(--phuc);
+        font-size: 0.95rem;
+      }
+      .person.l i {
+        background: var(--long);
+      }
+      .into {
+        font-size: 1.4rem;
+        color: #9a9a90;
+      }
+      .safebox {
+        border: 2px solid var(--phuc);
+        border-radius: 12px;
+        padding: 6px 14px;
+        background: var(--phuc-bg);
+        text-align: center;
+      }
+      .safebox b {
+        display: block;
+        font-size: 1.1rem;
+        color: var(--phuc);
+      }
+      .safebox span {
+        font-size: 0.8rem;
+        color: var(--muted);
+      }
+
+      /* Hai cột */
+      .two {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 14px;
+      }
+      .two .card {
+        margin: 0;
+      }
+      @media (max-width: 720px) {
+        .two {
+          grid-template-columns: 1fr;
+        }
+      }
+      .card.core {
+        border-top: 4px solid var(--phuc);
+      }
+      .card.nice {
+        border-top: 4px solid #c9c9bf;
+      }
+
+      /* Quỹ CLB Guitar */
+      .dots {
+        display: grid;
+        grid-template-columns: repeat(20, 1fr);
+        gap: 4px;
+        max-width: 440px;
+        margin: 10px 0 4px;
+      }
+      .dots span {
+        aspect-ratio: 1/1;
+        border-radius: 50%;
+        background: #cfd6e0;
+      }
+      .dots span.ap {
+        background: var(--long);
+      }
+      .chain {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        align-items: center;
+        font-size: 0.88rem;
+        margin: 10px 0;
+      }
+      .chain span {
+        background: #fff;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 3px 9px;
+      }
+      .chain span.on {
+        border-color: var(--long-line);
+        background: var(--long-bg);
+        color: var(--long);
+        font-weight: 600;
+      }
+      .chain em {
+        color: #9a9a90;
+        font-style: normal;
+      }
+
+      /* Bảng */
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        background: #fff;
+        font-size: 0.94rem;
+        margin: 12px 0;
+      }
+      th,
+      td {
+        border: 1px solid var(--line);
+        padding: 8px 10px;
+        text-align: left;
+        vertical-align: top;
+      }
+      th {
+        background: var(--soft);
+        font-weight: 700;
+      }
+      td.blank {
+        height: 3.2em;
+      }
+      th.c-phuc {
+        background: var(--phuc-bg);
+        color: var(--phuc);
+      }
+      th.c-long {
+        background: var(--long-bg);
+        color: var(--long);
+      }
+      @media (max-width: 680px) {
+        table.stack thead {
+          display: none;
+        }
+        table.stack,
+        table.stack tbody,
+        table.stack tr,
+        table.stack td {
+          display: block;
+          width: 100%;
+        }
+        table.stack tr {
+          border: 1px solid var(--line);
+          border-radius: 12px;
+          margin: 10px 0;
+          overflow: hidden;
+          background: #fff;
+        }
+        table.stack td {
+          border: 0;
+          border-top: 1px solid var(--line);
+        }
+        table.stack td:first-child {
+          border-top: 0;
+          background: var(--soft);
+          font-weight: 700;
+        }
+        table.stack td[data-label]::before {
+          content: attr(data-label);
+          display: block;
+          font-size: 0.74rem;
+          font-weight: 800;
+          color: var(--muted);
+          text-transform: uppercase;
+          letter-spacing: 0.03em;
+        }
+        table.stack td.blank {
+          height: 3.6em;
+        }
+      }
+
+      /* Kịch bản a) */
+      .cases {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 10px;
+        margin: 12px 0;
+      }
+      .case {
+        background: #fff;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 10px 12px;
+        font-size: 0.94rem;
+      }
+      .case b {
+        display: block;
+        margin-bottom: 4px;
+      }
+      .case.l {
+        border-top: 4px solid var(--long);
+      }
+      .case.l2 {
+        border-top: 4px solid #7d9df0;
+      }
+      .case.p {
+        border-top: 4px solid var(--phuc);
+      }
+      @media (max-width: 760px) {
+        .cases {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      /* Hình chìa */
+      .lanes {
+        display: grid;
+        gap: 10px;
+        margin: 12px 0;
+      }
+      .lane {
+        background: #fff;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 10px 12px;
+      }
+      .lane > b {
+        display: block;
+        font-size: 0.9rem;
+        margin-bottom: 6px;
+      }
+      .lane.p > b {
+        color: var(--phuc);
+      }
+      .lane.l > b {
+        color: var(--long);
+      }
+      .flow {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px;
+      }
+      .node {
+        border: 1.5px solid var(--line);
+        border-radius: 10px;
+        padding: 4px 10px;
+        background: #fff;
+        font-size: 0.9rem;
+      }
+      .node.key {
+        border-color: var(--key-line);
+        background: var(--key);
+      }
+      .node.no {
+        border-style: dashed;
+        color: var(--muted);
+      }
+      .edge {
+        color: #8a8a80;
+        font-size: 0.84rem;
+      }
+
+      /* Câu hỏi */
+      .q {
+        background: #fff;
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        padding: 12px 16px;
+        margin: 14px 0;
+        scroll-margin-top: 70px;
+      }
+      .q h3 {
+        margin: 0 0 6px;
+        font-size: 1.08rem;
+      }
+      .q .why {
+        margin: 0 0 8px;
+        color: #333b46;
+      }
+      .q .why b {
+        color: var(--ink);
+      }
+      .q ol {
+        list-style: none;
+        padding: 0;
+        margin: 0;
+      }
+      .q li {
+        padding: 7px 0;
+        border-top: 1px dashed var(--line);
+        margin: 0;
+      }
+      .q li > i {
+        font-style: normal;
+        font-weight: 800;
+        margin-right: 4px;
+      }
+
+      /* Các hướng */
+      .dir {
+        background: #fff;
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        margin: 18px 0;
+        overflow: hidden;
+      }
+      .dir > .head {
+        padding: 12px 16px;
+        border-bottom: 1px solid var(--line);
+      }
+      .dir > .head h3 {
+        margin: 0;
+        font-size: 1.12rem;
+      }
+      .dir.a > .head {
+        border-left: 6px solid var(--long);
+        background: var(--long-bg);
+      }
+      .dir.b > .head {
+        border-left: 6px solid var(--mix);
+        background: var(--mix-bg);
+      }
+      .dir.c > .head {
+        border-left: 6px solid var(--phuc);
+        background: var(--phuc-bg);
+      }
+      .cols {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+      }
+      .col {
+        padding: 10px 16px 14px;
+      }
+      .col + .col {
+        border-left: 1px solid var(--line);
+      }
+      .col h4 {
+        margin: 4px 0 2px;
+        font-size: 0.98rem;
+      }
+      .col dl {
+        margin: 0;
+      }
+      .col dt {
+        font-weight: 800;
+        font-size: 0.76rem;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: var(--muted);
+        margin-top: 10px;
+      }
+      .col dd {
+        margin: 2px 0 0;
+        font-size: 0.95rem;
+      }
+      .col dd ol {
+        margin: 4px 0;
+        padding-left: 20px;
+      }
+      @media (max-width: 720px) {
+        .cols {
+          grid-template-columns: 1fr;
+        }
+        .col + .col {
+          border-left: 0;
+          border-top: 1px solid var(--line);
+        }
+      }
+      .suggest {
+        border: 1.5px dashed var(--mix-line);
+        background: #fffaf2;
+        border-radius: 12px;
+        padding: 10px 14px;
+        margin: 16px 0;
+      }
+
+      /* Tuần */
+      .week {
+        display: grid;
+        grid-template-columns: repeat(5, 1fr);
+        gap: 6px;
+        margin: 12px 0;
+      }
+      .day {
+        border-radius: 10px;
+        padding: 8px 6px;
+        text-align: center;
+        font-size: 0.8rem;
+        line-height: 1.35;
+      }
+      .day b {
+        display: block;
+        font-size: 0.92rem;
+      }
+      .day.code {
+        background: var(--mix-bg);
+        color: var(--mix);
+      }
+      .day.drill {
+        background: var(--phuc-bg);
+        color: var(--phuc);
+      }
+      .day.show {
+        background: var(--long-bg);
+        color: var(--long);
+      }
+      .plan h3 {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .plan table td:first-child {
+        white-space: nowrap;
+        font-weight: 700;
+        width: 9.5em;
+      }
+      @media (max-width: 680px) {
+        .plan table td:first-child {
+          white-space: normal;
+          width: auto;
+        }
+      }
+
+      /* Điều hướng cuối phần */
+      .pager {
+        display: flex;
+        justify-content: space-between;
+        gap: 10px;
+        margin-top: 28px;
+      }
+      .pager button {
+        font: inherit;
+        font-size: 0.95rem;
+        border: 1px solid var(--line);
+        background: #fff;
+        border-radius: 10px;
+        padding: 8px 14px;
+        cursor: pointer;
+        color: var(--ink);
+      }
+      .pager button:hover {
+        border-color: #b9b9ae;
+      }
+      .pager button[disabled] {
+        visibility: hidden;
+      }
+      .js-only {
+        display: none;
+      }
+      .js .js-only {
+        display: flex;
+      }
+      html:not(.js) .tabs {
+        display: none;
+      }
+
+      footer {
+        border-top: 1px solid var(--line);
+        background: #fff;
+        color: var(--muted);
+        font-size: 0.9rem;
+      }
+      footer .wrap {
+        padding-top: 14px;
+        padding-bottom: 22px;
+      }
+      footer p {
+        margin: 4px 0;
+      }
+
+      @media (max-width: 520px) {
+        body {
+          font-size: 16px;
+        }
+        .top h1 {
+          font-size: 1.45rem;
+        }
+        .panel h2 {
+          font-size: 1.35rem;
+        }
+        .tab {
+          font-size: 14px;
+        }
+        .week {
+          grid-template-columns: repeat(5, minmax(0, 1fr));
+          gap: 4px;
+        }
+        .day {
+          font-size: 0.72rem;
+          padding: 6px 2px;
+        }
+      }
+      @media print {
+        .tabs,
+        .pager {
+          display: none !important;
+        }
+        [role="tabpanel"][hidden] {
+          display: block !important;
+        }
+        .panel {
+          break-before: page;
+        }
+        body {
+          background: #fff;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="top">
+      <div class="wrap">
+        <h1>DFund: thống nhất hướng đi</h1>
+        <p class="lead">
+          Tài liệu chung để <strong>Phúc và Long cùng đọc và cùng chốt</strong> hướng đi. Người viết
+          đứng giữa: mô tả ý của cả hai bên, đặt câu hỏi, đưa ra các hướng có thể chọn. Người viết
+          <strong>không quyết thay</strong> hai bạn. Chưa có điều gì ở đây là đã chốt.
+        </p>
+        <dl class="meta">
+          <div>
+            <dt>Hạn</dt>
+            <dd>Thứ Sáu 11/12/2026: nộp bản demo, demo trực tiếp, trả lời câu hỏi của thầy</dd>
+          </div>
+          <div>
+            <dt>Ngày viết</dt>
+            <dd>Thứ Bảy 05/12/2026</dd>
+          </div>
+          <div>
+            <dt>Thời gian đọc</dt>
+            <dd>Khoảng 15 phút</dd>
+          </div>
+          <div>
+            <dt>Ý của Phúc lấy từ</dt>
+            <dd>Bộ thiết kế trong <code>docs/</code> trên nhánh <code>main</code></dd>
+          </div>
+          <div>
+            <dt>Ý của Long lấy từ</dt>
+            <dd>
+              Tài liệu và code trên nhánh <code>demo</code> (bản ngày 01/12/2026, commit
+              <code>34547f6</code>)
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </header>
+
+    <nav class="tabs" aria-label="Các phần">
+      <div class="wrap" role="tablist">
+        <button class="tab" role="tab" id="t0" aria-controls="p0" aria-selected="true">
+          <span class="n">0</span>Mục tiêu chung
+        </button>
+        <button class="tab" role="tab" id="t1" aria-controls="p1" aria-selected="false">
+          <span class="n">1</span>Phúc muốn gì
+        </button>
+        <button class="tab" role="tab" id="t2" aria-controls="p2" aria-selected="false">
+          <span class="n">2</span>Long muốn gì
+        </button>
+        <button class="tab" role="tab" id="t3" aria-controls="p3" aria-selected="false">
+          <span class="n">3</span>Cái đang có
+        </button>
+        <button class="tab" role="tab" id="t4" aria-controls="p4" aria-selected="false">
+          <span class="n">4</span>Câu hỏi
+        </button>
+        <button class="tab" role="tab" id="t5" aria-controls="p5" aria-selected="false">
+          <span class="n">5</span>Các hướng
+        </button>
+        <button class="tab" role="tab" id="t6" aria-controls="p6" aria-selected="false">
+          <span class="n">6</span>Cùng chốt
+        </button>
+        <button class="tab" role="tab" id="t7" aria-controls="p7" aria-selected="false">
+          <span class="n">7</span>Các bước
+        </button>
+      </div>
+    </nav>
+
+    <main class="wrap">
+      <!-- ===================== 0 ===================== -->
+      <section class="panel" id="p0" role="tabpanel" aria-labelledby="t0" tabindex="-1">
+        <div class="card">
+          <p><strong>Ký hiệu.</strong></p>
+          <div class="legend">
+            <span
+              ><span class="tag guess">(đoán)</span> người viết tự suy ra, Long chưa xác nhận.</span
+            >
+            <span
+              ><span class="tag unk">(chưa kiểm)</span> người viết chưa kiểm được trong code hoặc
+              chưa tự chạy.</span
+            >
+            <span><span class="tag est">(ước lượng)</span> số ngày ước chừng, chưa đo.</span>
+          </div>
+        </div>
+
+        <p><strong>Ba hình ảnh dùng xuyên suốt</strong></p>
+        <div class="trio">
+          <div class="card">
+            <svg viewBox="0 0 48 48" aria-hidden="true">
+              <rect
+                x="5"
+                y="7"
+                width="38"
+                height="34"
+                rx="4"
+                fill="#e6f4f1"
+                stroke="#0f766e"
+                stroke-width="2.5"
+              />
+              <circle cx="24" cy="24" r="8" fill="none" stroke="#0f766e" stroke-width="2.5" />
+              <path d="M24 16v4M24 28v4M16 24h4M28 24h4" stroke="#0f766e" stroke-width="2" />
+              <rect x="9" y="41" width="6" height="3" fill="#0f766e" />
+              <rect x="33" y="41" width="6" height="3" fill="#0f766e" />
+            </svg>
+            <h4>Két sắt = smart contract</h4>
+            <p>
+              Smart contract là một chương trình nhỏ chạy trên blockchain. Blockchain là một cuốn sổ
+              cái công khai do rất nhiều máy cùng giữ, nên không ai sửa lén được. Két có luật in
+              trên cửa: ai cũng đọc được, và đã đặt xuống thì không ai sửa được.
+            </p>
+          </div>
+          <div class="card">
+            <svg viewBox="0 0 48 48" aria-hidden="true">
+              <circle cx="15" cy="24" r="9" fill="#fff8d8" stroke="#b58a00" stroke-width="2.5" />
+              <circle cx="15" cy="24" r="3" fill="#b58a00" />
+              <path
+                d="M24 24h19M36 24v7M41 24v5"
+                stroke="#b58a00"
+                stroke-width="2.5"
+                stroke-linecap="round"
+              />
+            </svg>
+            <h4>Chìa = khóa ví</h4>
+            <p>
+              Khóa ví là một dãy số bí mật. Ai cầm chìa thì "ký" được mọi việc thay chủ ví. Ký là
+              cách chứng minh "chính chủ đồng ý đúng việc này".
+            </p>
+          </div>
+          <div class="card">
+            <svg viewBox="0 0 48 48" aria-hidden="true">
+              <path
+                d="M10 30a14 14 0 0 1 28 0z"
+                fill="#fff8e7"
+                stroke="#b7791f"
+                stroke-width="2.5"
+              />
+              <circle cx="24" cy="14" r="2.5" fill="#b7791f" />
+              <rect x="6" y="31" width="36" height="5" rx="2" fill="#b7791f" />
+            </svg>
+            <h4>Lễ tân = máy chủ</h4>
+            <p>
+              Máy chủ của DFund lo đăng nhập, lời mời, danh sách, bình luận. Lễ tân giúp việc, nhưng
+              không phải nơi giữ tiền.
+            </p>
+          </div>
+        </div>
+
+        <div class="card">
+          <p>
+            <strong>Ví dụ dùng suốt tài liệu: Quỹ Đà Nẵng.</strong> An, Bình, Chi, Dũng, Em, mỗi
+            người góp 2 triệu, tổng 10 triệu nằm trong két. Bản demo chỉ dùng tiền thử, không có giá
+            trị thật; ở đây tính bằng triệu đồng cho dễ hình dung.
+          </p>
+          <div class="pot" aria-hidden="true">
+            <div class="person"><i>A</i>An · 2tr</div>
+            <div class="person"><i>B</i>Bình · 2tr</div>
+            <div class="person"><i>C</i>Chi · 2tr</div>
+            <div class="person"><i>D</i>Dũng · 2tr</div>
+            <div class="person"><i>E</i>Em · 2tr</div>
+            <div class="into">→</div>
+            <div class="safebox"><b>10 triệu</b><span>trong két</span></div>
+          </div>
+        </div>
+
+        <div class="hr"></div>
+
+        <h2>0. Mục tiêu chung</h2>
+        <p>
+          Đọc tài liệu của cả hai, người viết thấy phần giống nhau lớn hơn phần khác nhau. Cả hai
+          bạn cùng muốn:
+        </p>
+        <ol>
+          <li>
+            <strong>Tiền nằm trong két, không nằm trong tài khoản của ai.</strong> Mỗi quỹ là một
+            smart contract riêng.
+          </li>
+          <li>
+            <strong>Muốn chi phải đủ phiếu quá bán.</strong> Người muốn chi tạo một
+            <strong>đề xuất</strong>, tức một yêu cầu chi đặt vào két để mọi người bỏ phiếu. Quá bán
+            là hơn một nửa: quỹ 5 người cần ít nhất 3 phiếu. Không ai chi một mình.
+          </li>
+          <li>
+            <strong>Không có "chìa vạn năng".</strong> Két không có quản trị viên, không có nút rút
+            khẩn cấp, không ai sửa được luật của két. Tài liệu của cả hai đều viết: không một cá
+            nhân hay máy chủ nào được tự ý rút tiền.
+          </li>
+          <li>
+            <strong>Ai cũng tự kiểm lại được.</strong> Trang kiểm chứng <code>/audit</code> đọc
+            thẳng từ blockchain, không cần tin máy chủ DFund.
+          </li>
+          <li>
+            <strong>Dễ dùng như app thường.</strong> Người dùng không phải cài ví, không phải hiểu
+            "gas". Gas là khoản phí nhỏ trả cho mạng mỗi khi gửi một lệnh lên blockchain.
+          </li>
+          <li>
+            <strong>Chỉ dùng tiền thử, và nói thật giới hạn.</strong> Không đụng tới tiền thật,
+            không quảng cáo quá khả năng.
+          </li>
+          <li>
+            <strong>Đi xa hơn môn học.</strong> Phúc hướng tới một sản phẩm dùng được với người
+            thật. Long hướng tới bản thử công khai với vài CLB, tổ chức.
+          </li>
+        </ol>
+        <p>
+          Và mục tiêu gần nhất:
+          <strong>ngày 11/12 có bản demo chạy ổn, và cả hai trả lời vững câu hỏi của thầy.</strong>
+        </p>
+
+        <div
+          class="tiers"
+          role="img"
+          aria-label="Ba tầng: trình duyệt ở trên; bên trái là lễ tân (máy chủ và cơ sở dữ liệu) nhận đăng nhập, lời mời, danh sách; bên phải là két sắt (contract trên blockchain) nhận lệnh đã ký, tiền nằm ở két."
+        >
+          <div class="tier browser">
+            <b>Trình duyệt</b><span>nơi người dùng bấm nút và ký</span>
+          </div>
+          <div class="down"><i>↓</i>đăng nhập, lời mời, danh sách</div>
+          <div class="down"><i>↓</i>lệnh đã ký: góp, đề xuất, bỏ phiếu, chi</div>
+          <div class="tier desk"><b>Lễ tân = máy chủ + cơ sở dữ liệu</b></div>
+          <div class="tier safe">
+            <b>Két sắt = contract trên blockchain</b><em>TIỀN NẰM Ở ĐÂY</em>
+          </div>
+        </div>
+        <p class="cap">Hình: ba tầng mà cả hai bản đều có.</p>
+
+        <p>
+          Hai bạn khác nhau chủ yếu ở ba chỗ: <strong>quỹ dành cho ai</strong>,
+          <strong>tiền góp vào là của ai</strong>, và <strong>chìa nằm ở đâu</strong>. Các phần sau
+          đi lần lượt qua từng chỗ.
+        </p>
+
+        <div class="pager js-only">
+          <button type="button" data-go="-1" disabled>← Phần trước</button
+          ><button type="button" data-go="1">Phần sau →</button>
+        </div>
+      </section>
+
+      <!-- ===================== 1 ===================== -->
+      <section class="panel" id="p1" role="tabpanel" aria-labelledby="t1" tabindex="-1">
+        <h2>1. Phúc muốn gì</h2>
+        <p class="src">
+          Nguồn: bộ thiết kế trên <code>main</code>, gồm <code>docs/00-overview.md</code>,
+          <code>docs/README.md</code>, <code>docs/product/11-features.md</code>,
+          <code>docs/product/12-business-rules.md</code>,
+          <code>docs/architecture/21-trust-and-boundaries.md</code>. Phần lớn các quyết định ở đó
+          đang ở trạng thái "chờ hai bạn duyệt". Riêng nguyên tắc gốc và việc máy chủ không giữ chìa
+          được ghi là đã quyết.
+        </p>
+
+        <h3>Ý tưởng gốc, 7 dòng</h3>
+        <ol>
+          <li>
+            <strong>Dành cho ai:</strong> nhóm người quen biết từ 2 tới 20 người: bạn bè, lớp, CLB,
+            gia đình. Ví dụ: Quỹ Đà Nẵng.
+          </li>
+          <li>
+            <strong>Tiền góp vào là của ai:</strong> vẫn là của người góp. Mỗi người có một "phần"
+            theo số đã góp, giống chứng chỉ quỹ mở. Tiền người ngoài ủng hộ thì vào phần chung.
+          </li>
+          <li>
+            <strong>Ai quyết định chi:</strong> mọi thành viên, mỗi người một phiếu (góp nhiều không
+            được thêm phiếu), cần quá bán. Khoản lớn cần nhiều phiếu hơn.
+          </li>
+          <li>
+            <strong>Thời gian chờ bắt buộc:</strong> đủ phiếu rồi vẫn phải chờ (mặc định 24 giờ) mới
+            được chi. Thời gian chờ là khoảng bắt buộc giữa lúc đủ phiếu và lúc tiền rời két, để
+            người không đồng ý kịp phản ứng.
+          </li>
+          <li>
+            <strong>Ai được rời quỹ, lấy lại bao nhiêu:</strong> mọi thành viên, bất cứ lúc nào,
+            không cần ai đồng ý, và nhận ngay phần của mình. Quỹ Đà Nẵng chưa chi gì: Chi rời quỹ
+            thì nhận 2 triệu. Nếu quỹ đã chi 5 triệu: Chi nhận 1 triệu, vì mỗi khoản chi trừ đều vào
+            phần của mọi người theo tỷ lệ.
+          </li>
+          <li>
+            <strong>Ai giữ chìa:</strong> mỗi người tự giữ chìa của mình qua "ví nhúng" của Privy.
+            Privy là một công ty chuyên giữ ví hộ; ví được tạo khi bạn đăng nhập Google, không phải
+            cài gì thêm. Máy chủ DFund không bao giờ tạo, cất hay nhìn thấy chìa.
+          </li>
+          <li>
+            <strong>Nguyên tắc gốc:</strong> máy chủ DFund không được có quyền tự ý với tiền. Nếu
+            DFund biến mất ngày mai, tiền vẫn nằm trong két và thành viên vẫn tự thao tác được.
+          </li>
+        </ol>
+
+        <div class="two">
+          <div class="card core">
+            <p>
+              <strong>Phần cốt lõi</strong> (người viết tách ra theo 7 "bảo đảm" ở
+              <code>docs/00-overview.md</code> §4)
+            </p>
+            <ul>
+              <li>Không ai, kể cả DFund, chi được tiền khi thiếu phiếu.</li>
+              <li>
+                Người thiểu số luôn có thời gian chờ để phản ứng, và luôn có lối ra: rời quỹ, mang
+                phần mình theo.
+              </li>
+              <li>Rời quỹ không lấy tiền của ai, và không ai lấy được phần của người khác.</li>
+              <li>
+                Mất chìa vẫn khôi phục được, nhưng không ai dùng việc khôi phục để chiếm ghế của
+                người khác.
+              </li>
+              <li>Luật không đổi giữa chừng một cuộc bỏ phiếu.</li>
+              <li>Máy chủ không cầm chìa.</li>
+              <li>Mọi điều trên đều kiểm chứng được mà không cần tin DFund.</li>
+            </ul>
+          </div>
+          <div class="card nice">
+            <p>
+              <strong>Phần "có thì tốt"</strong> (bộ thiết kế xếp nhiều mục dưới đây vào nhóm "Lõi"
+              của sản phẩm hoàn chỉnh; người viết tách ra vì chúng không quyết định "tiền là của ai,
+              ai giữ chìa")
+            </p>
+            <ul>
+              <li>Đăng nhập bằng Google hoặc email; DFund trả gas hộ.</li>
+              <li>
+                Chạy trên Base Sepolia (một mạng blockchain thử nghiệm công khai), dùng USDC thử.
+                USDC là một đồng tiền số giữ giá bằng 1 đô la.
+              </li>
+              <li>Chi cho nhiều người nhận một lúc; giải thể quỹ; nhận ủng hộ từ người ngoài.</li>
+              <li>
+                Gắn "vân tay" của hóa đơn lên két (vân tay giải thích ở phần 2); báo cáo, xuất file
+                bảng tính (CSV).
+              </li>
+              <li>
+                Thông báo qua email; mẫu quỹ theo mục đích; giám sát, vận hành, và một "cổng" phải
+                qua trước khi dùng tiền thật.
+              </li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="honest">
+          <strong>Cần nói thật:</strong> bộ thiết kế này hiện <strong>chỉ có trên giấy</strong>.
+          Code trên <code>main</code> vẫn là bản thử cũ (prototype), chưa được viết lại theo thiết
+          kế.
+        </div>
+
+        <p class="fill">Phúc bổ sung: …</p>
+
+        <div class="pager js-only">
+          <button type="button" data-go="-1">← Phần trước</button
+          ><button type="button" data-go="1">Phần sau →</button>
+        </div>
+      </section>
+
+      <!-- ===================== 2 ===================== -->
+      <section class="panel" id="p2" role="tabpanel" aria-labelledby="t2" tabindex="-1">
+        <h2>2. Long muốn gì</h2>
+        <p class="src">
+          Nguồn: tài liệu và code trên nhánh <code>demo</code> (<code>DFUND_V2_PROPOSAL.md</code>,
+          <code>PRODUCT_SPEC.md</code>, <code>USER_GUIDE.md</code>, <code>CODEBASE.md</code>,
+          <code>AUTONOMOUS_QUEUE.md</code>). Người viết cố hiểu theo hướng tốt nhất cho Long. Câu có
+          <span class="tag guess">(đoán)</span> là người viết tự suy ra.
+        </p>
+
+        <div class="quote">
+          <strong>Bài toán Long đang giải.</strong> Ở CLB, tổ chức sinh viên, nhóm cộng đồng, quỹ
+          thường do <strong>một thủ quỹ</strong> giữ trong tài khoản ngân hàng. Mọi người khó đối
+          chiếu thu chi, và một người có toàn quyền chuyển tiền. Khẩu hiệu của Long: "Shared
+          decisions. Clear spending." (Quyết định chung, chi tiêu rõ ràng.)
+        </div>
+
+        <h3>Ý tưởng, theo cùng các câu hỏi như phần 1</h3>
+        <ol>
+          <li>
+            <strong>Dành cho ai:</strong> tổ chức và cộng đồng: CLB, nhóm học, nhóm dự án. Một tổ
+            chức có thể có vài chục, vài trăm thành viên và nhiều quỹ theo mục đích.
+          </li>
+          <li>
+            <strong>Tiền góp vào là của ai:</strong> của quỹ. Góp là tài trợ cho mục đích chung,
+            không rút lại được, và không cho quyền bỏ phiếu. Két cho phép bất kỳ ví nào góp, kể cả
+            người ngoài.
+          </li>
+          <li>
+            <strong>Ai quyết định chi:</strong> một <strong>hội đồng duyệt chi</strong> (từ 2 tới 20
+            "người duyệt") có tên trong két, cần quá bán. Thành viên tổ chức đông hơn nhưng không có
+            phiếu. Khoản lớn có thể cần nhiều phiếu hơn. Quỹ có thể bật thời gian chờ và phủ quyết,
+            qua ba mẫu luật có sẵn: Simple, Balanced, Strict. Phủ quyết là: trong lúc chờ, đủ số
+            người phản đối thì khoản chi bị chặn hẳn.
+          </li>
+          <li>
+            <strong>Trước khi lên két:</strong> thành viên viết <strong>yêu cầu chi</strong> (kế
+            hoạch, số tiền, người nhận). Mọi người bình luận; người duyệt yêu cầu sửa, từ chối, hoặc
+            đánh dấu sẵn sàng. Khi đưa lên két, "vân tay" của đúng bản đã duyệt được ghi kèm. Vân
+            tay (hash SHA-256) là một dãy số ngắn tính ra từ nội dung; sửa một chữ là vân tay đổi
+            hẳn. Sau khi chi, người xin tiền gửi <strong>báo cáo kết quả</strong>.
+          </li>
+          <li>
+            <strong>Rời quỹ:</strong> người duyệt có thể bị gỡ bằng phiếu, nhưng không ai mang tiền
+            ra khỏi két khi rời. Tiền chỉ ra khỏi két qua khoản chi được duyệt.
+          </li>
+          <li>
+            <strong>Ai giữ chìa:</strong> người dùng đăng ký bằng tên đăng nhập và mật khẩu. Máy chủ
+            tạo ví, khóa chìa bằng mật khẩu của người dùng rồi cất vào cơ sở dữ liệu. Khi đăng nhập,
+            máy chủ mở khóa và gửi chìa về trình duyệt. Trình duyệt chỉ giữ chìa trong bộ nhớ của
+            tab đang mở.
+          </li>
+          <li>
+            <strong>Cách chạy demo:</strong> blockchain chạy ngay trên một máy (Anvil), chia sẻ cho
+            người khác qua một đường link. Người dùng nạp tiền thử bằng "thẻ giả lập".
+          </li>
+        </ol>
+
+        <div class="card">
+          <p>
+            <strong>Ví dụ theo cách của Long: Quỹ CLB Guitar.</strong> CLB có 60 thành viên. 5 bạn
+            trong ban chủ nhiệm là người duyệt, cần 3 phiếu. 40 bạn mỗi bạn góp 250 nghìn, quỹ có 10
+            triệu. Bạn Hà xin 3 triệu mua dây đàn. Ban chủ nhiệm hỏi lại giá, Hà sửa yêu cầu, rồi
+            một người duyệt đưa yêu cầu lên két. Đủ 3 phiếu thì két chuyển 3 triệu. Hà gửi báo cáo
+            kèm hóa đơn. 55 thành viên còn lại xem được toàn bộ quá trình.
+          </p>
+          <div class="dots" aria-hidden="true">
+            <span class="ap"></span><span class="ap"></span><span class="ap"></span
+            ><span class="ap"></span><span class="ap"></span><span></span><span></span><span></span
+            ><span></span><span></span><span></span><span></span><span></span><span></span
+            ><span></span><span></span><span></span><span></span><span></span><span></span
+            ><span></span><span></span><span></span><span></span><span></span><span></span
+            ><span></span><span></span><span></span><span></span><span></span><span></span
+            ><span></span><span></span><span></span><span></span><span></span><span></span
+            ><span></span><span></span><span></span><span></span><span></span><span></span
+            ><span></span><span></span><span></span><span></span><span></span><span></span
+            ><span></span><span></span><span></span><span></span><span></span><span></span
+            ><span></span><span></span><span></span><span></span>
+          </div>
+          <p class="cap">60 chấm là 60 thành viên; 5 chấm xanh đậm là 5 người duyệt có phiếu.</p>
+          <div class="chain" aria-label="Các bước của một yêu cầu chi">
+            <span>Hà viết yêu cầu</span><em>→</em><span>Bình luận, sửa</span><em>→</em
+            ><span>Sẵn sàng</span><em>→</em><span class="on">Lên két, kèm vân tay</span><em>→</em
+            ><span class="on">3 phiếu</span><em>→</em><span class="on">Két chuyển 3 triệu</span
+            ><em>→</em><span>Báo cáo kết quả</span>
+          </div>
+          <p class="cap">Ô xanh là bước diễn ra trên két; ô trắng diễn ra ở lễ tân.</p>
+        </div>
+
+        <h3>Vì sao Long chọn như vậy</h3>
+        <ul>
+          <li>
+            Cách làm này giống một "ví nhiều chữ ký" (nhiều người cùng giữ, đủ số người ký mới chi
+            được) cộng thêm quy trình xin và duyệt tiền. Long ghi rõ đã tham khảo bốn sản phẩm:
+            Safe, DAOhaus, Aragon, Gardens.
+          </li>
+          <li>
+            Không cho rút: tài liệu của Long ghi bài học "không trao quyền rút theo tỷ lệ cho quỹ
+            nhận tài trợ". <span class="tag guess">(đoán)</span> Với tiền tài trợ, cho người góp rút
+            lại sẽ làm vỡ kế hoạch chi của tổ chức. Cách này cũng tránh được bài toán chia phần khi
+            có người rời quỹ, vốn khó làm đúng.
+          </li>
+          <li>
+            Tách người xem và người duyệt: <span class="tag guess">(đoán)</span> quỹ tổ chức có
+            nhiều người góp, nhiều người hưởng, nhưng chỉ vài người chịu trách nhiệm ký. Két giới
+            hạn 20 người duyệt, còn tổ chức thì không giới hạn.
+          </li>
+          <li>
+            Tên đăng nhập và mật khẩu thay cho Google: tài liệu cũ của Long (29/09) từng chọn Google
+            qua Privy; tài liệu mới ghi không đưa đăng nhập Google trở lại.
+            <span class="tag guess">(đoán)</span> Để demo chạy trọn trên một máy, không phụ thuộc
+            dịch vụ ngoài, và dễ tạo nhiều tài khoản thử.
+          </li>
+          <li>
+            Thẻ giả lập, tổ chức, bạn bè, "việc cần làm": <span class="tag guess">(đoán)</span> để
+            buổi demo giống một sản phẩm thật, kể trọn một câu chuyện từ lúc xin tiền tới lúc báo
+            cáo.
+          </li>
+        </ul>
+
+        <p>
+          <strong>Long cũng ghi rõ giới hạn:</strong> chưa phải bản phát hành công khai; token không
+          có giá trị; báo cáo kết quả là tự khai, blockchain không chứng minh được việc ngoài đời.
+        </p>
+
+        <p class="fill">Long bổ sung: …</p>
+
+        <div class="pager js-only">
+          <button type="button" data-go="-1">← Phần trước</button
+          ><button type="button" data-go="1">Phần sau →</button>
+        </div>
+      </section>
+
+      <!-- ===================== 3 ===================== -->
+      <section class="panel" id="p3" role="tabpanel" aria-labelledby="t3" tabindex="-1">
+        <h2>3. Cái đang có</h2>
+        <p>
+          "Cái đang có" là bản demo trên nhánh <code>demo</code>. Nhánh này tách khỏi
+          <code>main</code> ngày 01/10/2026, <strong>trước khi</strong> bộ thiết kế của Phúc được
+          đưa lên <code>main</code> (11/10/2026). Vì vậy bản demo không được xây dựa trên bộ thiết
+          kế đó. Hai bạn đã làm song song.
+        </p>
+
+        <h3>3.1 Bản demo làm tốt những gì</h3>
+        <p>
+          Người viết đã đọc code để kiểm từng ý dưới đây, trừ chỗ có ghi
+          <span class="tag unk">(chưa kiểm)</span>.
+        </p>
+        <ul>
+          <li>
+            <strong>Luật trong két chặt chẽ:</strong> bắt buộc quá bán; mỗi người một phiếu và không
+            đổi phiếu; khi đổi người hay đổi luật, mọi đề xuất đang mở tự hết hiệu lực; khoản lớn
+            cần nhiều phiếu hơn; có thời gian chờ và phủ quyết (tùy chọn); không có quản trị viên
+            hay nút nâng cấp.
+          </li>
+          <li>
+            <strong>Thay ví khi mất chìa:</strong> quỹ phải có từ 3 người duyệt; mọi người duyệt
+            khác phải đồng ý; phải chờ ít nhất 3 ngày; chủ ví cũ một mình chặn được nếu thật ra chưa
+            mất ví.
+          </li>
+          <li>
+            <strong>Vân tay của yêu cầu chi:</strong> két lưu vân tay của bản đã duyệt. Trước khi
+            ký, trình duyệt tự tính lại vân tay. Nếu máy chủ lén sửa nội dung, hai vân tay lệch nhau
+            và trình duyệt từ chối ký.
+          </li>
+          <li>
+            <strong>Bỏ phiếu không tốn gas:</strong> người dùng ký lá phiếu, máy chủ gửi hộ và trả
+            gas. Máy chủ gửi hộ (relayer) không giả được phiếu và không đổi được "đồng ý" thành
+            "phản đối", vì két tự kiểm chữ ký. Nó chỉ có thể không gửi.
+          </li>
+          <li>
+            <strong>Nạp tiền thử không bị in trùng:</strong> mỗi mã thanh toán chỉ in tiền thử được
+            một lần, két ghi lại điều đó. Chìa dùng để in tiền thử không rút được tiền trong két.
+          </li>
+          <li>
+            <strong>Trang <code>/audit</code> có 17 phép kiểm,</strong> ví dụ: mỗi người một phiếu;
+            tiền vào trừ tiền ra bằng số dư; khoản chi nào cũng đủ quá bán; mỗi đề xuất chỉ chi một
+            lần.
+          </li>
+          <li>
+            <strong>Một câu chuyện trọn vẹn để demo:</strong> tổ chức → bản nháp quỹ → mời người
+            duyệt → đưa quỹ lên blockchain → nạp tiền thử → góp → yêu cầu chi → duyệt → bỏ phiếu →
+            chi → báo cáo → kiểm chứng.
+            <span class="tag unk">(chưa kiểm: người viết chưa tự chạy demo)</span>
+          </li>
+          <li>
+            <strong>Có kiểm thử:</strong> test là đoạn code tự động kiểm tra code khác. Tài liệu của
+            Long ghi 182 test chạy qua, trong đó 73 test cho két.
+            <span class="tag unk">(chưa kiểm: người viết chưa chạy lại)</span>
+          </li>
+        </ul>
+
+        <h3>3.2 Khác ý Phúc ở đâu</h3>
+        <table class="stack">
+          <thead>
+            <tr>
+              <th>Chủ đề</th>
+              <th class="c-phuc">Ý Phúc (thiết kế trên <code>main</code>)</th>
+              <th class="c-long">Bản demo (code trên <code>demo</code>)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Quỹ dành cho</td>
+              <td data-label="Ý Phúc">Nhóm người quen 2–20 người, ai cũng bỏ phiếu</td>
+              <td data-label="Bản demo">Tổ chức đông người; chỉ 2–20 người duyệt có phiếu</td>
+            </tr>
+            <tr>
+              <td>Tiền góp vào</td>
+              <td data-label="Ý Phúc">Vẫn là của người góp, có "phần"</td>
+              <td data-label="Bản demo">Là tài trợ, không rút lại được</td>
+            </tr>
+            <tr>
+              <td>Rời quỹ</td>
+              <td data-label="Ý Phúc">Bất cứ lúc nào, mang phần mình theo</td>
+              <td data-label="Bản demo">
+                Không rời được. Mọi quỹ mới đều là loại "quỹ tổ chức" (trong code gọi là V2)
+              </td>
+            </tr>
+            <tr>
+              <td>Thời gian chờ</td>
+              <td data-label="Ý Phúc">Bắt buộc, tự bắt đầu khi đủ phiếu</td>
+              <td data-label="Bản demo">
+                Tùy chọn; quỹ mới mặc định <strong>không có</strong>. Khi có, một người đã bầu đồng
+                ý phải bấm "Queue" để bắt đầu đếm
+              </td>
+            </tr>
+            <tr>
+              <td>Chìa</td>
+              <td data-label="Ý Phúc">Privy giữ hộ; máy chủ DFund không bao giờ thấy</td>
+              <td data-label="Bản demo">
+                Máy chủ tạo chìa, cất bản đã khóa, mở khóa và gửi chìa về mỗi lần đăng nhập
+              </td>
+            </tr>
+            <tr>
+              <td>Đăng nhập</td>
+              <td data-label="Ý Phúc">Google hoặc email</td>
+              <td data-label="Bản demo">Tên đăng nhập và mật khẩu</td>
+            </tr>
+            <tr>
+              <td>Mạng</td>
+              <td data-label="Ý Phúc">Base Sepolia (mạng thử công khai)</td>
+              <td data-label="Bản demo">
+                Anvil chạy trên một máy, chia sẻ qua link. Theo tài liệu của Long, chưa triển khai
+                lên Base Sepolia
+              </td>
+            </tr>
+            <tr>
+              <td>Tình trạng</td>
+              <td data-label="Ý Phúc">Thiết kế chi tiết, chưa có code</td>
+              <td data-label="Bản demo">Đã có code và test (người viết chưa tự chạy)</td>
+            </tr>
+          </tbody>
+        </table>
+        <p class="note">
+          Ghi chú: trong code vẫn còn loại két cũ (V1) có chức năng rời quỹ, nhưng đoạn lệnh đưa két
+          lên blockchain (script triển khai) không dùng loại này. Cách tính phần khi rời của loại cũ
+          chưa đúng trong một trường hợp. Ví dụ: A, B, C mỗi người góp 100; quỹ chi 270, còn 30, tức
+          mỗi người thật ra còn 10. Sau đó A góp thêm 300, số dư thành 330. B rời quỹ: két cũ trả B
+          330 × 100 ÷ 600 = 55, trong khi phần thật của B là 10. Phần trả dư 45 lấy từ tiền của A.
+          Bộ thiết kế của Phúc có cách tính khác ("đơn vị sở hữu") để B nhận đúng 10.
+        </p>
+
+        <h3>3.3 Ba chỗ khác hướng quan trọng nhất, và lý do sâu xa</h3>
+
+        <h4>a) Người không đồng ý làm được gì?</h4>
+        <p>
+          Quỹ Đà Nẵng, chưa chi gì. An, Bình, Dũng muốn chi 3 triệu cho một bữa tiệc. Chi và Em
+          không muốn.
+        </p>
+        <div class="cases">
+          <div class="case l">
+            <b>Bản demo, cài đặt mặc định</b>3 trên 5 phiếu là đủ, người bỏ phiếu thứ ba bấm chi
+            ngay. Chi và Em không kịp làm gì, và không lấy lại được 2 triệu đã góp.
+          </div>
+          <div class="case l2">
+            <b>Bản demo, nếu quỹ chọn mẫu "Balanced"</b>Phải chờ 24 giờ. Trong lúc chờ, Chi và Em (2
+            người) đủ để phủ quyết.
+          </div>
+          <div class="case p">
+            <b>Ý Phúc</b>Chờ 24 giờ là bắt buộc. Chi và Em có thể phủ quyết (nếu quỹ bật), hoặc rời
+            quỹ, mỗi người mang về 2 triệu. Khi có người rời, khoản chi đang chờ hết hiệu lực và ba
+            bạn còn lại phải đề xuất lại.
+          </div>
+        </div>
+        <p>
+          Lý do sâu xa: hai bạn hình dung <strong>hai loại quỹ khác nhau</strong>. Quỹ nhóm bạn
+          giống tiền hùn: tiền vẫn là của mình, nên phải có lối ra. Quỹ tổ chức giống quỹ CLB nhận
+          tài trợ: tiền đã cho thì thuộc về mục đích chung, nên cái cần là người duyệt có trách
+          nhiệm, không phải lối ra. Bộ thiết kế của Phúc cũng đã ghi "quỹ không hoàn vốn cho từ
+          thiện" là một hướng mở rộng về sau. Hai ý này không loại trừ nhau.
+        </p>
+
+        <h4>b) Lễ tân có cầm chìa không?</h4>
+        <p>
+          Hình dung bạn gửi chìa ở quầy lễ tân. Chìa nằm trong một hộp khóa số, mật khẩu của bạn là
+          mã mở hộp. Mỗi lần bạn tới lấy chìa, bạn đọc mã cho lễ tân; lễ tân mở hộp và đưa chìa cho
+          bạn. Đúng lúc đó, lễ tân <strong>có thể đánh thêm một chiếc chìa</strong>. Bản demo đang
+          làm như vậy.
+        </p>
+        <div
+          class="lanes"
+          role="img"
+          aria-label="So sánh đường đi của chìa. Ý Phúc: Privy giữ chìa và đưa cho trình duyệt để ký; lễ tân DFund không thấy chìa. Bản demo: người dùng gửi mật khẩu cho lễ tân; lễ tân mở hộp trong cơ sở dữ liệu và gửi chìa về trình duyệt."
+        >
+          <div class="lane p">
+            <b>Ý Phúc</b>
+            <div class="flow">
+              <span class="node key">Privy giữ chìa</span><span class="edge">→ dùng để ký →</span
+              ><span class="node">Trình duyệt</span><span class="edge">· · ·</span
+              ><span class="node no">Lễ tân DFund: không thấy chìa</span>
+            </div>
+          </div>
+          <div class="lane l">
+            <b>Bản demo</b>
+            <div class="flow">
+              <span class="node">Người dùng</span><span class="edge">→ mật khẩu →</span
+              ><span class="node">Lễ tân mở hộp</span><span class="edge">→ chìa →</span
+              ><span class="node key">Trình duyệt</span>
+            </div>
+          </div>
+        </div>
+        <p>
+          Hệ quả với Quỹ Đà Nẵng (cần 3 phiếu, cài đặt mặc định không chờ): trong một tuần, An,
+          Bình, Chi đều đăng nhập. Nếu người chạy máy chủ có ý xấu, hoặc kẻ gian chiếm được máy chủ,
+          họ có thể chép lại 3 chìa, tự ký 3 phiếu và chuyển 10 triệu đi trong vài phút. Két không
+          phân biệt được, vì chữ ký nào cũng đúng chính chủ.
+        </p>
+        <p>
+          Vì vậy, câu "quản trị máy chủ không rút được tiền" trong hướng dẫn sử dụng của bản demo
+          <strong>chỉ đúng một phần</strong>: máy chủ không có nút rút tiền, nhưng có lúc cầm chìa
+          của người dùng. Ngoài ra, nếu mất cơ sở dữ liệu thì mất chìa của mọi người: tiền vẫn nằm
+          yên trong két, nhưng không ai ký được nữa. Người viết không tìm thấy chức năng xuất chìa
+          trong giao diện của bản demo.
+        </p>
+        <p>
+          Ý của Phúc cũng phải tin một bên, là Privy. Nếu Privy bị chiếm thì nguy hiểm tương tự.
+          Khác biệt là bên giữ chìa <strong>tách khỏi</strong> người vận hành DFund, nên người vận
+          hành DFund không tự làm được việc trên.
+        </p>
+        <p>
+          Lý do sâu xa: <span class="tag guess">(đoán)</span> bản demo ưu tiên
+          <strong>chạy được độc lập, dễ demo</strong>; thiết kế của Phúc ưu tiên
+          <strong>nguyên tắc "máy chủ không có quyền với tiền"</strong>. Đây là đánh đổi giữa tiện
+          lợi và mức bảo đảm.
+        </p>
+
+        <h4>c) Thời gian chờ bắt buộc hay tùy chọn?</h4>
+        <p>
+          Phúc coi thời gian chờ như <strong>chuông báo</strong>: nó cho người thiểu số kịp phủ
+          quyết hoặc rời quỹ. Bản demo coi đó là tùy chọn và mặc định tắt; mẫu "Simple" ghi rõ "chi
+          ngay khi đủ phiếu". <span class="tag guess">(đoán)</span> Với nhóm nhỏ tin nhau, chi nhanh
+          là tiện; và khi đã không có quyền rời quỹ thì thời gian chờ chỉ còn tác dụng cho việc phủ
+          quyết.
+        </p>
+        <p class="note">
+          Một ghi chú nhỏ: khi chia sẻ demo qua link, trang <code>/audit</code> đọc blockchain thông
+          qua chính máy chủ demo (máy chủ chỉ cho phép lệnh đọc). Như vậy kết quả kiểm chứng vẫn dựa
+          vào việc máy chủ đưa dữ liệu đúng.
+        </p>
+
+        <div class="src">
+          <p style="margin-top: 0">
+            <strong>Đã kiểm ở đâu</strong> (nhánh <code>demo</code>, cho ai muốn mở ra xem):
+          </p>
+          <ul style="margin-bottom: 0">
+            <li>
+              Két quỹ tổ chức không cho rút, ai cũng góp được:
+              <code>contracts/src/CommunityTreasury.sol</code>.
+            </li>
+            <li>
+              Quá bán, chờ, phủ quyết, thay ví, chỉ người đã bầu đồng ý mới bấm chi, cách tính phần
+              của két cũ: <code>contracts/src/CommunityFund.sol</code>.
+            </li>
+            <li>
+              Máy chủ tạo, cất và gửi chìa: <code>apps/backend/src/auth.ts</code>,
+              <code>apps/backend/src/passwords.ts</code>.
+            </li>
+            <li>
+              Quỹ mới mặc định không chờ: <code>apps/backend/src/drafts.ts</code>,
+              <code>packages/shared/src/format.ts</code>.
+            </li>
+            <li>
+              Script chỉ triển khai loại quỹ tổ chức: <code>apps/backend/scripts/deploy.ts</code>,
+              <code>apps/backend/scripts/deploy-local.ts</code>.
+            </li>
+            <li>
+              17 phép kiểm: <code>packages/shared/src/audit.ts</code>. Trang <code>/audit</code> đọc
+              qua máy chủ khi chia sẻ: <code>scripts/demo.mjs</code>.
+            </li>
+          </ul>
+        </div>
+
+        <div class="pager js-only">
+          <button type="button" data-go="-1">← Phần trước</button
+          ><button type="button" data-go="1">Phần sau →</button>
+        </div>
+      </section>
+
+      <!-- ===================== 4 ===================== -->
+      <section class="panel" id="p4" role="tabpanel" aria-labelledby="t4" tabindex="-1">
+        <h2>4. Câu hỏi để đi tới sản phẩm thật</h2>
+        <p>
+          Mỗi câu có: vì sao quan trọng, các lựa chọn, và lựa chọn nào gần bản của ai. "Kết hợp" là
+          lựa chọn người viết ghép từ ý của hai bên.
+        </p>
+        <div class="legend">
+          <span class="pill phuc">gần Phúc</span><span class="pill long">gần Long</span
+          ><span class="pill mix">kết hợp</span><span class="pill both">cả hai</span>
+        </div>
+
+        <div class="q" id="q1">
+          <h3>Q1. Người dùng chính là ai?</h3>
+          <p class="why">
+            <b>Vì sao quan trọng:</b> mọi luật khác (ai bỏ phiếu, có được rời quỹ không) đều suy ra
+            từ câu này.
+          </p>
+          <ol>
+            <li>
+              <i>a)</i> Nhóm người quen 2–20 người, ai cũng bỏ phiếu. →
+              <span class="pill phuc">gần Phúc</span>
+            </li>
+            <li>
+              <i>b)</i> Tổ chức, CLB đông người, vài người duyệt. →
+              <span class="pill long">gần Long</span>
+            </li>
+            <li>
+              <i>c)</i> Cả hai, mỗi nhóm một loại két. → <span class="pill mix">kết hợp</span>
+            </li>
+          </ol>
+        </div>
+
+        <div class="q" id="q2">
+          <h3>Q2. Tiền góp vào còn là của người góp không?</h3>
+          <p class="why">
+            <b>Vì sao quan trọng:</b> đây là câu "tiền là của ai". Nếu trả lời "còn", két phải tính
+            đúng phần của từng người, phần khó và dễ sai nhất.
+          </p>
+          <ol>
+            <li>
+              <i>a)</i> Còn: mỗi người có phần, rời quỹ mang theo. →
+              <span class="pill phuc">gần Phúc</span>
+            </li>
+            <li><i>b)</i> Không: góp là tài trợ. → <span class="pill long">gần Long</span></li>
+            <li>
+              <i>c)</i> Hai nút riêng: "Góp" (vẫn là của mình) và "Ủng hộ" (cho luôn). →
+              <span class="pill phuc">gần Phúc</span>: bộ thiết kế của Phúc đã có cả hai nút; bao
+              được trường hợp của Long
+            </li>
+          </ol>
+        </div>
+
+        <div class="q" id="q3">
+          <h3>Q3. Người không đồng ý thì làm gì?</h3>
+          <p class="why">
+            <b>Vì sao quan trọng:</b> thầy rất dễ hỏi "đa số làm bậy thì thiểu số được bảo vệ thế
+            nào".
+          </p>
+          <ol>
+            <li>
+              <i>a)</i> Thời gian chờ bắt buộc, cộng quyền rời quỹ mang phần mình theo (cộng phủ
+              quyết nếu quỹ bật). → <span class="pill phuc">gần Phúc</span>
+            </li>
+            <li>
+              <i>b)</i> Phủ quyết và ngưỡng cao hơn cho khoản lớn, do mỗi quỹ tự bật. →
+              <span class="pill long">gần Long</span> (bản hiện tại)
+            </li>
+            <li>
+              <i>c)</i> Như (b), nhưng thời gian chờ bắt buộc với mọi quỹ; lối ra tính sau. →
+              <span class="pill mix">kết hợp</span>
+            </li>
+          </ol>
+        </div>
+
+        <div class="q" id="q4">
+          <h3>Q4. Ai giữ chìa khóa ví?</h3>
+          <p class="why">
+            <b>Vì sao quan trọng:</b> chìa là quyền. Ai gom được chìa của đa số thì chi được tiền.
+          </p>
+          <ol>
+            <li>
+              <i>a)</i> Một công ty ví chuyên biệt (Privy) giữ hộ; máy chủ DFund không bao giờ thấy
+              chìa. → <span class="pill phuc">gần Phúc</span>
+            </li>
+            <li>
+              <i>b)</i> Máy chủ DFund tạo và cất chìa đã khóa bằng mật khẩu, mở khóa mỗi lần đăng
+              nhập. → <span class="pill long">gần Long</span> (bản hiện tại)
+            </li>
+            <li>
+              <i>c)</i> Giữ cách đăng nhập bằng mật khẩu, nhưng chìa được tạo và khóa ngay trong
+              trình duyệt; máy chủ chỉ cất cái hộp đã khóa và không bao giờ nhận mật khẩu thật. →
+              <span class="pill mix">kết hợp</span>. Giới hạn còn lại: máy chủ vẫn là bên gửi mã
+              trang web cho trình duyệt, nên nếu bị chiếm thì có thể sửa mã để lấy chìa. Đây là giới
+              hạn chung của mọi ví chạy trên web.
+            </li>
+          </ol>
+        </div>
+
+        <div class="q" id="q5">
+          <h3>Q5. Máy chủ hỏng hoặc bị hack thì sao?</h3>
+          <p class="why">
+            <b>Vì sao quan trọng:</b> đây là phép thử "app có blockchain khác app thường ở đâu".
+          </p>
+          <ol>
+            <li>
+              <i>a)</i> Máy chủ hỏng: tiền vẫn ở két, người dùng vẫn tự thao tác được, vì chìa không
+              phụ thuộc máy chủ. Máy chủ bị hack: chỉ hiển thị sai được, không chuyển được tiền. →
+              <span class="pill phuc">gần Phúc</span> (mục tiêu của thiết kế)
+            </li>
+            <li>
+              <i>b)</i> Chấp nhận máy chủ là bên được tin trong phạm vi đồ án, và nói rõ giới hạn
+              khi trình bày. → <span class="pill long">gần Long</span> (bản hiện tại)
+            </li>
+            <li>
+              <i>c)</i> Làm (b) cho buổi demo, và ghi (a) là việc bắt buộc trước khi có người dùng
+              thật. → <span class="pill mix">kết hợp</span>
+            </li>
+          </ol>
+        </div>
+
+        <div class="q" id="q6">
+          <h3>Q6. Blockchain bảo đảm được điều gì mà app thường không làm được?</h3>
+          <p class="why">
+            <b>Vì sao quan trọng:</b> nếu câu trả lời là "không gì cả", thì một app thường có cơ sở
+            dữ liệu cũng làm được DFund. Lựa chọn ở đây là: hai bạn đứng ra hứa bảo đảm nào.
+          </p>
+          <ol>
+            <li>
+              <i>a)</i> "Không ai, kể cả người làm app, chi được tiền khi thiếu phiếu." →
+              <span class="pill both">cả hai</span> cùng muốn; bản demo chỉ đạt được khi máy chủ
+              không cầm chìa (xem Q4)
+            </li>
+            <li>
+              <i>b)</i> "Ai cũng kiểm lại được lịch sử và nội dung đã duyệt." →
+              <span class="pill both">cả hai</span> đều có (<code>/audit</code>, vân tay)
+            </li>
+            <li>
+              <i>c)</i> "Người thiểu số luôn có lối ra." →
+              <span class="pill phuc">gần Phúc</span> (chỉ có ở ý Phúc)
+            </li>
+          </ol>
+        </div>
+
+        <div class="q" id="q7">
+          <h3>Q7. Cần có gì để thầy thấy đây đúng là đồ án blockchain?</h3>
+          <p class="why">
+            <b>Vì sao quan trọng:</b> hạn là 11/12, và thầy chấm phần blockchain. Dù chọn gì, cả hai
+            cần hiểu phần két đủ để tự giải thích.
+          </p>
+          <ol>
+            <li>
+              <i>a)</i> Demo trọn luồng trên két, mở <code>/audit</code>, giải thích được luật trong
+              két. → <span class="pill both">cả hai</span> bản đều làm được
+            </li>
+            <li>
+              <i>b)</i> Thêm câu trả lời "máy chủ không rút được tiền, vì máy chủ không cầm chìa". →
+              cần Q4 chọn (a) hoặc (c)
+            </li>
+            <li>
+              <i>c)</i> Nhấn vào điểm riêng: quy trình duyệt có vân tay (<span class="pill long"
+                >gần Long</span
+              >), hoặc lối ra cho thiểu số (<span class="pill phuc">gần Phúc</span>). → mỗi bên một
+              điểm
+            </li>
+          </ol>
+        </div>
+
+        <div class="q" id="q8">
+          <h3>Q8. Sau 11/12, lấy gì làm gốc?</h3>
+          <p class="why">
+            <b>Vì sao quan trọng:</b> nếu không chốt, hai bạn sẽ lại làm hai hướng song song.
+          </p>
+          <ol>
+            <li>
+              <i>a)</i> Bộ thiết kế trên <code>main</code> làm chuẩn; ý hay của bản demo được đưa
+              vào thiết kế. → <span class="pill phuc">gần Phúc</span>
+            </li>
+            <li>
+              <i>b)</i> Code demo làm gốc; viết lại tài liệu theo hướng quỹ tổ chức. →
+              <span class="pill long">gần Long</span>
+            </li>
+            <li>
+              <i>c)</i> Thiết kế làm "luật nền" (máy chủ không cầm chìa, thời gian chờ, kiểm chứng);
+              code demo làm "thân" (giao diện, tổ chức, yêu cầu chi); có hai loại quỹ. →
+              <span class="pill mix">kết hợp</span>
+            </li>
+          </ol>
+        </div>
+
+        <div class="pager js-only">
+          <button type="button" data-go="-1">← Phần trước</button
+          ><button type="button" data-go="1">Phần sau →</button>
+        </div>
+      </section>
+
+      <!-- ===================== 5 ===================== -->
+      <section class="panel" id="p5" role="tabpanel" aria-labelledby="t5" tabindex="-1">
+        <h2>5. Các hướng có thể</h2>
+        <p>
+          Mỗi hướng có hai mốc: <strong>tới 11/12</strong>, và
+          <strong>sau đó, hướng tới sản phẩm thật</strong>. Từ nay tới hạn chỉ còn thứ Hai và thứ Ba
+          để sửa code, vì từ thứ Tư 9/12 ngừng sửa code để tập demo. Bộ thiết kế chưa có code và
+          không đủ thời gian viết lại, nên ở cả ba hướng, bản nộp ngày 11/12 đều là bản demo hiện
+          có, có hoặc không sửa thêm. <span class="tag est">(ước lượng)</span>
+        </p>
+
+        <article class="dir a">
+          <div class="head"><h3>Hướng A: đi tiếp theo bản demo (quỹ tổ chức)</h3></div>
+          <div class="cols">
+            <div class="col">
+              <h4>Tới 11/12</h4>
+              <dl>
+                <dt>Làm</dt>
+                <dd>
+                  Không sửa chức năng. Sửa câu chưa đúng về máy chủ trong hướng dẫn sử dụng. Khi
+                  demo, chọn mẫu "Balanced" để thầy thấy thời gian chờ và phủ quyết. Dồn thời gian
+                  cho việc hiểu két và tập trả lời.
+                </dd>
+                <dt>Được</dt>
+                <dd>Ít rủi ro hỏng demo nhất; nhiều thời gian tập.</dd>
+                <dt>Mất</dt>
+                <dd>
+                  Với hai câu "máy chủ có rút được tiền không" và "thiểu số được bảo vệ thế nào",
+                  phải trả lời "hiện chưa, đây là hướng sửa".
+                </dd>
+                <dt>Rủi ro</dt>
+                <dd>Thầy đánh giá phần blockchain yếu đúng ở chỗ máy chủ cầm chìa.</dd>
+              </dl>
+            </div>
+            <div class="col">
+              <h4>Sau đó</h4>
+              <dl>
+                <dt>Làm</dt>
+                <dd>
+                  Chạy trên Base Sepolia; thử với vài CLB thật (Long đề xuất 3–5 tổ chức); sửa cách
+                  giữ chìa; viết lại bộ thiết kế theo hướng quỹ tổ chức.
+                </dd>
+                <dt>Được</dt>
+                <dd>Dùng lại gần hết code đã có; bài toán "thủ quỹ CLB" dễ giải thích.</dd>
+                <dt>Mất</dt>
+                <dd>
+                  Phần lớn bộ thiết kế của Phúc (lối ra, phần của từng người) phải bỏ hoặc viết lại.
+                </dd>
+                <dt>Rủi ro</dt>
+                <dd>
+                  Nếu không sửa cách giữ chìa, sản phẩm vẫn phải tin máy chủ, nên khó nói "không ai
+                  tự ý rút được tiền".
+                </dd>
+              </dl>
+            </div>
+          </div>
+        </article>
+
+        <article class="dir b">
+          <div class="head">
+            <h3>
+              Hướng B: giữ bản demo, sửa hai chỗ chạm tới bảo đảm, rồi ghép hai loại quỹ (kết hợp)
+            </h3>
+          </div>
+          <div class="cols">
+            <div class="col">
+              <h4>Tới 11/12</h4>
+              <dl>
+                <dt>Làm, theo thứ tự</dt>
+                <dd>
+                  <ol>
+                    <li>
+                      Thời gian chờ bắt buộc: két từ chối thời gian chờ bằng 0; mẫu "Simple" đổi
+                      thành chờ ngắn (ví dụ 1 phút cho dễ demo); bỏ lựa chọn "0" trên giao diện.
+                      <span class="tag est">(ước lượng: nửa ngày)</span>
+                    </li>
+                    <li>
+                      Lễ tân không cầm chìa: chìa được tạo và khóa trong trình duyệt; máy chủ chỉ
+                      cất cái hộp đã khóa. <span class="tag est">(ước lượng: 1 tới 1,5 ngày)</span>
+                    </li>
+                  </ol>
+                  Luật dừng: hết thứ Ba mà phần nào chưa xong, hoặc test chưa qua hết, thì bỏ phần
+                  đó và trả code về như cũ.
+                </dd>
+                <dt>Được</dt>
+                <dd>Trả lời hai câu hỏi trên tốt hơn; quỹ mới luôn có thời gian chờ.</dd>
+                <dt>Mất</dt>
+                <dd>Khoảng 2 ngày lẽ ra dùng để học và tập; Long cần đồng ý sửa code của Long.</dd>
+                <dt>Rủi ro</dt>
+                <dd>
+                  Sửa phần đăng nhập sát ngày demo có thể làm hỏng luồng chính; tài khoản và dữ liệu
+                  mẫu cũ có thể phải tạo lại <span class="tag unk">(chưa kiểm)</span>; két đã tạo
+                  thì không đổi được, chỉ két mới theo luật mới.
+                </dd>
+              </dl>
+            </div>
+            <div class="col">
+              <h4>Sau đó</h4>
+              <dl>
+                <dt>Làm</dt>
+                <dd>
+                  Lấy các nguyên tắc của bộ thiết kế làm luật nền; thêm loại "quỹ nhóm" có rời quỹ
+                  và tính phần đúng, bên cạnh "quỹ tổ chức" của Long; dùng chung luồng yêu cầu chi,
+                  vân tay, tổ chức và giao diện của Long.
+                </dd>
+                <dt>Được</dt>
+                <dd>Giữ được công sức của cả hai; phục vụ cả nhóm bạn lẫn CLB.</dd>
+                <dt>Mất</dt>
+                <dd>Hai loại két nghĩa là gấp đôi phần phải kiểm thử ở két.</dd>
+                <dt>Rủi ro</dt>
+                <dd>Phạm vi phình to; cần chốt loại nào làm trước.</dd>
+              </dl>
+            </div>
+          </div>
+        </article>
+
+        <article class="dir c">
+          <div class="head"><h3>Hướng C: lấy bộ thiết kế của Phúc làm gốc</h3></div>
+          <div class="cols">
+            <div class="col">
+              <h4>Tới 11/12</h4>
+              <dl>
+                <dt>Làm</dt>
+                <dd>
+                  Nộp bản demo hiện có như một bản thử nghiệm, không sửa chức năng. Trình bày bộ
+                  thiết kế như đích đến, và nói rõ bản demo khác thiết kế ở đâu (dùng phần 3).
+                </dd>
+                <dt>Được</dt>
+                <dd>
+                  Một câu chuyện nhất quán: "đây là thiết kế đích, đây là bản thử, đây là khoảng
+                  cách giữa hai bản".
+                </dd>
+                <dt>Mất</dt>
+                <dd>
+                  Bản demo vẫn mang các điểm khác thiết kế; tốn thời gian chuẩn bị phần trình bày
+                  thiết kế.
+                </dd>
+                <dt>Rủi ro</dt>
+                <dd>
+                  Thầy hỏi "vì sao demo không theo thiết kế"; bộ thiết kế chưa được Long đọc và góp
+                  ý.
+                </dd>
+              </dl>
+            </div>
+            <div class="col">
+              <h4>Sau đó</h4>
+              <dl>
+                <dt>Làm</dt>
+                <dd>
+                  Viết lại két theo đặc tả trên <code>main</code>; đăng nhập Google qua Privy, DFund
+                  trả gas hộ; chạy trên Base Sepolia; dùng bản demo làm tham khảo cho giao diện và
+                  các luồng.
+                </dd>
+                <dt>Được</dt>
+                <dd>Sản phẩm khớp nguyên tắc gốc; các bảo đảm đã được viết sẵn và kiểm được.</dd>
+                <dt>Mất</dt>
+                <dd>
+                  Phần lớn code của bản demo; luồng tổ chức của Long chỉ quay lại như một phần mở
+                  rộng.
+                </dd>
+                <dt>Rủi ro</dt>
+                <dd>
+                  Phạm vi rất lớn (thiết kế nhắm tới mức sản phẩm thật); phụ thuộc Privy và nhiều
+                  dịch vụ ngoài; cần nhiều tháng.
+                </dd>
+              </dl>
+            </div>
+          </div>
+        </article>
+
+        <div class="suggest">
+          <strong>Gợi ý của người viết</strong> (chỉ là gợi ý, hai bạn quyết): trước 11/12, chọn mức
+          sửa code vừa sức (A, hoặc B có luật dừng), vì điều quan trọng hơn là cả hai cùng hiểu két
+          và nói thật giới hạn; sau 11/12, chốt Q1 và Q2 trước khi viết thêm code, vì mọi thứ khác
+          phụ thuộc hai câu này.
+        </div>
+
+        <div class="pager js-only">
+          <button type="button" data-go="-1">← Phần trước</button
+          ><button type="button" data-go="1">Phần sau →</button>
+        </div>
+      </section>
+
+      <!-- ===================== 6 ===================== -->
+      <section class="panel" id="p6" role="tabpanel" aria-labelledby="t6" tabindex="-1">
+        <h2>6. Những chỗ cần cùng chốt</h2>
+        <p>Hai bạn tự điền ba cột sau.</p>
+        <table class="stack">
+          <thead>
+            <tr>
+              <th style="width: 40%">Câu hỏi</th>
+              <th class="c-phuc">Ý Phúc</th>
+              <th class="c-long">Ý Long</th>
+              <th>Chốt</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Q1. Người dùng chính là ai?</td>
+              <td class="blank" data-label="Ý Phúc"></td>
+              <td class="blank" data-label="Ý Long"></td>
+              <td class="blank" data-label="Chốt"></td>
+            </tr>
+            <tr>
+              <td>Q2. Tiền góp vào còn là của người góp không?</td>
+              <td class="blank" data-label="Ý Phúc"></td>
+              <td class="blank" data-label="Ý Long"></td>
+              <td class="blank" data-label="Chốt"></td>
+            </tr>
+            <tr>
+              <td>Q3. Người không đồng ý thì làm gì?</td>
+              <td class="blank" data-label="Ý Phúc"></td>
+              <td class="blank" data-label="Ý Long"></td>
+              <td class="blank" data-label="Chốt"></td>
+            </tr>
+            <tr>
+              <td>Q4. Ai giữ chìa khóa ví?</td>
+              <td class="blank" data-label="Ý Phúc"></td>
+              <td class="blank" data-label="Ý Long"></td>
+              <td class="blank" data-label="Chốt"></td>
+            </tr>
+            <tr>
+              <td>Q5. Máy chủ hỏng hoặc bị hack thì sao?</td>
+              <td class="blank" data-label="Ý Phúc"></td>
+              <td class="blank" data-label="Ý Long"></td>
+              <td class="blank" data-label="Chốt"></td>
+            </tr>
+            <tr>
+              <td>Q6. Hai bạn hứa với người dùng bảo đảm nào?</td>
+              <td class="blank" data-label="Ý Phúc"></td>
+              <td class="blank" data-label="Ý Long"></td>
+              <td class="blank" data-label="Chốt"></td>
+            </tr>
+            <tr>
+              <td>Q7. Cần gì để thầy thấy đây là đồ án blockchain?</td>
+              <td class="blank" data-label="Ý Phúc"></td>
+              <td class="blank" data-label="Ý Long"></td>
+              <td class="blank" data-label="Chốt"></td>
+            </tr>
+            <tr>
+              <td>Q8. Sau 11/12, lấy gì làm gốc?</td>
+              <td class="blank" data-label="Ý Phúc"></td>
+              <td class="blank" data-label="Ý Long"></td>
+              <td class="blank" data-label="Chốt"></td>
+            </tr>
+            <tr>
+              <td>Tới 11/12 đi hướng nào: A, B hay C?</td>
+              <td class="blank" data-label="Ý Phúc"></td>
+              <td class="blank" data-label="Ý Long"></td>
+              <td class="blank" data-label="Chốt"></td>
+            </tr>
+            <tr>
+              <td>Tuần này ai làm phần nào?</td>
+              <td class="blank" data-label="Ý Phúc"></td>
+              <td class="blank" data-label="Ý Long"></td>
+              <td class="blank" data-label="Chốt"></td>
+            </tr>
+            <tr>
+              <td>Ngày 11/12 ai trình bày phần nào, ai trả lời câu hỏi nào?</td>
+              <td class="blank" data-label="Ý Phúc"></td>
+              <td class="blank" data-label="Ý Long"></td>
+              <td class="blank" data-label="Chốt"></td>
+            </tr>
+          </tbody>
+        </table>
+
+        <div class="pager js-only">
+          <button type="button" data-go="-1">← Phần trước</button
+          ><button type="button" data-go="1">Phần sau →</button>
+        </div>
+      </section>
+
+      <!-- ===================== 7 ===================== -->
+      <section class="panel plan" id="p7" role="tabpanel" aria-labelledby="t7" tabindex="-1">
+        <h2>7. Các bước dự kiến</h2>
+        <div class="honest">
+          <strong>Chỉ áp dụng sau khi hai bạn chốt hướng.</strong> Thứ Hai 7/12 và thứ Ba 8/12 còn
+          được sửa code. Từ thứ Tư 9/12 ngừng sửa code để tập demo. Hai bạn tự chia việc.
+        </div>
+
+        <div class="week" aria-hidden="true">
+          <div class="day code"><b>T2 7/12</b>còn sửa code</div>
+          <div class="day code"><b>T3 8/12</b>còn sửa code</div>
+          <div class="day drill"><b>T4 9/12</b>ngừng sửa, tập</div>
+          <div class="day drill"><b>T5 10/12</b>tập</div>
+          <div class="day show"><b>T6 11/12</b>nộp, demo</div>
+        </div>
+
+        <p>
+          Trước đó, cuối tuần 5–6/12: hai bạn đọc tài liệu này, điền bảng ở phần 6 và chốt hướng.
+        </p>
+
+        <h3><span class="pill long">A</span> Nếu chọn hướng A</h3>
+        <table class="stack">
+          <thead>
+            <tr>
+              <th>Ngày</th>
+              <th>Việc</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Thứ Hai 7/12</td>
+              <td data-label="Việc">
+                Cả hai tự chạy demo từ đầu tới cuối trên máy mình. Sửa câu chưa đúng về máy chủ
+                trong hướng dẫn sử dụng. Chuẩn bị một quỹ mẫu dùng "Balanced". Đọc các bước chính
+                của két: góp, tạo đề xuất, bỏ phiếu, chờ, phủ quyết, chi.
+              </td>
+            </tr>
+            <tr>
+              <td>Thứ Ba 8/12</td>
+              <td data-label="Việc">
+                Chạy lại toàn bộ test, ghi kết quả thật. Viết kịch bản demo 5–7 phút và phần "giới
+                hạn và hướng phát triển". Học: chữ ký, máy chủ gửi hộ phiếu, vân tay, đổi luật giữa
+                chừng.
+              </td>
+            </tr>
+            <tr>
+              <td>Thứ Tư 9/12</td>
+              <td data-label="Việc">
+                Ngừng sửa code. Tập demo 2 lần trên đúng máy và mạng sẽ dùng. Chuẩn bị dự phòng:
+                video quay sẵn, ảnh chụp màn hình.
+              </td>
+            </tr>
+            <tr>
+              <td>Thứ Năm 10/12</td>
+              <td data-label="Việc">
+                Tập trả lời các câu Q4 tới Q7. Tập demo lần cuối. Kiểm lại link chia sẻ.
+              </td>
+            </tr>
+            <tr>
+              <td>Thứ Sáu 11/12</td>
+              <td data-label="Việc">Nộp bản demo, demo trực tiếp, trả lời câu hỏi.</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <h3><span class="pill mix">B</span> Nếu chọn hướng B</h3>
+        <table class="stack">
+          <thead>
+            <tr>
+              <th>Ngày</th>
+              <th>Việc</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Thứ Hai 7/12</td>
+              <td data-label="Việc">
+                Sửa 1 (thời gian chờ bắt buộc) kèm test. Bắt đầu sửa 2 (chìa tạo trong trình duyệt),
+                phần máy chủ, kèm test. Người còn lại đọc két và viết kịch bản demo.
+              </td>
+            </tr>
+            <tr>
+              <td>Thứ Ba 8/12</td>
+              <td data-label="Việc">
+                Xong sửa 2, phần giao diện. Chạy toàn bộ test. Tạo lại dữ liệu demo nếu cần. Chạy
+                demo từ đầu tới cuối. Cuối ngày áp luật dừng.
+              </td>
+            </tr>
+            <tr>
+              <td>Thứ Tư 9/12</td>
+              <td data-label="Việc">
+                Ngừng sửa code. Tập demo 2 lần. Viết phần "giới hạn và hướng phát triển", ghi rõ sửa
+                nào xong, sửa nào bỏ. Chuẩn bị dự phòng: video, ảnh chụp.
+              </td>
+            </tr>
+            <tr>
+              <td>Thứ Năm 10/12</td>
+              <td data-label="Việc">
+                Tập trả lời các câu Q4 tới Q7. Tập demo lần cuối. Kiểm lại link chia sẻ.
+              </td>
+            </tr>
+            <tr>
+              <td>Thứ Sáu 11/12</td>
+              <td data-label="Việc">Nộp bản demo, demo trực tiếp, trả lời câu hỏi.</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <h3><span class="pill phuc">C</span> Nếu chọn hướng C</h3>
+        <table class="stack">
+          <thead>
+            <tr>
+              <th>Ngày</th>
+              <th>Việc</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Thứ Hai 7/12</td>
+              <td data-label="Việc">
+                Cả hai tự chạy demo từ đầu tới cuối. Long đọc phần tóm tắt của bộ thiết kế (<code
+                  >docs/00-overview.md</code
+                >
+                và <code>docs/architecture/21-trust-and-boundaries.md</code> trên
+                <code>main</code>). Phúc đọc các bước chính của két trong bản demo.
+              </td>
+            </tr>
+            <tr>
+              <td>Thứ Ba 8/12</td>
+              <td data-label="Việc">
+                Chạy lại toàn bộ test, ghi kết quả thật. Chuẩn bị phần trình bày: thiết kế đích, bản
+                demo, khoảng cách giữa hai bản (dùng phần 3). Viết kịch bản demo.
+              </td>
+            </tr>
+            <tr>
+              <td>Thứ Tư 9/12</td>
+              <td data-label="Việc">
+                Ngừng sửa code. Tập demo và phần trình bày thiết kế. Chuẩn bị dự phòng: video, ảnh
+                chụp.
+              </td>
+            </tr>
+            <tr>
+              <td>Thứ Năm 10/12</td>
+              <td data-label="Việc">
+                Tập trả lời câu hỏi, nhất là "vì sao demo khác thiết kế". Tập lần cuối. Kiểm lại
+                link chia sẻ.
+              </td>
+            </tr>
+            <tr>
+              <td>Thứ Sáu 11/12</td>
+              <td data-label="Việc">Nộp bản demo, demo trực tiếp, trả lời câu hỏi.</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <div class="pager js-only">
+          <button type="button" data-go="-1">← Phần trước</button
+          ><button type="button" data-go="1" disabled>Phần sau →</button>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <div class="wrap">
+        <p>
+          Tài liệu này không thuộc bộ thiết kế chuẩn. Nó nằm trên nhánh <code>demo</code> để hai bạn
+          cùng sửa.
+        </p>
+        <p><strong>Bản gốc: README.md cùng thư mục</strong></p>
+      </div>
+    </footer>
+
+    <script>
+      (function () {
+        var doc = document;
+        doc.documentElement.className += " js";
+        var tabs = Array.prototype.slice.call(doc.querySelectorAll('[role="tab"]'));
+        var panels = tabs.map(function (t) {
+          return doc.getElementById(t.getAttribute("aria-controls"));
+        });
+        var nav = doc.querySelector(".tabs");
+        var current = 0;
+
+        function setHash(id) {
+          try {
+            history.replaceState(null, "", "#" + id);
+          } catch (e) {
+            /* bỏ qua */
+          }
+        }
+
+        function show(i, opts) {
+          opts = opts || {};
+          if (i < 0 || i >= tabs.length) return;
+          current = i;
+          tabs.forEach(function (t, k) {
+            var on = k === i;
+            t.setAttribute("aria-selected", on ? "true" : "false");
+            t.tabIndex = on ? 0 : -1;
+            panels[k].hidden = !on;
+          });
+          if (opts.focusTab) tabs[i].focus();
+          if (tabs[i].scrollIntoView) {
+            try {
+              tabs[i].scrollIntoView({ block: "nearest", inline: "center" });
+            } catch (e) {
+              /* bỏ qua */
+            }
+          }
+          if (!opts.keepHash) setHash(panels[i].id);
+          if (!opts.keepScroll) {
+            var top = nav.getBoundingClientRect().top + window.pageYOffset;
+            if (window.pageYOffset > top) window.scrollTo(0, top);
+          }
+        }
+
+        function fromHash() {
+          var id = decodeURIComponent((location.hash || "").slice(1));
+          if (!id) return false;
+          var el = doc.getElementById(id);
+          if (!el) return false;
+          var panel = el.closest ? el.closest('[role="tabpanel"]') : null;
+          var idx = panels.indexOf(panel);
+          if (idx < 0) return false;
+          show(idx, { keepHash: true, keepScroll: true });
+          if (el !== panel) el.scrollIntoView();
+          else window.scrollTo(0, 0);
+          return true;
+        }
+
+        tabs.forEach(function (t, i) {
+          t.addEventListener("click", function () {
+            show(i);
+          });
+          t.addEventListener("keydown", function (e) {
+            var k = e.key,
+              n = null;
+            if (k === "ArrowRight") n = (i + 1) % tabs.length;
+            else if (k === "ArrowLeft") n = (i - 1 + tabs.length) % tabs.length;
+            else if (k === "Home") n = 0;
+            else if (k === "End") n = tabs.length - 1;
+            if (n !== null) {
+              e.preventDefault();
+              show(n, { focusTab: true });
+            }
+          });
+        });
+
+        Array.prototype.forEach.call(doc.querySelectorAll("[data-go]"), function (b) {
+          b.addEventListener("click", function () {
+            show(current + Number(b.getAttribute("data-go")));
+          });
+        });
+
+        window.addEventListener("hashchange", fromHash);
+        window.addEventListener("load", function () {
+          if (location.hash) fromHash();
+        });
+        if (!fromHash()) show(0, { keepHash: true, keepScroll: true });
+      })();
+    </script>
+  </body>
+</html>

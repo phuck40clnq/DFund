@@ -1,30 +1,30 @@
 import { formatUnits, parseUnits } from "viem";
 
 export const TOKEN_DECIMALS = 6;
-export const TOKEN_SYMBOL = "tUSD";
+export const TOKEN_SYMBOL = "$";
 export const MAX_MEMBERS = 20;
 
 /** Indexed by the `State` enum of CommunityFund. */
 export const proposalStateLabels = [
-  "Đang bỏ phiếu",
-  "Đã duyệt, chờ chi",
-  "Bị bác",
-  "Hết hạn",
-  "Đã thực thi",
-  "Bị thay thế",
-  "Đang chờ thực thi",
-  "Đã hủy",
-  "Bị phủ quyết",
+  "Voting",
+  "Approved",
+  "Rejected",
+  "Expired",
+  "Executed",
+  "Superseded",
+  "Queued",
+  "Cancelled",
+  "Vetoed",
 ] as const;
 
 /** Indexed by the `Kind` enum of CommunityFund. */
 export const proposalKindLabels = [
-  "Chi tiền",
-  "Thêm thành viên",
-  "Loại thành viên",
-  "Đổi ngưỡng duyệt",
-  "Đổi chính sách duyệt chi",
-  "Thay ví thành viên",
+  "Payment",
+  "Add approver",
+  "Remove approver",
+  "Change required approvals",
+  "Update approval policy",
+  "Replace wallet",
 ] as const;
 
 export function shortAddress(value: string): string {
@@ -32,17 +32,19 @@ export function shortAddress(value: string): string {
 }
 
 export function formatToken(value: bigint): string {
-  return `${formatUnits(value, TOKEN_DECIMALS)} ${TOKEN_SYMBOL}`;
+  const negative = value < 0n;
+  const formatted = formatUnits(negative ? -value : value, TOKEN_DECIMALS);
+  return `${negative ? "-" : ""}${TOKEN_SYMBOL}${formatted}`;
 }
 
 /** Parses a user-typed amount without going through floating point. */
 export function parseTokenAmount(value: string): bigint {
   const text = value.trim().replace(",", ".");
-  if (!/^\d+(\.\d+)?$/.test(text)) throw new Error("Số tiền không hợp lệ");
+  if (!/^\d+(\.\d+)?$/.test(text)) throw new Error("Enter a valid amount");
   if ((text.split(".")[1] ?? "").length > TOKEN_DECIMALS)
-    throw new Error(`Số tiền chỉ được có tối đa ${TOKEN_DECIMALS} chữ số thập phân`);
+    throw new Error(`Amounts support up to ${TOKEN_DECIMALS} decimal places`);
   const amount = parseUnits(text, TOKEN_DECIMALS);
-  if (amount <= 0n) throw new Error("Số tiền phải lớn hơn 0");
+  if (amount <= 0n) throw new Error("Enter an amount greater than zero");
   return amount;
 }
 
@@ -61,9 +63,9 @@ export function clampThreshold(threshold: number, members: number): number {
 }
 
 export function formatDuration(seconds: number): string {
-  if (seconds % 86400 === 0) return `${seconds / 86400} ngày`;
-  if (seconds % 3600 === 0) return `${seconds / 3600} giờ`;
-  return `${Math.round(seconds / 60)} phút`;
+  if (seconds % 86400 === 0) return `${seconds / 86400} ${seconds === 86400 ? "day" : "days"}`;
+  if (seconds % 3600 === 0) return `${seconds / 3600} ${seconds === 3600 ? "hour" : "hours"}`;
+  return `${Math.round(seconds / 60)} ${Math.round(seconds / 60) === 1 ? "minute" : "minutes"}`;
 }
 
 /** Matches `CommunityFund.State`. */
@@ -112,16 +114,15 @@ export function policyError(policy: FundPolicy): string | null {
     policy.timelock,
     policy.vetoThreshold,
   ];
-  if (!values.every(whole)) return "Các giá trị chính sách phải là số nguyên không âm";
-  if (policy.largeSpendBps > 10_000) return "Tỷ lệ chi lớn tối đa là 100% số dư";
+  if (!values.every(whole)) return "Policy values must be non-negative integers";
+  if (policy.largeSpendBps > 10_000) return "The large-payment threshold cannot exceed 100%";
   if (policy.largeThreshold > MAX_MEMBERS || policy.vetoThreshold > MAX_MEMBERS)
-    return `Số phiếu tối đa là ${MAX_MEMBERS}`;
+    return `The maximum approval count is ${MAX_MEMBERS}`;
   if ((policy.largeSpendBps !== 0) !== (policy.largeThreshold !== 0))
-    return "Phải đặt cả tỷ lệ chi lớn và số phiếu cho khoản chi lớn, hoặc để trống cả hai";
+    return "Set both the large-payment percentage and its approval threshold, or disable both";
   if (policy.timelock !== 0 && (policy.timelock < MIN_TIMELOCK || policy.timelock > MAX_TIMELOCK))
-    return "Thời gian chờ phải từ 1 phút đến 14 ngày";
-  if (policy.vetoThreshold !== 0 && policy.timelock === 0)
-    return "Quyền phủ quyết cần có thời gian chờ";
+    return "The waiting period must be between 1 minute and 14 days";
+  if (policy.vetoThreshold !== 0 && policy.timelock === 0) return "Vetoes require a waiting period";
   return null;
 }
 
@@ -186,18 +187,49 @@ export function policyPreset(id: PolicyPresetId, members: number): FundPolicy {
   return NO_POLICY;
 }
 
+/** SharedFund always waits: its policy is the old one with a waiting period of at least 1 minute. */
+export function sharedPolicyError(policy: FundPolicy): string | null {
+  const problem = policyError(policy);
+  if (problem) return problem;
+  if (policy.timelock < MIN_TIMELOCK)
+    return "The waiting period must be between 1 minute and 14 days";
+  return null;
+}
+
+/** Default policy of a new SharedFund draft: the "simple" tier (03-contract.md §2.3). */
+export const SHARED_SIMPLE_POLICY: FundPolicy = {
+  largeSpendBps: 0,
+  largeThreshold: 0,
+  timelock: 3600,
+  vetoThreshold: 0,
+};
+
+/** Suggested SharedFund policies (03-contract.md §2.3): like `policyPreset`, but "simple" waits 1 hour. */
+export function sharedPolicyPreset(id: PolicyPresetId, members: number): FundPolicy {
+  return id === "simple" ? SHARED_SIMPLE_POLICY : policyPreset(id, members);
+}
+
 export const policyPresetLabels: Record<PolicyPresetId, { title: string; hint: string }> = {
   simple: {
-    title: "Đơn giản",
-    hint: "Đủ ngưỡng phiếu là chi được ngay. Hợp với nhóm bạn thân, khoản nhỏ.",
+    title: "Simple",
+    hint: "Execute as soon as enough approvals are received. Best for small, trusted groups.",
   },
   balanced: {
-    title: "Cân bằng (khuyến nghị)",
-    hint: "Khoản lớn cần nhiều phiếu hơn; mọi khoản chi chờ 24 giờ và có thể bị phủ quyết.",
+    title: "Balanced (recommended)",
+    hint: "Large payments need more approvals. All payments wait 24 hours and can be vetoed.",
   },
   strict: {
-    title: "Nghiêm ngặt",
-    hint: "Khoản chi trên 10% số dư cần tất cả thành viên; chờ 3 ngày. Hợp với quỹ lớn.",
+    title: "Strict",
+    hint: "Payments over 10% of the balance need unanimous approval and wait 3 days.",
+  },
+};
+
+/** Labels for SharedFund levels: like `policyPresetLabels`, but its "simple" waits (03-contract §2.3). */
+export const sharedPolicyPresetLabels: Record<PolicyPresetId, { title: string; hint: string }> = {
+  ...policyPresetLabels,
+  simple: {
+    title: "Simple",
+    hint: `Payments wait ${formatDuration(SHARED_SIMPLE_POLICY.timelock)} after enough approvals. Best for small, trusted groups.`,
   },
 };
 
@@ -205,27 +237,27 @@ export const policyPresetLabels: Record<PolicyPresetId, { title: string; hint: s
 export function describePolicy(policy: FundPolicy, members: number, threshold: number): string[] {
   const lines: string[] = [];
   if (policy.largeSpendBps === 0) {
-    lines.push(`Mọi khoản chi cần ${threshold}/${members} phiếu đồng ý.`);
+    lines.push(`Every payment needs ${threshold}/${members} approvals.`);
   } else {
     const strict = Math.max(threshold, Math.min(policy.largeThreshold, members));
     lines.push(
-      `Khoản chi đến ${policy.largeSpendBps / 100}% số dư quỹ cần ${threshold}/${members} phiếu.`,
-      `Khoản chi lớn hơn, và mọi thay đổi luật quỹ, cần ${strict}/${members} phiếu.`,
+      `Payments up to ${policy.largeSpendBps / 100}% of the balance need ${threshold}/${members} approvals.`,
+      `Larger payments and rule changes need ${strict}/${members} approvals.`,
     );
   }
   if (policy.timelock === 0) {
-    lines.push("Đủ phiếu là thực thi được ngay, không có thời gian chờ.");
+    lines.push("Approved proposals can execute immediately.");
   } else {
     lines.push(
-      `Sau khi đủ phiếu, đề xuất phải chờ ${formatDuration(policy.timelock)} rồi mới thực thi. Trong lúc chờ, thành viên có thể rời quỹ và nhận phần của mình.`,
+      `After approval, proposals must wait ${formatDuration(policy.timelock)} before execution.`,
     );
     lines.push(
       policy.vetoThreshold === 0
-        ? "Không có quyền phủ quyết."
-        : `Trong thời gian chờ, ${policy.vetoThreshold} thành viên phủ quyết là chặn được đề xuất.`,
+        ? "Vetoes are disabled."
+        : `During the waiting period, blocking the proposal requires ${policy.vetoThreshold} veto ${policy.vetoThreshold === 1 ? "vote" : "votes"}.`,
     );
   }
-  lines.push("Người đề xuất có thể hủy đề xuất của mình bất cứ lúc nào trước khi thực thi.");
+  lines.push("The proposer can cancel before execution.");
   return lines;
 }
 
@@ -257,4 +289,9 @@ export function waitFor(policy: FundPolicy, kind: number): number {
   return kind === ProposalKind.ReplaceMember
     ? Math.max(policy.timelock, RECOVERY_DELAY)
     : policy.timelock;
+}
+
+/** "1 proposal", "2 proposals"; pass the plural when it is not the word plus "s". */
+export function counted(count: number | bigint, singular: string, plural = `${singular}s`): string {
+  return `${count} ${count == 1 ? singular : plural}`;
 }

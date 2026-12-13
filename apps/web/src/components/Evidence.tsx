@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { sha256, type Address } from "viem";
-import { ExplorerLink, Notice, TxProgress } from "../ui";
+import { CopyButton, ExplorerLink, Notice, TxProgress } from "../ui";
 import { api, apiBlob, json } from "../api";
 import { askConfirm } from "../confirm";
 import { useAutoRefresh } from "../hooks";
@@ -42,12 +42,14 @@ export function EvidencePanel({
   wallet,
   isMember,
   nameOf,
+  requestDigest,
 }: {
   fund: Address;
   id: bigint;
   wallet: EvmWallet;
   isMember: boolean;
   nameOf: (address: string) => string;
+  requestDigest?: string;
 }) {
   const [items, setItems] = useState<Item[]>([]);
   const [file, setFile] = useState<File | null>(null);
@@ -60,8 +62,10 @@ export function EvidencePanel({
   const input = useRef<HTMLInputElement>(null);
   const load = useCallback(async () => {
     const result = await api<{ evidence: Item[] }>(`/funds/${fund}/evidence?proposal=${id}`);
-    setItems(result.evidence);
-  }, [fund, id]);
+    setItems(
+      result.evidence.filter((item) => item.digest.toLowerCase() !== requestDigest?.toLowerCase()),
+    );
+  }, [fund, id, requestDigest]);
   useAutoRefresh(load, busy, localDemo ? 5000 : 15000);
   useEffect(() => {
     queueMicrotask(() => {
@@ -73,30 +77,30 @@ export function EvidencePanel({
     setError("");
     setStatus("");
     setTx(null);
-    if (!file) return setError("Chọn một tệp để đính kèm");
+    if (!file) return setError("Choose a file to attach");
     if (!ACCEPTED.includes(file.type))
-      return setError("Chỉ nhận PDF, ảnh PNG/JPEG/WebP hoặc tệp văn bản thuần (.txt)");
+      return setError("Choose a PDF, PNG, JPEG, WebP or plain text file");
     if (file.size === 0 || file.size > MAX_BYTES)
-      return setError("Tệp phải nặng từ 1 byte đến 2 MB");
+      return setError("The file must be between 1 byte and 2 MB");
     const name = label.trim();
     if (!name || new TextEncoder().encode(name).length > 80)
-      return setError("Nhãn chứng từ cần từ 1 đến 80 byte");
+      return setError("The label must be between 1 and 80 UTF-8 bytes");
     setBusy(true);
     let failedInTx = false;
     try {
       const bytes = new Uint8Array(await file.arrayBuffer());
       const digest = sha256(bytes);
       const ok = await askConfirm({
-        title: "Đính kèm chứng từ vào đề xuất?",
+        title: "Attach this file to the proposal?",
         rows: [
-          ["Đề xuất", `#${id}`],
-          ["Tệp", `${file.name} · ${size(file.size)}`],
-          ["Nhãn", name],
-          ["Mã SHA-256", `${digest.slice(0, 18)}…${digest.slice(-6)}`],
+          ["Proposal", `#${id}`],
+          ["File", `${file.name} · ${size(file.size)}`],
+          ["Label", name],
+          ["SHA-256 hash", `${digest.slice(0, 18)}…${digest.slice(-6)}`],
         ],
         message:
-          "Mã băm của tệp được ghi lên blockchain và không thể sửa. Tệp lưu trên máy chủ DFund, chỉ thành viên quỹ xem được.",
-        confirmLabel: "Ký và đính kèm",
+          "The file hash is recorded on the blockchain. The file is stored by DFund and is available to fund participants.",
+        confirmLabel: "Sign and attach",
       });
       if (!ok) return;
       await api(`/funds/${fund}/evidence`, {
@@ -107,7 +111,7 @@ export function EvidencePanel({
         if (stage.step === "failed") failedInTx = true;
         setTx(stage);
       });
-      setStatus("Đã đính kèm chứng từ. Mã băm của tệp đã được ghi trên blockchain.");
+      setStatus("Attachment added. Its file hash is recorded on the blockchain.");
       setFile(null);
       setLabel("");
       if (input.current) input.current.value = "";
@@ -115,7 +119,7 @@ export function EvidencePanel({
     } catch (cause) {
       // A failed transaction already explains itself in the progress panel.
       if (!failedInTx)
-        setError(cause instanceof Error ? cause.message : "Không thể đính kèm chứng từ");
+        setError(cause instanceof Error ? cause.message : "Could not attach the file");
     } finally {
       setBusy(false);
     }
@@ -133,21 +137,17 @@ export function EvidencePanel({
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
-      link.download = item.file_name ?? "chung-tu";
+      link.download = item.file_name ?? "attachment";
       link.click();
       setTimeout(() => URL.revokeObjectURL(url), 10_000);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Không tải được tệp");
+      setError(cause instanceof Error ? cause.message : "Could not download the file");
     }
   }
 
   return (
     <section className="card form-card evidence-panel">
-      <h2>Chứng từ đính kèm</h2>
-      <p>
-        Hóa đơn, báo giá hoặc biên lai. Mã SHA-256 của tệp được ghi trên blockchain; khi tải về,
-        trang này tự băm lại tệp để chắc chắn nó không bị tráo.
-      </p>
+      <h2>Attachments</h2>
       {items.length ? (
         <div className="member-list">
           {items.map((item) => (
@@ -156,64 +156,69 @@ export function EvidencePanel({
                 <strong>{item.label}</strong>
                 <small>
                   {nameOf(item.member)}
-                  {item.block_time && ` · ${new Date(item.block_time).toLocaleString("vi-VN")}`}
+                  {item.block_time && ` · ${new Date(item.block_time).toLocaleString("en-GB")}`}
                   {item.file_name && ` · ${item.file_name} (${size(item.size ?? 0)})`}
                 </small>
-                <small title={item.digest}>
-                  SHA-256 {item.digest.slice(0, 14)}…{item.digest.slice(-6)} ·{" "}
-                  <ExplorerLink type="tx" value={item.transaction_hash}>
-                    {localDemo ? undefined : "giao dịch"}
-                  </ExplorerLink>
-                </small>
+                <details className="address-details">
+                  <summary>File details</summary>
+                  <div className="address-details-content">
+                    <code>{item.digest}</code>
+                    <CopyButton value={item.digest} label="Copy hash" />
+                    <ExplorerLink type="tx" value={item.transaction_hash} />
+                  </div>
+                </details>
               </div>
               <div className="member-actions">
                 {checks[item.digest] === "ok" && (
-                  <span className="pill green">✓ Khớp mã băm trên chuỗi</span>
+                  <span className="pill green">✓ File matches the recorded hash</span>
                 )}
                 {checks[item.digest] === "bad" && (
-                  <span className="pill red">✕ Tệp KHÔNG khớp mã băm trên chuỗi</span>
+                  <span className="pill red">✕ File does not match the recorded hash</span>
                 )}
                 {item.file_name ? (
                   <button className="secondary" onClick={() => open(item)}>
-                    Tải về và kiểm tra
+                    Download and verify
                   </button>
                 ) : (
-                  <span className="pill gray">Tệp không có trên máy chủ</span>
+                  <span className="pill gray">File unavailable</span>
                 )}
               </div>
             </div>
           ))}
         </div>
       ) : (
-        <p className="muted">Chưa có chứng từ nào cho đề xuất này.</p>
+        <p className="muted">No attachments yet.</p>
       )}
       {isMember && (
         <div className="evidence-form">
           <label>
-            Tệp chứng từ (PDF, ảnh hoặc .txt, tối đa 2 MB)
+            File (PDF, image or .txt, up to 2 MB)
             <input
               ref={input}
               type="file"
               accept=".pdf,.png,.jpg,.jpeg,.webp,.txt,application/pdf,image/*,text/plain"
               onChange={(event) => setFile(event.target.files?.[0] ?? null)}
             />
+            <small className="file-name">{file ? file.name : "No file chosen"}</small>
           </label>
           <label>
-            Nhãn
+            Label
             <input
               value={label}
               onChange={(event) => setLabel(event.target.value)}
               maxLength={80}
-              placeholder="Ví dụ: Hóa đơn khách sạn"
+              placeholder="For example: Venue quote"
             />
           </label>
           <button className="secondary" disabled={busy || !file} onClick={attach}>
-            {busy ? "Đang xử lý…" : "Đính kèm chứng từ"}
+            {busy ? "Processing…" : "Attach file"}
           </button>
         </div>
       )}
-      {!isMember && <small className="muted">Chỉ thành viên quỹ mới đính kèm được chứng từ.</small>}
-      <TxProgress stage={tx} label="Đính kèm chứng từ" />
+      {!isMember && (
+        <small className="muted">Only fund approvers can add on-chain attachments.</small>
+      )}
+      <TxProgress stage={tx} label="Attach file" />
       {status && <Notice message={status} kind="success" />}
       {error && <Notice message={error} kind="error" />}
     </section>

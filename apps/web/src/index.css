@@ -1,7 +1,9 @@
 :root {
   font-family: "Inter", "Segoe UI", Roboto, Arial, sans-serif;
-  color: #14231b;
-  background: #f4f8f5;
+  color: light-dark(#263b2d, #eef1e7);
+  background: light-dark(#eef1e6, #1e231e);
+  font-size: 16px;
+  line-height: 1.5;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
@@ -23,14 +25,14 @@ button {
   cursor: pointer;
 }
 a {
-  color: #1f9d55;
+  color: light-dark(#315a3c, #bfe3a4);
   text-decoration: none;
 }
 a:hover {
   text-decoration: underline;
 }
 :focus-visible {
-  outline: 3px solid #8fd5ac;
+  outline: 3px solid light-dark(#a3bc78, #7f9c5a);
   outline-offset: 3px;
 }
 h1,
@@ -41,4 +43,9 @@ p {
 }
 h1 {
   letter-spacing: 0;
+}
+
+small {
+  font-size: 0.875rem;
+  line-height: 1.5;
 }

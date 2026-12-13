@@ -1,9 +1,9 @@
-import type { FastifyInstance } from "fastify";
+import type { FastifyInstance, FastifyRequest } from "fastify";
 import { decodeEventLog, getAddress, type Hex } from "viem";
-import { fundEventAbi } from "@dfund/shared";
+import { fundEventAbi, sharedFundEventAbi } from "@dfund/shared";
 import { publicClient } from "./chain.js";
 import { db, transaction } from "./db.js";
-import { ClientError, requireFundMember } from "./helpers.js";
+import { ClientError, addressOf, requireAddress, requireFundMember } from "./helpers.js";
 import { reconcileMembers } from "./membership.js";
 
 const encodeArgs = (value: unknown) =>
@@ -11,7 +11,41 @@ const encodeArgs = (value: unknown) =>
     typeof item === "bigint" ? item.toString() : item,
   );
 
-async function syncFund(fund: { fund_address: string; transaction_hash: string }) {
+type IndexedFund = { fund_address: string; transaction_hash: string; fund_kind?: string | null };
+type DecodedEvent = { eventName: string; args: unknown };
+
+/** A SharedFund log the indexer cannot decode stops that fund's sync, so no event is ever skipped (05 §2.5). */
+export class UnknownFundLogError extends Error {
+  constructor(
+    readonly fund: string,
+    readonly topic0: string,
+  ) {
+    super(`Unknown event ${topic0} from fund ${fund}`);
+  }
+}
+
+/** Decodes one log with the ABI of the fund's kind; `null` means an old-fund log to skip, as before. */
+export function decodeFundLog(
+  kind: string | null | undefined,
+  fund: string,
+  log: { data: Hex; topics: readonly Hex[] },
+): DecodedEvent | null {
+  const topics = [...log.topics] as [Hex, ...Hex[]];
+  if (kind === "shared") {
+    try {
+      return decodeEventLog({ abi: sharedFundEventAbi, data: log.data, topics });
+    } catch {
+      throw new UnknownFundLogError(fund, topics[0]);
+    }
+  }
+  try {
+    return decodeEventLog({ abi: fundEventAbi, data: log.data, topics });
+  } catch {
+    return null;
+  }
+}
+
+export async function syncFund(fund: IndexedFund) {
   const address = getAddress(fund.fund_address);
   const deployment = await publicClient.getTransactionReceipt({
     hash: fund.transaction_hash as Hex,
@@ -36,26 +70,18 @@ async function syncFund(fund: { fund_address: string; transaction_hash: string }
     }
     return time;
   };
-  for (let from = start; from <= latest; from += 1000n) {
-    const to = from + 999n > latest ? latest : from + 999n;
+  // https://sepolia.base.org refuses eth_getLogs over more than 200 blocks.
+  for (let from = start; from <= latest; from += 200n) {
+    const to = from + 199n > latest ? latest : from + 199n;
     const logs = await publicClient.getLogs({ address, fromBlock: from, toBlock: to });
-    const rows: {
-      log: (typeof logs)[number];
-      event: ReturnType<typeof decodeEventLog<typeof fundEventAbi>>;
-      time: string;
-    }[] = [];
+    const rows: { log: (typeof logs)[number]; event: DecodedEvent; time: string }[] = [];
     for (const log of logs) {
-      if (!log.topics.length) continue;
-      try {
-        const event = decodeEventLog({
-          abi: fundEventAbi,
-          data: log.data,
-          topics: [...log.topics] as [Hex, ...Hex[]],
-        });
-        rows.push({ log, event, time: await blockTime(log.blockNumber) });
-      } catch {
+      if (!log.topics.length) {
+        if (fund.fund_kind === "shared") throw new UnknownFundLogError(address, "none");
         continue;
       }
+      const event = decodeFundLog(fund.fund_kind, address, log);
+      if (event) rows.push({ log, event, time: await blockTime(log.blockNumber) });
     }
     await transaction(async (client) => {
       await client.query(
@@ -88,7 +114,7 @@ async function syncFund(fund: { fund_address: string; transaction_hash: string }
 
 // One in-flight sync per fund, shared by the timer and on-demand history requests.
 const running = new Map<string, Promise<void>>();
-function syncOnce(fund: { fund_address: string; transaction_hash: string }) {
+function syncOnce(fund: IndexedFund) {
   const key = fund.fund_address.toLowerCase();
   let task = running.get(key);
   if (!task) {
@@ -101,7 +127,7 @@ function syncOnce(fund: { fund_address: string; transaction_hash: string }) {
 // An in-flight sync may have read the chain head before the caller's latest transaction, so
 // an on-demand read waits for one that starts afterwards. Concurrent callers share that one.
 const queued = new Map<string, Promise<void>>();
-function syncFromNow(fund: { fund_address: string; transaction_hash: string }) {
+function syncFromNow(fund: IndexedFund) {
   const key = fund.fund_address.toLowerCase();
   const current = running.get(key);
   if (!current) return syncOnce(fund);
@@ -120,18 +146,19 @@ function syncFromNow(fund: { fund_address: string; transaction_hash: string }) {
 
 export async function syncAllFunds(app: FastifyInstance) {
   try {
-    const result = await db.query<{ fund_address: string; transaction_hash: string }>(
-      "SELECT fund_address, transaction_hash FROM drafts WHERE fund_address IS NOT NULL AND transaction_hash IS NOT NULL",
+    const result = await db.query<IndexedFund>(
+      "SELECT fund_address, transaction_hash, fund_kind FROM drafts WHERE fund_address IS NOT NULL AND transaction_hash IS NOT NULL",
     );
     for (const fund of result.rows) {
       try {
         await syncOnce(fund);
       } catch (error) {
-        app.log.error({ error, fund: fund.fund_address }, "Fund event sync failed");
+        const topic0 = error instanceof UnknownFundLogError ? error.topic0 : undefined;
+        app.log.error({ error, fund: fund.fund_address, topic0 }, "Fund event sync failed");
       }
     }
   } catch (error) {
-    app.log.error({ error }, "Không thể đồng bộ sự kiện blockchain");
+    app.log.error({ error }, "Could not sync blockchain activity");
   }
 }
 
@@ -140,8 +167,8 @@ export async function syncAllFunds(app: FastifyInstance) {
  * quickly and reports `stale` when it did not, so callers can still answer from what is indexed.
  */
 export async function refreshFund(app: FastifyInstance, fund: string): Promise<{ stale: boolean }> {
-  const deployed = await db.query<{ fund_address: string; transaction_hash: string }>(
-    "SELECT fund_address, transaction_hash FROM drafts WHERE fund_address = $1 AND transaction_hash IS NOT NULL",
+  const deployed = await db.query<IndexedFund>(
+    "SELECT fund_address, transaction_hash, fund_kind FROM drafts WHERE fund_address = $1 AND transaction_hash IS NOT NULL",
     [fund.toLowerCase()],
   );
   if (!deployed.rows[0]) return { stale: false };
@@ -156,6 +183,23 @@ export async function refreshFund(app: FastifyInstance, fund: string): Promise<{
   return { stale: !(await Promise.race([sync, timeout])) };
 }
 
+/**
+ * A SharedFund's activity is open to any signed-in user, so outsiders can check it before donating
+ * (05-app.md SC-03, tier 2). Old funds stay members-only, as before.
+ */
+async function historyAccess(request: FastifyRequest, rawAddress: unknown) {
+  const fund = addressOf(rawAddress);
+  const known = await db.query<{ fund_kind: string | null }>(
+    "SELECT fund_kind FROM drafts WHERE fund_address = $1",
+    [fund.toLowerCase()],
+  );
+  if (known.rows[0]?.fund_kind === "shared") {
+    await requireAddress(request);
+    return fund;
+  }
+  return (await requireFundMember(request, rawAddress)).fund;
+}
+
 export function registerHistoryRoutes(app: FastifyInstance) {
   app.get<{ Params: { address: string }; Querystring: { before?: string } }>(
     "/funds/:address/history",
@@ -167,15 +211,15 @@ export function registerHistoryRoutes(app: FastifyInstance) {
           before.length > 32 ||
           !/^(0|[1-9]\d*):(0|[1-9]\d*)$/.test(before))
       )
-        throw new ClientError("Vị trí lịch sử không hợp lệ");
+        throw new ClientError("Invalid activity cursor");
       const [beforeBlock, beforeIndex] = before?.split(":") ?? [];
       if (
         beforeBlock !== undefined &&
         beforeIndex !== undefined &&
         (BigInt(beforeBlock) > 9_223_372_036_854_775_807n || BigInt(beforeIndex) > 2_147_483_647n)
       )
-        throw new ClientError("Vị trí lịch sử không hợp lệ");
-      const { fund } = await requireFundMember(request, request.params.address);
+        throw new ClientError("Invalid activity cursor");
+      const fund = await historyAccess(request, request.params.address);
       const address = fund.toLowerCase();
       // Serve fresh data when the node answers quickly; fall back to what is indexed otherwise.
       const { stale } = await refreshFund(app, address);

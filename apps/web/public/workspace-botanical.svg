@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1000" viewBox="0 0 1600 1000" fill="none">
+  <defs>
+    <linearGradient id="wash" x1="1550" y1="0" x2="650" y2="650" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#d6e3c8" stop-opacity=".6"/>
+      <stop offset="1" stop-color="#eef1e6" stop-opacity="0"/>
+    </linearGradient>
+    <g id="leaf-and-stalk">
+      <path d="M0 0H20" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+      <path d="M18 0C40-25 78-27 106 0C78 27 40 25 18 0Z" fill="currentColor"/>
+    </g>
+  </defs>
+  <path fill="url(#wash)" d="M0 0h1600v1000H0z"/>
+  <g opacity=".16" color="#7c9a66">
+    <g stroke="#6d8b59" stroke-width="2" stroke-linecap="round">
+      <path d="M1625-35C1584-4 1548 35 1536 77C1530 98 1527 121 1527 142C1527 166 1530 190 1537 209C1544 235 1555 255 1562 274C1578 310 1594 357 1609 390"/>
+    </g>
+    <g>
+      <use href="#leaf-and-stalk" transform="translate(1536 77) rotate(-145) scale(1.15)"/>
+      <use href="#leaf-and-stalk" transform="translate(1536 77) rotate(-55)"/>
+      <use href="#leaf-and-stalk" transform="translate(1527 142) rotate(-155)"/>
+      <use href="#leaf-and-stalk" transform="translate(1527 142) rotate(-35) scale(1.1)"/>
+      <use href="#leaf-and-stalk" transform="translate(1537 209) rotate(-150) scale(1.15)"/>
+      <use href="#leaf-and-stalk" transform="translate(1537 209) rotate(-30)"/>
+      <use href="#leaf-and-stalk" transform="translate(1562 274) rotate(-145)"/>
+      <use href="#leaf-and-stalk" transform="translate(1562 274) rotate(-30) scale(1.1)"/>
+    </g>
+  </g>
+  <g opacity=".12" color="#8ba372">
+    <g stroke="#789363" stroke-width="2" stroke-linecap="round">
+      <path d="M-35 185C4 216 32 253 44 289C55 313 61 337 61 361C61 389 57 413 50 438C44 466 35 489 23 511C10 551-4 591-16 626"/>
+    </g>
+    <g>
+      <use href="#leaf-and-stalk" transform="translate(44 289) rotate(-145)"/>
+      <use href="#leaf-and-stalk" transform="translate(44 289) rotate(-35)"/>
+      <use href="#leaf-and-stalk" transform="translate(61 361) rotate(-155) scale(.9)"/>
+      <use href="#leaf-and-stalk" transform="translate(61 361) rotate(-25) scale(1.1)"/>
+      <use href="#leaf-and-stalk" transform="translate(50 438) rotate(-150)"/>
+      <use href="#leaf-and-stalk" transform="translate(50 438) rotate(-30) scale(1.05)"/>
+      <use href="#leaf-and-stalk" transform="translate(23 511) rotate(-145)"/>
+      <use href="#leaf-and-stalk" transform="translate(23 511) rotate(-25)"/>
+    </g>
+  </g>
+</svg>

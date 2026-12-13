@@ -2,7 +2,7 @@ import type { FastifyInstance } from "fastify";
 import { BaseError, ContractFunctionRevertedError, createWalletClient, http } from "viem";
 import { mnemonicToAccount, privateKeyToAccount } from "viem/accounts";
 import { contractErrorAbi, fundAbi } from "@dfund/shared";
-import { chain, publicClient, rpcUrl } from "./chain.js";
+import { chain, isSharedFund, publicClient, rpcUrl } from "./chain.js";
 import {
   ClientError,
   bodyOf,
@@ -33,27 +33,36 @@ const allowRelay = createRateLimiter(local ? 600 : 30, 60 * 60_000);
 const MIN_RELAYER_BALANCE = 10n ** 14n; // 0.0001 ETH
 
 const reasons: Record<string, string> = {
-  AlreadyVoted: "Bạn đã bỏ phiếu cho đề xuất này rồi.",
-  NotActive: "Đề xuất không còn ở trạng thái đang bỏ phiếu.",
-  NotMember: "Bạn không phải thành viên của quỹ này.",
-  InvalidSignature: "Chữ ký phiếu không hợp lệ. Hãy thử ký lại.",
-  UnknownProposal: "Không tìm thấy đề xuất này.",
+  AlreadyVoted: "You have already voted on this proposal.",
+  NotActive: "Voting has closed for this proposal.",
+  NotMember: "You are not an approver for this fund.",
+  InvalidSignature: "Invalid vote signature. Please sign again.",
+  UnknownProposal: "Proposal not found.",
 };
 
 export function registerRelayRoutes(app: FastifyInstance) {
   app.post("/relay/vote", async (request) => {
-    if (!account || !wallet) throw new ClientError("Dịch vụ trả gas hộ chưa được bật", 503);
+    if (!account || !wallet) throw new ClientError("Sponsored voting is not enabled", 503);
     const user = await requireAddress(request);
     const body = bodyOf(request);
     const { fund } = await requireFundMember(request, body.fund);
+    // R-74: the server never moves a SharedFund's money or votes, so it never sponsors those votes.
+    if (await isSharedFund(fund))
+      throw new ClientError(
+        "Sponsored voting is not available for this fund type. Vote with your own wallet.",
+        409,
+      );
     if (typeof body.id !== "string" || !/^\d{1,18}$/.test(body.id))
-      throw new ClientError("Mã đề xuất không hợp lệ");
-    if (typeof body.approve !== "boolean") throw new ClientError("Lựa chọn bỏ phiếu không hợp lệ");
-    const signature = hexOf(body.signature, 65, "Chữ ký");
+      throw new ClientError("Invalid proposal ID");
+    if (typeof body.approve !== "boolean") throw new ClientError("Invalid vote choice");
+    const signature = hexOf(body.signature, 65, "Signature");
     if (!allowRelay(user.toLowerCase()))
-      throw new ClientError("Bạn đã dùng quá nhiều lượt trả gas hộ. Vui lòng thử lại sau.", 429);
+      throw new ClientError("Sponsored vote limit reached. Please try again later.", 429);
     if ((await publicClient.getBalance({ address: account.address })) < MIN_RELAYER_BALANCE)
-      throw new ClientError("Dịch vụ trả gas hộ tạm hết ETH. Hãy bỏ phiếu bằng ví của bạn.", 503);
+      throw new ClientError(
+        "The fee sponsor has run out of test ETH. Vote using your own wallet instead.",
+        503,
+      );
     // The voter is always the signed-in user, whoever the signature claims to be from.
     try {
       const { request: call } = await publicClient.simulateContract({
@@ -65,7 +74,7 @@ export function registerRelayRoutes(app: FastifyInstance) {
       });
       const hash = await wallet.writeContract(call);
       const receipt = await publicClient.waitForTransactionReceipt({ hash });
-      if (receipt.status !== "success") throw new ClientError("Giao dịch bị hoàn tác", 502);
+      if (receipt.status !== "success") throw new ClientError("Transaction reverted", 502);
       return { transactionHash: hash };
     } catch (error) {
       if (error instanceof ClientError) throw error;
@@ -76,10 +85,7 @@ export function registerRelayRoutes(app: FastifyInstance) {
       const name = revert instanceof ContractFunctionRevertedError ? revert.data?.errorName : null;
       if (name && reasons[name]) throw new ClientError(reasons[name]);
       app.log.warn({ error }, "Relayed vote failed");
-      throw new ClientError(
-        "Không thể gửi phiếu hộ. Hãy thử lại hoặc bỏ phiếu bằng ví của bạn.",
-        502,
-      );
+      throw new ClientError("Could not sponsor your vote. Try again or use your own wallet.", 502);
     }
   });
 }

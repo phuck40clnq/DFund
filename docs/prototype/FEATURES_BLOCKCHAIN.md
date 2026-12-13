@@ -1,5 +1,7 @@
 # DFund — tính năng và giá trị blockchain
 
+> **Lỗi thời (ghi khi gộp `demo` vào `main`, 13/12/2026).** Tài liệu này có câu không còn đúng với code hiện tại ([06 Bảng chỗ lệch](../plan-1112/06-gap.md) F22, GAP-23). Giữ lại để tra cứu; KHÔNG dùng để trình bày. Luật và kịch bản hiện hành tới 15/12/2026: [docs/plan-1112/](../plan-1112/README.md). Thiết kế dài hạn: [bộ thiết kế](../README.md).
+
 Tài liệu này tóm tắt phần **được bảo đảm bằng smart contract** của đồ án Công Nghệ Blockchain. Bản demo dùng mạng Anvil cục bộ và token `TestUSD` không có giá trị tiền thật. Mã contract cũng có thể triển khai trên mạng EVM thử nghiệm khi cấu hình ví, RPC và dịch vụ đăng nhập riêng.
 
 ## Bài toán và ý tưởng
