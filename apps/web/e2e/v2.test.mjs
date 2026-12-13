@@ -176,7 +176,7 @@ try {
   // Club (SharedFund.tsx:191-192). The Friends theme proves the profile is in, so the Club line
   // below comes from the saved Club rules.
   await page.waitForSelector('.fund-page[data-theme="friends"]');
-  await waitText(page, "Club fund: donations are gifts; the board approves spending.");
+  await waitText(page, "Club rules: donations are gifts; the board approves spending.");
   assert.equal(
     await page.$$eval(".fund-metric", (metrics) =>
       metrics
@@ -416,6 +416,13 @@ try {
   await expectAuditPassed(page);
   await page.waitForSelector('.workspace-sidebar a[href="/audit"][aria-current="page"]');
   await layoutShots(page, "audit");
+  // Passed checks fold behind a button that shows every one of them.
+  const total = Number(
+    (await page.evaluate(() => document.body.innerText)).match(/All (\d+) checks passed/)[1],
+  );
+  assert.equal(await page.$$eval(".audit-check", (rows) => rows.length), 4);
+  await clickText(page, "main button", `Show all ${total} checks`);
+  assert.equal(await page.$$eval(".audit-check", (rows) => rows.length), total);
   await clickText(page, ".workspace-sidebar nav a", "Workspace");
   await waitText(page, owner.username);
   assert.equal(await page.$("#password"), null);

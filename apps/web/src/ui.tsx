@@ -79,6 +79,40 @@ const txSteps = [
 ] as const;
 
 /** The four transaction states from the spec, with the hash as soon as there is one. */
+/** Renders the first `limit` items and a button that reveals the rest; no item is dropped. */
+export function ShowMore<T>({
+  items,
+  limit,
+  noun,
+  listItem = false,
+  children,
+}: {
+  items: readonly T[];
+  limit: number;
+  noun: string;
+  /** Wraps the button in an <li> when the items are list items. */
+  listItem?: boolean;
+  children: (item: T) => ReactNode;
+}) {
+  const [all, setAll] = useState(false);
+  const button = items.length > limit && (
+    <button
+      type="button"
+      className="text-button show-more"
+      aria-expanded={all}
+      onClick={() => setAll((value) => !value)}
+    >
+      {all ? "Show fewer" : `Show all ${items.length} ${noun}`}
+    </button>
+  );
+  return (
+    <>
+      {(all ? items : items.slice(0, limit)).map(children)}
+      {button && listItem ? <li className="show-more-item">{button}</li> : button}
+    </>
+  );
+}
+
 export function TxProgress({ stage, label }: { stage: TxStage | null; label?: string }) {
   if (!stage) return null;
   const failed = stage.step === "failed";

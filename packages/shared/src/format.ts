@@ -290,3 +290,8 @@ export function waitFor(policy: FundPolicy, kind: number): number {
     ? Math.max(policy.timelock, RECOVERY_DELAY)
     : policy.timelock;
 }
+
+/** "1 proposal", "2 proposals"; pass the plural when it is not the word plus "s". */
+export function counted(count: number | bigint, singular: string, plural = `${singular}s`): string {
+  return `${count} ${count == 1 ? singular : plural}`;
+}

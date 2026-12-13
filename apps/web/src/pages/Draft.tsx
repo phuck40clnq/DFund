@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { getAddress, type Address, type Hex } from "viem";
 import {
+  counted,
   MAX_MEMBERS,
   NO_POLICY,
   clampThreshold,
@@ -330,7 +331,7 @@ export function DraftPage({ wallet }: { wallet: EvmWallet }) {
           [
             "Large payments",
             shownPolicy.largeSpendBps
-              ? `Over ${shownPolicy.largeSpendBps / 100}% of the balance require ${shownPolicy.largeThreshold} votes`
+              ? `Over ${shownPolicy.largeSpendBps / 100}% of the balance require ${counted(shownPolicy.largeThreshold, "vote")}`
               : "no payment tiers",
           ],
           [
@@ -339,7 +340,7 @@ export function DraftPage({ wallet }: { wallet: EvmWallet }) {
           ],
           [
             "Veto threshold",
-            shownPolicy.vetoThreshold ? `${shownPolicy.vetoThreshold} votes` : "none",
+            shownPolicy.vetoThreshold ? counted(shownPolicy.vetoThreshold, "vote") : "none",
           ],
         ],
         message:

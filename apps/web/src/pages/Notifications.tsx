@@ -8,7 +8,7 @@ import {
   type NotificationItem,
 } from "../notifications";
 import { FundArt } from "../components/FundArt";
-import { Notice } from "../ui";
+import { Notice, ShowMore } from "../ui";
 
 // SC-14 of docs/plan-1112/05-app.md: reminders (M2) and the four O16 notices. Nothing here moves money.
 
@@ -43,15 +43,17 @@ export function NotificationsPage() {
         <p>Loading notifications…</p>
       ) : items.length ? (
         <ul className="notification-list">
-          {items.map((item) => (
-            <li key={item.id} className={item.readAt ? "" : "unread"}>
-              <FundArt seed={item.fund.address} theme={item.fund.theme} />
-              <Link to={linkOf(item)}>{notificationText(item)}</Link>
-              <time dateTime={item.createdAt}>
-                {new Date(item.createdAt).toLocaleString("en-GB")}
-              </time>
-            </li>
-          ))}
+          <ShowMore items={items} limit={10} noun="notifications" listItem>
+            {(item) => (
+              <li key={item.id} className={item.readAt ? "" : "unread"}>
+                <FundArt seed={item.fund.address} theme={item.fund.theme} />
+                <Link to={linkOf(item)}>{notificationText(item)}</Link>
+                <time dateTime={item.createdAt}>
+                  {new Date(item.createdAt).toLocaleString("en-GB")}
+                </time>
+              </li>
+            )}
+          </ShowMore>
         </ul>
       ) : (
         <p className="muted">No notifications yet.</p>

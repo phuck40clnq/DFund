@@ -1544,8 +1544,12 @@ input[type="radio"] {
   .modal {
     padding: 20px;
   }
+  .modal-actions {
+    flex-wrap: wrap;
+  }
   .modal-actions > button {
-    flex: 1;
+    flex: 1 1 auto;
+    white-space: nowrap;
   }
   .page-heading > .primary {
     width: 100%;
@@ -3829,4 +3833,92 @@ h2 {
 .goal-form {
   display: grid;
   gap: 12px;
+}
+.show-more {
+  justify-self: start;
+  margin-top: 8px;
+}
+.show-more-item {
+  list-style: none;
+}
+.bell-icon {
+  position: relative;
+  display: inline-flex;
+}
+.nav-badge {
+  position: absolute;
+  top: -6px;
+  right: -8px;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: #c8412b;
+  color: #fff;
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 17px;
+  text-align: center;
+  box-shadow: 0 0 0 2px light-dark(#f1f6f1, #1b211d);
+}
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+.section-gap {
+  margin-top: 22px;
+}
+input[type="file"]::file-selector-button {
+  margin-right: 10px;
+  border: 1px solid var(--line, currentColor);
+  border-radius: 999px;
+  padding: 6px 14px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+input[type="file"] {
+  color: transparent;
+  width: auto;
+  max-width: 100%;
+}
+input[type="file"]::file-selector-button {
+  color: var(--ink);
+}
+.file-name {
+  display: block;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+  color: var(--muted, inherit);
+}
+.modal {
+  max-height: calc(100dvh - 32px);
+}
+@media (max-width: 660px) {
+  .modal-actions {
+    position: sticky;
+    bottom: -20px;
+    margin-inline: -20px;
+    margin-bottom: -20px;
+    padding: 12px 20px 20px;
+    background: var(--surface);
+    border-top: 1px solid var(--line);
+  }
+}
+@media (max-width: 990px) and (min-width: 820px) {
+  .workspace-sidebar nav {
+    flex-wrap: nowrap;
+  }
+}
+@media (max-width: 819px) and (min-width: 461px) {
+  .workspace-sidebar nav {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }

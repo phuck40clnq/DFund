@@ -81,20 +81,28 @@ export function Layout({
             Verify
           </NavLink>
           <NavLink to="/notifications" className="notification-bell">
-            <svg
-              width="20"
-              height="20"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.8"
-              strokeLinecap="round"
-              aria-hidden="true"
-            >
-              <path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15L6 16Z" />
-              <path d="M10 20a2 2 0 0 0 4 0" />
-            </svg>
-            {unread > 0 ? `Notifications · ${unread}` : "Notifications"}
+            <span className="bell-icon">
+              <svg
+                width="20"
+                height="20"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+                aria-hidden="true"
+              >
+                <path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15L6 16Z" />
+                <path d="M10 20a2 2 0 0 0 4 0" />
+              </svg>
+              {unread > 0 && (
+                <span className="nav-badge">
+                  {unread > 99 ? "99+" : unread}
+                  <span className="visually-hidden"> unread</span>
+                </span>
+              )}
+            </span>
+            Notifications
           </NavLink>
         </nav>
         <div className="account" role="group" aria-label={`Account ${user.displayName}`}>
