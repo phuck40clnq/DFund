@@ -245,14 +245,22 @@ test("a MetaMask smart-account (EIP-7702) deployment, sent to the owner's own ad
   });
 });
 
-test("a deployment sent by someone else, or a fund created for someone else, is refused", async () => {
-  assert.equal((await verifyThrough(sharedFactory, fund, { from: stranger })).ok, false);
+test("a deploy relayed by MetaMask (another sender and target) is accepted when the factory names the owner", async () => {
+  assert.equal(
+    (await verifyThrough(sharedFactory, fund, { from: stranger, to: stranger })).ok,
+    true,
+  );
+});
+
+test("a fund the factory says someone else created is refused, whoever sent the transaction", async () => {
+  assert.equal((await verifyThrough(sharedFactory, fund, { creator: stranger })).ok, false);
   assert.equal(
     (await verifyThrough(sharedFactory, fund, { to: owner, creator: stranger })).ok,
     false,
   );
   assert.equal(
-    (await verifyThrough(sharedFactory, fund, { to: stranger, creator: stranger })).ok,
+    (await verifyThrough(sharedFactory, fund, { from: stranger, to: stranger, creator: stranger }))
+      .ok,
     false,
   );
 });

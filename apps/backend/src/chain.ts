@@ -90,9 +90,8 @@ export async function verifyFundDeployment(input: {
 }): Promise<DeploymentCheck> {
   const receipt = await publicClient.getTransactionReceipt({ hash: input.transactionHash });
   if (receipt.status !== "success") return rejected;
-  const transaction = await publicClient.getTransaction({ hash: input.transactionHash });
-  if (transaction.from.toLowerCase() !== input.owner.toLowerCase()) return rejected;
-  // The factory's own event proves who created the fund; `to` is the sender itself for an EIP-7702 account.
+  // Only the factory's own event proves the creator (its msg.sender): MetaMask may relay an EIP-7702
+  // call, so the transaction's `from` and `to` can be MetaMask's relayer and contract.
   const accepted = acceptedFactories().find((candidate) =>
     receipt.logs.some((log) => {
       if (log.address.toLowerCase() !== candidate.address.toLowerCase()) return false;
