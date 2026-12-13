@@ -102,6 +102,7 @@ Mỗi lần tập, và trước buổi demo thật: dừng demo, chép nội dun
 8. QD1: đề xuất chi 900 hiện **Sẵn sàng thực thi**; cửa sổ C hiện "Phần của bạn" là 200.
 9. QD2: không có đề xuất mở; ngăn chung 5.000.
    - Thêm ngày 13/12/2026: mở `/audit` của QD1, QD2, QD3; cả ba qua hết 24 phép kiểm (R-75). Phép nào hỏng thì ghi lại và không dùng `/audit` trong buổi demo.
+   - Thêm ngày 13/12/2026, bản công khai (Base Sepolia): `/audit` đọc RPC công khai mỗi lần 200 khối, nên quỹ càng lâu ngày càng chậm (đo ngày 13/12/2026: khoảng 10 giây với quỹ vài giờ tuổi, khoảng 3 phút với quỹ 2 ngày tuổi, có thể bị RPC chặn giữa chừng). Muốn quay hoặc demo `/audit` trên bản công khai thì tạo quỹ mới ngay trước đó và kiểm quỹ ấy; không dùng quỹ tạo từ 13/12. Cách khác: quay cảnh `/audit` trên bản chạy trên máy (Anvil), đọc 100.000 khối mỗi lần nên nhanh.
 10. Quỹ phao QD4 mở sẵn trong cửa sổ A′ và C′.
 11. Nếu đã bật `FALLBACK_MODE=1` ở Mốc 5 ([07](07-plan.md) §6), dùng kịch bản phao §5 thay cho §4.
 
