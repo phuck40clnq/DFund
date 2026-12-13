@@ -138,7 +138,7 @@ Quyết định, mọi khóa, mọi giới hạn và rủi ro: [ADR-014](../docs
 | Tài khoản Cloudflare    | dash.cloudflare.com               | Bật 2FA. Giữ trang web (K-09)                                                                                   |
 | Tài khoản Supabase      | supabase.com                      | Bật 2FA. Giữ CSDL (K-06)                                                                                        |
 | Tài khoản Render        | render.com, đăng nhập bằng GitHub | Bật 2FA. Cho Render đọc repo DFund                                                                              |
-| Ví faucet đã có ETH thử | Ví tạo ở B1.2                     | Xin **0,1 ETH** Base Sepolia vào **địa chỉ** ví faucet. Đủ cho 2 ngày nhỏ giọt tối đa (50 × 0,001 ETH mỗi ngày) |
+| Ví faucet đã có ETH thử | Ví tạo ở B1.2                     | Xin ít nhất **0,002 ETH** Base Sepolia vào **địa chỉ** ví faucet: máy chủ giữ lại 0,001 ETH, phần dư nhỏ giọt khoảng 10 tài khoản (0,0001 ETH mỗi tài khoản) |
 
 Đã có từ B1: `deployments/base-sepolia.json` (`"status": "complete"`) và khóa ví faucet.
 
@@ -223,14 +223,14 @@ Rồi thử bằng trình duyệt, ở cửa sổ ẩn danh:
 
 1. Đăng ký tài khoản mới.
 2. Nạp tUSD thử (màn nạp tiền thử). Ví faucet trả gas cho lệnh này.
-3. Tạo quỹ. Ví mới không đủ phí gas, nên trang hiện "Getting test ETH…" và máy chủ nhỏ giọt 0,001 ETH thử vào ví bạn (một lần cho mỗi tài khoản, tối đa 3 tài khoản mỗi ngày cho một mạng).
+3. Tạo quỹ. Ví mới không đủ phí gas, nên trang hiện "Getting test ETH…" và máy chủ nhỏ giọt 0,0001 ETH thử vào ví bạn (một lần cho mỗi tài khoản, tối đa 3 tài khoản mỗi ngày cho một mạng).
 4. Bấm link giao dịch: phải mở `sepolia.basescan.org`.
 
 ### P6. Trước khi trình bày
 
 - Mở `https://<BACKEND_ORIGIN>/health` trước **2 phút** để đánh thức máy chủ.
 - Không muốn máy chủ ngủ: tạo một lịch gọi `/health` mỗi 10 phút (ví dụ cron-job.org, miễn phí). Một dịch vụ chạy cả tháng dùng khoảng 744 trong 750 giờ free; đừng tạo dịch vụ free thứ hai trong cùng workspace.
-- Xem số dư ví faucet trên Basescan. Dưới 0,01 ETH thì xin thêm ở faucet.
+- Xem số dư ví faucet trên Basescan. Dưới 0,0015 ETH thì xin thêm ở faucet (máy chủ ngừng nhỏ giọt khi ví còn dưới 0,0011 ETH).
 
 ### P7. Khi có sự cố
 
