@@ -92,4 +92,27 @@ test("friendship requests require consent, stay private and allow only one relat
   assert.deepEqual(competing.map((response) => response.statusCode).sort(), [200, 409]);
   assert.equal((await list("alice")).length, 1);
   assert.equal((await list("bobby")).length, 1);
+
+  // A MetaMask-only account (A6) is found and listed by its username like a password account.
+  const wallet = "0x" + "4".padStart(40, "0");
+  await db.query("INSERT INTO users(address,display_name) VALUES($1,'Dora Nguyen')", [wallet]);
+  await db.query("INSERT INTO wallet_usernames(username,address) VALUES('dora',$1)", [wallet]);
+  await db.query(
+    "INSERT INTO sessions(token_hash,address,expires_at,auth_provider) VALUES($1,$2,now()+interval '1 hour','wallet')",
+    [hash("dora"), wallet],
+  );
+  assert.deepEqual((await call("alice", "GET", `${base}/search?username=DORA`)).json(), {
+    person: { username: "dora", displayName: "Dora Nguyen" },
+  });
+  const toDora = await send("alice", "dora");
+  assert.equal(toDora.statusCode, 200, toDora.body);
+  const doraId = toDora.json().id as string;
+  assert.deepEqual(
+    (await list("alice")).find((row: { id: string }) => row.id === doraId),
+    { id: doraId, username: "dora", displayName: "Dora Nguyen", status: "outgoing" },
+  );
+  assert.deepEqual(await list("dora"), [
+    { id: doraId, username: "alice", displayName: "alice", status: "incoming" },
+  ]);
+  assert.equal((await act("dora", doraId, "accept")).statusCode, 200);
 });

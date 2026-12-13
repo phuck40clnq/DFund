@@ -93,6 +93,13 @@ export async function initializeDatabase() {
      WHERE hash_version = 1;
     ALTER TABLE password_accounts ALTER COLUMN hash_version DROP DEFAULT;
     COMMIT;
+    -- A6: a MetaMask-only account's username. A name is unique across both kinds: writers lock it, then check the view.
+    CREATE TABLE IF NOT EXISTS wallet_usernames (
+      username text PRIMARY KEY CHECK (username ~ '^[a-z0-9_]{3,30}$'),
+      address text UNIQUE NOT NULL REFERENCES users(address), created_at timestamptz NOT NULL DEFAULT now()
+    );
+    CREATE OR REPLACE VIEW account_usernames AS
+      SELECT username, address FROM password_accounts UNION ALL SELECT username, address FROM wallet_usernames;
     -- ADR-013 (plan-1112, PROPOSED): a Google account opens a session for one DFund account; never a key.
     CREATE TABLE IF NOT EXISTS google_identities (
       sub text PRIMARY KEY, address text UNIQUE NOT NULL REFERENCES users(address),
