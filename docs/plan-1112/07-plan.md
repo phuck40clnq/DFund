@@ -365,3 +365,17 @@ Người điều phối ghi trạng thái ở đây, kèm ngày. Lần cập nh�
 | CI | CI chỉ chạy cho PR và cho lần push vào `main` (`.github/workflows/ci.yml:3–6`), nên không có lượt riêng cho `demo`. Lượt cuối của PR #28 (`3159c7c`) qua. Hai lượt chạy trên nền `76c769d` (PR #24 và PR #33, ngày 12/12) **hỏng ở job `ui`**, bộ `v2`: trang `/fund/…/proposal/0` ở bề rộng 1366 px, hộp xác nhận bị `HEADER.workspace-sidebar` che (`apps/web/e2e/helpers.mjs:134`, gọi từ `apps/web/e2e/v2.test.mjs:52`, `:310`). PR #33 chỉ đổi `README.md`, nên lỗi nằm ở code `demo` sau khi gộp nhiều PR, không do PR đó. PR #34 (`fix/web-confirm-above-sidebar`, còn mở) sửa lỗi này |
 | Còn phải làm trước demo | Gộp PR #34 và kiểm CI xanh lại. Tập kịch bản [08](08-demo.md) hai lần liên tiếp; tạo QD1 sau Mốc 5 ([08](08-demo.md) §2). Gộp `demo` vào `main` và đặt tag `demo-1512-rc`. Nếu làm bản công khai: duyệt và gộp PR #24, triển khai thật lên Base Sepolia, điền địa chỉ xưởng và link Basescan ([08](08-demo.md) §6 mục 4) |
 | Chưa kiểm | MetaMask thật và tài khoản Google thật (test giao diện dùng ví và Google giả lập). Chế độ tối. Triển khai Base Sepolia thật |
+
+### 10.3 Ngày 13/12/2026, sau Mốc 5
+
+| Mục | Trạng thái |
+|---|---|
+| Code đã gộp vào `demo` | Sau mục 10.2: PR #24 (bản công khai, ADR-014), #33 (README), #34 (hộp xác nhận nằm trên thanh bên), #35 (tài liệu), #36 (chế độ tối), #37 (giao diện), #39 (ghi địa chỉ Base Sepolia), #40 (gập danh sách dài, huy hiệu chưa đọc), #41 (build Render, mỗi lần faucet cho 0,0001 ETH), #42 (chấp nhận quỹ tạo từ tài khoản EIP-7702; indexer đọc log 200 khối mỗi lần), #43 (tên đăng nhập cho tài khoản chỉ dùng MetaMask), #44 (chấp nhận quỹ tạo qua giao dịch MetaMask chuyển tiếp). Đầu `demo`: `cda5295` |
+| Còn mở | PR #45 (trang `/audit` đọc log 200 khối mỗi lần). PR tài liệu này. PR #38 (gộp `demo` vào `main`; làm mới lần cuối sau khi #45 và PR này gộp) |
+| Bản công khai | Web: <https://dfund.pages.dev> (Cloudflare Pages, deploy bằng tay). API: Render, tự deploy khi nhánh nó theo dõi có commit mới (#41). CSDL: Supabase. Contract trên Base Sepolia (chain 84532), verify trên Basescan và Sourcify; địa chỉ ở `deployments/base-sepolia.json`. `deploy:verify` qua 4/4 |
+| Giới hạn RPC | `https://sepolia.base.org` từ chối `eth_getLogs` khi khoảng khối dài hơn 200 (đo ngày 13/12/2026: 200 khối qua, 201 khối hỏng). Indexer (#42) và `/audit` (#45) đọc 200 khối mỗi lần |
+| ADR | ADR-014: DECIDED (#24). ADR-013 (Google): vẫn PROPOSED |
+| CI | Lượt cuối của #24, #33, #35, #39, #41–#45 và #38 (`79fddf7`) xanh cả `check` và `ui` |
+| Tag | Không đặt `pre-1112` ([06](06-gap.md) §4 bước 1): `main` cũ vẫn tìm lại được qua cha thứ nhất của commit merge #38. `demo-1512-rc` đặt lên commit merge đó |
+| Còn phải làm trước demo | Gộp #45, deploy lại Pages. Tập kịch bản [08](08-demo.md) hai lần. Làm mới #38 rồi gộp; đặt tag `demo-1512-rc`; chuyển Blueprint Render sang `main`; deploy Pages từ `main`; chạy lại `deploy:verify`. Nạp ETH cho ví faucet tới khoảng 0,002 ETH (ngày 13/12: 0,0012 ETH) |
+| Chưa kiểm | Nút "Finish activation" trên web cho quỹ tạo qua MetaMask chuyển tiếp, sau #44 (backend đã chấp nhận giao dịch thật đó). Kịch bản [08](08-demo.md) trên bản công khai |
