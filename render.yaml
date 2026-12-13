@@ -7,13 +7,17 @@ services:
     plan: free
     region: singapore
     branch: demo
-    autoDeployTrigger: "off"
-    buildCommand: corepack enable && pnpm install --frozen-lockfile --prod=false && pnpm --filter @dfund/shared build && pnpm --filter @dfund/backend build
-    startCommand: pnpm --filter @dfund/backend start:prod
+    # Each new commit on the branch deploys the API; the web on Cloudflare Pages is still deployed by hand.
+    autoDeployTrigger: commit
+    # Render already ships pnpm; corepack enable fails there (read-only /usr/bin).
+    buildCommand: pnpm install --frozen-lockfile --prod=false && pnpm --filter @dfund/shared build && pnpm --filter @dfund/backend build
+    startCommand: cd apps/backend && node dist/bootstrap.js
     healthCheckPath: /health
     envVars:
       - key: NODE_VERSION
         value: "24"
+      - key: COREPACK_ENABLE_DOWNLOAD_PROMPT
+        value: "0"
       - key: NODE_ENV
         value: production
       - key: HOST
@@ -37,8 +41,9 @@ services:
       # Shared with the Cloudflare Pages secret; without it every call except /health gets 403 (ADR-014 #10).
       - key: PROXY_SECRET
         sync: false
+      # 0.0001 ETH covers a full demo flow (~0.000025 ETH at Dec 2026 gas) about four times over.
       - key: FAUCET_DRIP_WEI
-        value: "1000000000000000"
+        value: "100000000000000"
       - key: FAUCET_DAILY_CAP
         value: "50"
       # RELAYER_PRIVATE_KEY, DEMO_LOCAL, DEMO_SHARE, FALLBACK_MODE and SERVE_WEB stay unset (ADR-014 #6, #7).
