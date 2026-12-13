@@ -184,7 +184,7 @@ node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"
 4. Bấm **Apply**, chờ build xong (5–10 phút). Ghi lại địa chỉ dịch vụ, dạng `https://dfund-api-xxxx.onrender.com`. Đây là **`BACKEND_ORIGIN`**.
 5. Mở `https://dfund-api-xxxx.onrender.com/health`. Phải thấy `{"status":"ok","service":"dfund-backend"}`. Mở `/config` cũng ở địa chỉ đó thì phải bị từ chối (403): máy chủ chỉ trả lời qua trang Cloudflare.
 
-Không đặt `RELAYER_PRIVATE_KEY`, `DEMO_LOCAL`, `DEMO_SHARE`, `FALLBACK_MODE`, `SERVE_WEB`. `render.yaml` để `autoDeployTrigger: "off"`: muốn cập nhật máy chủ thì bấm **Manual Deploy** trên Render.
+Không đặt `RELAYER_PRIVATE_KEY`, `DEMO_LOCAL`, `DEMO_SHARE`, `FALLBACK_MODE`, `SERVE_WEB`. `render.yaml` đặt `autoDeployTrigger: commit`: mỗi commit mới trên nhánh tự deploy máy chủ. Trang web trên Cloudflare **không** tự cập nhật: sau mỗi đợt merge có đổi `apps/web`, chạy lại P4 bước 3. Muốn quay lại bản trước: Render → **Rollback** ở deploy cũ.
 
 **Kiểm tra trước khi dán (tùy chọn).** Chép `infra/render/server.env.example` thành `.env.public` ở thư mục gốc, điền giá trị, rồi chạy:
 

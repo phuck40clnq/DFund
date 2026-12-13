@@ -7,7 +7,8 @@ services:
     plan: free
     region: singapore
     branch: demo
-    autoDeployTrigger: "off"
+    # Each new commit on the branch deploys the API; the web on Cloudflare Pages is still deployed by hand.
+    autoDeployTrigger: commit
     # Render already ships pnpm; corepack enable fails there (read-only /usr/bin).
     buildCommand: pnpm install --frozen-lockfile --prod=false && pnpm --filter @dfund/shared build && pnpm --filter @dfund/backend build
     startCommand: cd apps/backend && node dist/bootstrap.js
