@@ -694,6 +694,7 @@
 }
 .field-help {
   display: block;
+  font-weight: 400;
   color: var(--muted);
   font-size: 14px;
   line-height: 1.5;
@@ -833,8 +834,10 @@
 .primary.danger,
 .themed[data-theme] .primary.danger {
   color: #fff;
-  background: linear-gradient(135deg, #e0654a, #b0402a);
-  box-shadow: 0 10px 20px light-dark(rgba(176, 64, 42, 0.25), rgba(0, 0, 0, 0.35));
+  background: #b0402a;
+}
+.primary.danger:hover {
+  background: #8e3220;
 }
 .tx-progress {
   border: 1px solid var(--line);
@@ -1033,6 +1036,10 @@ select {
 }
 textarea {
   resize: vertical;
+}
+input[type="checkbox"],
+input[type="radio"] {
+  accent-color: var(--primary);
 }
 .notice {
   border-radius: 13px;
@@ -1637,8 +1644,8 @@ textarea {
   }
 }
 :focus-visible {
-  outline: 3px solid light-dark(rgba(31, 157, 85, 0.45), rgba(148, 211, 156, 0.75));
-  outline-offset: 2px;
+  outline: 2px solid var(--primary);
+  outline-offset: 4px;
 }
 
 .detail-summary {
@@ -1751,6 +1758,15 @@ textarea {
 }
 
 .check-row input {
+  width: auto;
+  margin: 0;
+}
+.checkbox-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.checkbox-row input {
   width: auto;
   margin: 0;
 }
@@ -2168,6 +2184,10 @@ h2 {
 .wallet-unlock {
   margin: auto;
   color: var(--ink);
+}
+.wallet-unlock > .form-card {
+  margin: 0;
+  padding: 0;
 }
 .wallet-unlock::backdrop {
   background: light-dark(rgba(61, 43, 32, 0.38), rgba(0, 0, 0, 0.62));
@@ -2636,6 +2656,7 @@ h2 {
   width: 100%;
   display: flex;
   flex-direction: column;
+  flex-wrap: nowrap;
   align-items: flex-start;
   gap: 6px;
   min-width: 0;
@@ -2643,6 +2664,7 @@ h2 {
   background: transparent;
 }
 .fund-workspace .fund-card-stats .fund-balance {
+  flex-basis: auto;
   width: 100%;
   margin: 0;
   font-size: 19px;
@@ -3712,7 +3734,7 @@ h2 {
 .notification-list time {
   margin-left: auto;
   color: var(--muted);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 400;
 }
 .fund-card-description {
