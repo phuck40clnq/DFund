@@ -127,7 +127,8 @@ export function AuditPage({ signedIn = false }: { signedIn?: boolean }) {
       );
     });
     const options = {
-      chunk: localDemo ? 100_000n : 2_000n,
+      // https://sepolia.base.org refuses eth_getLogs over more than 200 blocks.
+      chunk: localDemo ? 100_000n : 200n,
       onProgress: (progress: string) => {
         if (!cancelled) setVerification({ address, progress });
       },
