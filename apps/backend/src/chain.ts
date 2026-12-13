@@ -92,25 +92,24 @@ export async function verifyFundDeployment(input: {
   if (receipt.status !== "success") return rejected;
   const transaction = await publicClient.getTransaction({ hash: input.transactionHash });
   if (transaction.from.toLowerCase() !== input.owner.toLowerCase()) return rejected;
-  const accepted = acceptedFactories().find(
-    (candidate) => candidate.address.toLowerCase() === transaction.to?.toLowerCase(),
+  // The factory's own event proves who created the fund; `to` is the sender itself for an EIP-7702 account.
+  const accepted = acceptedFactories().find((candidate) =>
+    receipt.logs.some((log) => {
+      if (log.address.toLowerCase() !== candidate.address.toLowerCase()) return false;
+      try {
+        const event = decodeEventLog({ abi: factoryAbi, data: log.data, topics: log.topics });
+        return (
+          event.eventName === "FundCreated" &&
+          event.args.fund.toLowerCase() === input.fundAddress.toLowerCase() &&
+          event.args.creator.toLowerCase() === input.owner.toLowerCase()
+        );
+      } catch {
+        return false;
+      }
+    }),
   );
   if (!accepted) return rejected;
   const factory = accepted.address;
-  const created = receipt.logs.some((log) => {
-    if (log.address.toLowerCase() !== factory.toLowerCase()) return false;
-    try {
-      const event = decodeEventLog({ abi: factoryAbi, data: log.data, topics: log.topics });
-      return (
-        event.eventName === "FundCreated" &&
-        event.args.fund.toLowerCase() === input.fundAddress.toLowerCase() &&
-        event.args.creator.toLowerCase() === input.owner.toLowerCase()
-      );
-    } catch {
-      return false;
-    }
-  });
-  if (!created) return rejected;
   const [name, members, threshold, votingDuration, token, factoryToken, rawPolicy] =
     await Promise.all([
       publicClient.readContract({ address: input.fundAddress, abi: fundAbi, functionName: "name" }),

@@ -70,8 +70,9 @@ export async function syncFund(fund: IndexedFund) {
     }
     return time;
   };
-  for (let from = start; from <= latest; from += 1000n) {
-    const to = from + 999n > latest ? latest : from + 999n;
+  // https://sepolia.base.org refuses eth_getLogs over more than 200 blocks.
+  for (let from = start; from <= latest; from += 200n) {
+    const to = from + 199n > latest ? latest : from + 199n;
     const logs = await publicClient.getLogs({ address, fromBlock: from, toBlock: to });
     const rows: { log: (typeof logs)[number]; event: DecodedEvent; time: string }[] = [];
     for (const log of logs) {
