@@ -681,7 +681,8 @@ Ba cách dùng bắt buộc:
 - **Code 13/12/2026:**
   - Khối "Signing wallet" (A5; `apps/web/src/components/ConnectWallet.tsx:35–64`; `apps/web/src/pages/Account.tsx:29`). Câu trạng thái: "MetaMask signs for this account.", "This browser signs with your password-protected key." hoặc "This account signs with MetaMask. Connect it to sign.". Nút "Connect MetaMask" hoặc "Stop using MetaMask".
   - Khối "Google sign-in" với nút "Link Google" (A7; `apps/web/src/components/LinkGoogle.tsx`; `Account.tsx:30`). Chỉ hiện khi máy chủ bật Google.
-  - **Tài khoản A6** (chỉ MetaMask) **không có** khối xuất chìa: khối chỉ hiện khi tài khoản có `username` (`Account.tsx:31–42`), vì chìa nằm trong MetaMask ([04](04-wallet-auth.md) §8.3).
+  - **Tài khoản A6** (chỉ MetaMask) **không có** khối xuất chìa: khối chỉ hiện khi `user.hasPassword` (`Account.tsx:40`), vì chìa nằm trong MetaMask ([04](04-wallet-auth.md) §8.3).
+  - Tài khoản A6 chưa có tên (tạo trước ngày 13/12): khối "Choose a username" với ô Username và nút "Save username", gọi `POST /account/username`; chọn được **một lần** (`Account.tsx:37`, `:58`). Tên đã có: "This username is already taken. Choose another username."
 - **Nguồn:** `GET /me`; các endpoint của [04](04-wallet-auth.md) §10.
 - **Lối vào:** một mục mới trong menu tài khoản (`components/Layout.tsx:101`).
 - **Quỹ cũ:** không liên quan.
@@ -730,7 +731,7 @@ Thêm ngày 13/12/2026, ghi theo code trên `demo` `76c769d`. Màn này đã có
 
 - **Vị trí:** dưới form mật khẩu, `SignInOptions` gồm `WalletSignIn` và `GoogleSignIn` (`apps/web/src/App.tsx:313`; `apps/web/src/components/SignInOptions.tsx`).
 - **Đăng nhập (A3):** câu "Or use a wallet you already have." và nút "Sign in with MetaMask" (`apps/web/src/components/WalletSignIn.tsx:84–87`). Ví chưa có tài khoản: "This MetaMask account has no DFund account yet. Choose Create an account to make one." (`apps/web/src/walletSession.ts:31–41`).
-- **Tạo tài khoản (A6):** câu "Or create an account without a password. MetaMask keeps your key and signs; DFund never sees it. Friends cannot find this account by username.", ô "Display name", nút "Create account with MetaMask". Ví đã có tài khoản: "…already has a DFund account. Sign in with MetaMask instead." ([04](04-wallet-auth.md) §8.3).
+- **Tạo tài khoản (A6):** câu "Or create an account without a password. MetaMask keeps your key and signs; DFund never sees it. Friends find you by your username.", ô "Username" (cùng luật và câu báo lỗi với form mật khẩu), ô "Display name", nút "Create account with MetaMask". Tên đã có: "This username is already taken. Choose another username.", báo trước khi MetaMask ký. Ví đã có tài khoản: "…already has a DFund account. Sign in with MetaMask instead." ([04](04-wallet-auth.md) §8.3).
 - **Google (A7):** nút "Continue with Google" chỉ hiện khi máy chủ đặt `GOOGLE_CLIENT_ID` (`apps/web/src/components/GoogleSignIn.tsx:133`). Google chưa có tài khoản thì mở hộp "Create your DFund account" với ô Username và Wallet password (`:243–290`; R-83). Script Google chạy ở một lần tải trang riêng, không chung trang với mật khẩu ví hay chìa (`apps/web/src/pageIsolation.ts`; ADR-013 #8).
 - **Chưa kiểm:** với MetaMask thật và tài khoản Google thật (test giao diện dùng ví giả lập).
 - **Luật:** R-60, R-63, R-67, R-69, R-83.
