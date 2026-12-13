@@ -50,12 +50,12 @@ export function registerRequestRoutes(app: FastifyInstance) {
     const { fund, user } = await requireFundMember(request, request.params.address);
     await reconcileMembers(fund).catch(() => undefined);
     const rows = await db.query<{ address: string; username: string | null; displayName: string }>(
-      `SELECT u.address,p.username,u.display_name AS "displayName"
-       FROM users u LEFT JOIN password_accounts p ON p.address=u.address
+      `SELECT u.address,a.username,u.display_name AS "displayName"
+       FROM users u LEFT JOIN account_usernames a ON a.address=u.address
        WHERE u.address=$2 OR EXISTS (
          SELECT 1 FROM drafts d WHERE d.fund_address=$1
          AND EXISTS (SELECT 1 FROM (${fundParticipantsSql}) participant WHERE participant.address=u.address)
-       ) ORDER BY lower(COALESCE(p.username,u.display_name)),u.address`,
+       ) ORDER BY lower(COALESCE(a.username,u.display_name)),u.address`,
       [fund.toLowerCase(), user.toLowerCase()],
     );
     return { recipients: rows.rows };

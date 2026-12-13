@@ -10,6 +10,7 @@ import {
   clampThreshold,
   describePolicy,
   formatDuration,
+  counted,
   formatToken,
   isValidThreshold,
   minThreshold,
@@ -148,4 +149,11 @@ test("the SharedFund Simple hint states the real wait; the old-fund hint is unch
   );
   assert.deepEqual(sharedPolicyPresetLabels.balanced, policyPresetLabels.balanced);
   assert.deepEqual(sharedPolicyPresetLabels.strict, policyPresetLabels.strict);
+});
+
+test("counted() picks the singular for exactly one", () => {
+  assert.equal(counted(1, "proposal"), "1 proposal");
+  assert.equal(counted(0, "proposal"), "0 proposals");
+  assert.equal(counted(2, "veto", "vetoes"), "2 vetoes");
+  assert.equal(counted(1, "veto", "vetoes"), "1 veto");
 });

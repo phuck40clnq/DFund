@@ -251,6 +251,10 @@ try {
   await installExtension(solo, newcomer);
   await solo.goto(BASE);
   await clickText(solo, "button", "Create an account");
+  await clickText(solo, "button", "Create account with MetaMask");
+  await waitText(solo, "Enter your username.");
+  const soloName = `mms_${suffix}`;
+  await solo.type("#wallet-username", soloName);
   await solo.type("#wallet-display-name", "M");
   await clickText(solo, "button", "Create account with MetaMask");
   await waitText(solo, "Display name must contain 2-60 characters.");
@@ -258,6 +262,15 @@ try {
   await clickText(solo, "button", "Create account with MetaMask");
   await waitText(solo, "This MetaMask account already has a DFund account.");
   newcomer.use(generatePrivateKey());
+  // A username another account already has is refused before MetaMask signs anything.
+  const signsBefore = newcomer.calls.filter((call) => call === "personal_sign").length;
+  await clearInput(await solo.$("#wallet-username"));
+  await solo.type("#wallet-username", owner.toUpperCase());
+  await clickText(solo, "button", "Create account with MetaMask");
+  await waitText(solo, "This username is already taken. Choose another username.");
+  assert.equal(newcomer.calls.filter((call) => call === "personal_sign").length, signsBefore);
+  await clearInput(await solo.$("#wallet-username"));
+  await solo.type("#wallet-username", soloName);
   newcomer.reject = true;
   await clickText(solo, "button", "Create account with MetaMask");
   await waitText(solo, "You declined the signature in MetaMask. No account was created.");
@@ -275,6 +288,8 @@ try {
   );
   await solo.click('.account-menu-panel a[href="/account"]');
   await waitText(solo, "MetaMask signs for this account.");
+  await waitText(solo, soloName);
+  assert.equal(await solo.$("#choose-username"), null, "the username is already chosen");
   assert.equal(
     await solo.$$eval("button", (b) =>
       b.some((x) => x.textContent.trim() === "Stop using MetaMask"),
@@ -344,7 +359,7 @@ try {
   await signOut(page);
   assert.deepEqual(errors, []);
   console.log(
-    "PASS: MetaMask sign-in refuses unknown and declined accounts, signs in an exported key, adds the local network, signs activation and a contribution without a password, reconnects after reload without a prompt, and forgets the extension on sign-out. A5: connects MetaMask to a password session only for the matching account, signs with it, stops using it, and switches to it from the password prompt, and stops using it (with a notice, signing with the password key instead) when MetaMask switches account, disconnects, or reveals a switch on a network change. A6: creates a MetaMask-only account (refuses short names, known wallets and declines), no key export, activates and contributes with MetaMask, asks to connect MetaMask instead of a password, and signs in again with MetaMask.",
+    "PASS: MetaMask sign-in refuses unknown and declined accounts, signs in an exported key, adds the local network, signs activation and a contribution without a password, reconnects after reload without a prompt, and forgets the extension on sign-out. A5: connects MetaMask to a password session only for the matching account, signs with it, stops using it, and switches to it from the password prompt, and stops using it (with a notice, signing with the password key instead) when MetaMask switches account, disconnects, or reveals a switch on a network change. A6: creates a MetaMask-only account with a username (refuses a missing or taken username, short names, known wallets and declines), no key export, activates and contributes with MetaMask, asks to connect MetaMask instead of a password, and signs in again with MetaMask.",
   );
 } finally {
   await browser.close();

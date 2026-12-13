@@ -170,7 +170,11 @@ test("config helpers follow fallback mode", () => {
   process.env.SHARED_FACTORY_ADDRESS = sharedFactory;
 });
 
-async function verifyThrough(factory: string, createdFund: string) {
+async function verifyThrough(
+  factory: string,
+  createdFund: string,
+  sent: { to?: string; from?: string; creator?: string } = {},
+) {
   const saved = { ...client };
   client.getTransactionReceipt = async () => ({
     status: "success",
@@ -179,13 +183,13 @@ async function verifyThrough(factory: string, createdFund: string) {
         address: factory,
         ...encodeLog(factoryAbi[2], {
           fund: getAddress(createdFund),
-          creator: getAddress(owner),
+          creator: getAddress(sent.creator ?? owner),
           name: "F",
         }),
       },
     ],
   });
-  client.getTransaction = async () => ({ from: owner, to: factory });
+  client.getTransaction = async () => ({ from: sent.from ?? owner, to: sent.to ?? factory });
   const read = client.readContract as (input: { functionName: string }) => Promise<unknown>;
   client.readContract = async (input: { functionName: string; address: string }) => {
     switch (input.functionName) {
@@ -231,6 +235,26 @@ test("a deployment through the new factory is accepted as a shared fund", async 
     factory: getAddress(sharedFactory),
     kind: "shared",
   });
+});
+
+test("a MetaMask smart-account (EIP-7702) deployment, sent to the owner's own address, is accepted", async () => {
+  assert.deepEqual(await verifyThrough(sharedFactory, fund, { to: owner }), {
+    ok: true,
+    factory: getAddress(sharedFactory),
+    kind: "shared",
+  });
+});
+
+test("a deployment sent by someone else, or a fund created for someone else, is refused", async () => {
+  assert.equal((await verifyThrough(sharedFactory, fund, { from: stranger })).ok, false);
+  assert.equal(
+    (await verifyThrough(sharedFactory, fund, { to: owner, creator: stranger })).ok,
+    false,
+  );
+  assert.equal(
+    (await verifyThrough(sharedFactory, fund, { to: stranger, creator: stranger })).ok,
+    false,
+  );
 });
 
 test("a deployment through the old factory is accepted as legacy in fallback mode", async () => {
@@ -537,6 +561,34 @@ test("an unknown SharedFund log stops the sync without moving the cursor", async
     [fund],
   );
   assert.deepEqual(cursorAfter.rows, cursorBefore.rows);
+});
+
+test("the indexer reads logs at most 200 blocks at a time (public Base RPC limit)", async () => {
+  const fresh = "0x0000000000000000000000000000000000000012";
+  const ranges: [bigint, bigint][] = [];
+  const saved = { ...client };
+  client.getTransactionReceipt = async () => ({ blockNumber: 5n });
+  client.getBlockNumber = async () => 1000n;
+  client.getLogs = async (input: { fromBlock: bigint; toBlock: bigint }) => {
+    ranges.push([input.fromBlock, input.toBlock]);
+    return [];
+  };
+  try {
+    await syncFund({
+      fund_address: fresh,
+      transaction_hash: "0x" + "ab".repeat(32),
+      fund_kind: "shared",
+    });
+  } finally {
+    Object.assign(client, saved);
+    await db.query("DELETE FROM fund_event_cursor WHERE fund_address=$1", [fresh]);
+  }
+  assert.ok(ranges.every(([from, to]) => to - from < 200n));
+  assert.equal(ranges[0]?.[0], 5n);
+  assert.equal(ranges.at(-1)?.[1], 1000n);
+  assert.ok(
+    ranges.every(([from], index) => index === 0 || from === (ranges[index - 1]?.[1] ?? 0n) + 1n),
+  );
 });
 
 test("anyone signed in can read a SharedFund's history; old funds stay members-only", async () => {

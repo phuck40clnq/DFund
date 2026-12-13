@@ -79,7 +79,13 @@ function fixture(overrides: Record<string, Response> = {}) {
     paths.push(path);
     const responses: Record<string, Response> = {
       "/health": Response.json({ status: "ok", service: "dfund-backend" }),
-      "/config": Response.json({ chainId: 84532, factoryAddress: factory, relayer: true }),
+      "/config": Response.json({
+        chainId: 84532,
+        factoryAddress: factory,
+        sharedFactoryAddress: factory,
+        fallbackMode: false,
+        relayer: false,
+      }),
       "/": new Response(html, { headers: { "content-type": "text/html" } }),
       "/assets/index.js": new Response("// compiled", {
         headers: { "content-type": "text/javascript" },
@@ -101,12 +107,32 @@ test("public hosting checker uses only GET and checks the built asset and deep l
 
 test("public hosting checker rejects a healthy API serving the wrong deployment", async () => {
   const { request } = fixture({
-    "/config": Response.json({ chainId: 31337, factoryAddress: factory, relayer: true }),
+    "/config": Response.json({ chainId: 31337, factoryAddress: factory, relayer: false }),
   });
   await assert.rejects(
     checkPublicDeployment("https://dfund.example", factory, request),
     /chain or factory/,
   );
+});
+
+test("public hosting checker rejects the vote relay hot key and fallback mode (ADR-014)", async () => {
+  for (const [config, reason] of [
+    [{ relayer: true }, /relay/],
+    [{ fallbackMode: true }, /fallback/],
+    [{ sharedFactoryAddress: null }, /SharedFundFactory/],
+  ] as const) {
+    const { request } = fixture({
+      "/config": Response.json({
+        chainId: 84532,
+        factoryAddress: factory,
+        sharedFactoryAddress: factory,
+        fallbackMode: false,
+        relayer: false,
+        ...config,
+      }),
+    });
+    await assert.rejects(checkPublicDeployment("https://dfund.example", factory, request), reason);
+  }
 });
 
 test("public hosting checker detects missing asset and broken SPA fallback", async () => {

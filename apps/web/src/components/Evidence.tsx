@@ -199,6 +199,7 @@ export function EvidencePanel({
               accept=".pdf,.png,.jpg,.jpeg,.webp,.txt,application/pdf,image/*,text/plain"
               onChange={(event) => setFile(event.target.files?.[0] ?? null)}
             />
+            <small className="file-name">{file ? file.name : "No file chosen"}</small>
           </label>
           <label>
             Label

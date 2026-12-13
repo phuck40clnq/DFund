@@ -207,12 +207,12 @@ export function subscribeSigner(listener: () => void) {
 
 /** After a reload: reconnect without any prompt, only if the extension already shares this account. */
 export async function restoreSigner(
-  user: { address: string; username?: string | null },
+  user: { address: string; hasPassword?: boolean },
   provider: Eip1193Provider | undefined,
   target: TargetChain,
 ) {
   const chosen = storage()?.getItem(preferenceKey) === user.address.toLowerCase();
-  if (!provider || (!chosen && user.username)) return;
+  if (!provider || (!chosen && user.hasPassword)) return;
   const accounts = await ask<string[]>(provider, "eth_accounts").catch(() => []);
   if (accounts?.[0]?.toLowerCase() === user.address.toLowerCase())
     connectSigner(injectedWallet(provider, user.address, target), provider);

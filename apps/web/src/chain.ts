@@ -1,4 +1,5 @@
 import { api } from "./api";
+import { topUpTestGas } from "./testGas";
 import {
   BaseError,
   ContractFunctionRevertedError,
@@ -134,6 +135,7 @@ export function validAddress(value: string): value is Address {
 /** Where a transaction is, so the UI can show the spec's sign → sent → confirming → done steps. */
 export type TxStage =
   | { step: "checking" }
+  | { step: "funding" }
   | { step: "signing" }
   | { step: "confirming"; hash: Hex }
   | { step: "done"; hash: Hex }
@@ -166,6 +168,21 @@ export async function send(
     const message = explainRevert(cause);
     onStage?.({ step: "failed", message });
     throw new Error(message, { cause });
+  }
+  if (!localDemo) {
+    const from = getAddress(wallet.address);
+    await topUpTestGas({
+      balance: () => publicClient.getBalance({ address: from }),
+      fee: async () => {
+        const [gas, fees] = await Promise.all([
+          publicClient.estimateContractGas({ address: to, abi, functionName, args, account: from }),
+          publicClient.estimateFeesPerGas(),
+        ]);
+        return gas * fees.maxFeePerGas;
+      },
+      drip: () => api("/wallet/test-gas", { method: "POST" }),
+      onDrip: () => onStage?.({ step: "funding" }),
+    });
   }
   const data = encodeFunctionData({ abi, functionName, args });
   let hash: Hex;

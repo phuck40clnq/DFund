@@ -112,6 +112,21 @@ export async function assertLayout(page) {
             );
         }
     }
+    // A card clips its content, so a pill or balance pushed past its edge is cut off, not overlapping.
+    for (const card of document.querySelectorAll(".fund-card")) {
+      const box = card.getBoundingClientRect();
+      for (const el of card.querySelectorAll(".pill,.fund-balance,h2,h3")) {
+        const rect = el.getBoundingClientRect();
+        if (
+          visible(el) &&
+          (rect.left < box.left - 1 ||
+            rect.right > box.right + 1 ||
+            rect.top < box.top - 1 ||
+            rect.bottom > box.bottom + 1)
+        )
+          failures.push(`outside its card: ${el.textContent.trim()}`);
+      }
+    }
     for (const el of document.querySelectorAll("label,small,summary,button,.pill")) {
       if (visible(el) && parseFloat(getComputedStyle(el).fontSize) < 14)
         failures.push(`small text: ${el.textContent.trim()}`);
@@ -123,6 +138,10 @@ export async function assertLayout(page) {
     }
     const backdrop = document.querySelector(".modal-backdrop");
     if (visible(backdrop)) {
+      const sign = backdrop.querySelector(".modal-actions button:last-child");
+      const signRect = sign?.getBoundingClientRect();
+      if (signRect && (signRect.bottom > innerHeight + 1 || signRect.top < -1))
+        failures.push(`confirmation button "${sign.textContent.trim()}" outside viewport`);
       const top = document.elementFromPoint(5, 5);
       if (!backdrop.contains(top))
         failures.push(

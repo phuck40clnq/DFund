@@ -9,8 +9,12 @@ const MAINNETS: Record<number, string> = { 1: "Ethereum mainnet", 8453: "Base ma
 /** A Base Sepolia fork rehearsal used 12.72M gas for the three contracts and the sample fund. */
 export const DEPLOY_GAS_BUDGET = 15_000_000n;
 
-export function loadDeploymentEnv(root: string, env = process.env) {
-  for (const name of ["apps/backend/.env", ".env.deployer"]) {
+export function loadDeploymentEnv(
+  root: string,
+  env = process.env,
+  files = ["apps/backend/.env", ".env.deployer"],
+) {
+  for (const name of files) {
     const file = resolve(root, name);
     if (!existsSync(file)) continue;
     for (const [key, value] of Object.entries(parseEnv(readFileSync(file, "utf8")))) {

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { explorer, localDemo, type TxStage } from "./chain";
 import { copyText } from "./clipboard";
 import { currentConfirm, settleConfirm, subscribeConfirm, type ConfirmRequest } from "./confirm";
@@ -18,7 +19,8 @@ export function ConfirmHost() {
     return () => document.removeEventListener("keydown", onKey);
   }, [request]);
   if (!request) return null;
-  return (
+  // Rendered on <body> so the route fade on <main> cannot put it under the sidebar.
+  return createPortal(
     <div className="modal-backdrop" onMouseDown={() => settleConfirm(false)}>
       <div
         className="modal card"
@@ -64,7 +66,8 @@ export function ConfirmHost() {
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
@@ -76,10 +79,45 @@ const txSteps = [
 ] as const;
 
 /** The four transaction states from the spec, with the hash as soon as there is one. */
+/** Renders the first `limit` items and a button that reveals the rest; no item is dropped. */
+export function ShowMore<T>({
+  items,
+  limit,
+  noun,
+  listItem = false,
+  children,
+}: {
+  items: readonly T[];
+  limit: number;
+  noun: string;
+  /** Wraps the button in an <li> when the items are list items. */
+  listItem?: boolean;
+  children: (item: T) => ReactNode;
+}) {
+  const [all, setAll] = useState(false);
+  const button = items.length > limit && (
+    <button
+      type="button"
+      className="text-button show-more"
+      aria-expanded={all}
+      onClick={() => setAll((value) => !value)}
+    >
+      {all ? "Show fewer" : `Show all ${items.length} ${noun}`}
+    </button>
+  );
+  return (
+    <>
+      {(all ? items : items.slice(0, limit)).map(children)}
+      {button && listItem ? <li className="show-more-item">{button}</li> : button}
+    </>
+  );
+}
+
 export function TxProgress({ stage, label }: { stage: TxStage | null; label?: string }) {
   if (!stage) return null;
   const failed = stage.step === "failed";
-  const activeIndex = failed ? -1 : txSteps.findIndex(([step]) => step === stage.step);
+  const shown = stage.step === "funding" ? "checking" : stage.step;
+  const activeIndex = failed ? -1 : txSteps.findIndex(([step]) => step === shown);
   const hash = "hash" in stage ? stage.hash : undefined;
   return (
     <div className={`tx-progress ${failed ? "failed" : ""}`} role="status" aria-live="polite">
@@ -103,6 +141,11 @@ export function TxProgress({ stage, label }: { stage: TxStage | null; label?: st
           </li>
         ))}
       </ol>
+      {stage.step === "funding" && (
+        <p className="tx-note">
+          Getting test ETH for the network fee… this can take up to a minute.
+        </p>
+      )}
       {failed && <p className="tx-error">✕ {stage.message}</p>}
       {hash && (
         <ExplorerLink type="tx" value={hash}>

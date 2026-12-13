@@ -83,6 +83,7 @@ test("registration keeps only the box, the salt and SHA-256(authKey); the server
       username: "long_123",
       displayName: "long_123",
       keySeenByServer: false,
+      hasPassword: true,
     },
   });
   assert.ok(!result.body.includes("privateKey"));
@@ -161,6 +162,7 @@ test("unlock needs the session and the password again; bad input is 400, a wrong
     username: "long_123",
     displayName: "long_123",
     keySeenByServer: false,
+    hasPassword: true,
   });
 });
 
@@ -326,6 +328,7 @@ test("wallet sign-in (A3): a viem account signs a login challenge and gets a ses
     username: "wallet_user",
     displayName: "wallet_user",
     keySeenByServer: false,
+    hasPassword: true,
   });
   const session = signed.cookies[0];
   assert.ok(session);
@@ -399,10 +402,19 @@ test("wallet challenges: a bad signature never spends one, and a good one works 
   // A6: the same for a MetaMask-only sign-up.
   const wallet = privateKeyToAccount(generatePrivateKey());
   const signUp = (
-    await post("/auth/challenge", { purpose: "wallet-register", address: wallet.address })
+    await post("/auth/challenge", {
+      purpose: "wallet-register",
+      address: wallet.address,
+      username: "race_wallet",
+    })
   ).json().message as string;
   const register = (signature: string) =>
-    post("/auth/register-wallet", { address: wallet.address, displayName: "Race", signature });
+    post("/auth/register-wallet", {
+      address: wallet.address,
+      username: "race_wallet",
+      displayName: "Race",
+      signature,
+    });
   assert.equal((await register(await stranger.signMessage({ message: signUp }))).statusCode, 401);
   const signed = await wallet.signMessage({ message: signUp });
   const created = await Promise.all([1, 2, 3].map(() => register(signed)));
@@ -468,15 +480,17 @@ test("challenges are kept per nonce: nobody can replace yours, and a wallet keep
 
 test("MetaMask-only accounts (A6): refused without a fresh challenge signed by that wallet", async () => {
   const existing = await registerInBrowser(app, "has_password", password);
+  const walletChallenge = (address: string, username = "mai_anh") =>
+    post("/auth/challenge", { purpose: "wallet-register", address, username });
   assert.equal(
-    (await post("/auth/challenge", { purpose: "wallet-register", address: existing.address }))
-      .statusCode,
+    (await walletChallenge(existing.address)).statusCode,
     409,
     "a wallet that already has an account cannot create another",
   );
   const wallet = privateKeyToAccount(generatePrivateKey());
   const body = (signature: string, displayName: unknown = "Mai Anh") => ({
     address: wallet.address,
+    username: "mai_anh",
     displayName,
     signature,
   });
@@ -488,12 +502,12 @@ test("MetaMask-only accounts (A6): refused without a fresh challenge signed by t
   const loginSignature = await wallet.signMessage({ message: login.json().message });
   assert.equal((await post("/auth/register-wallet", body(loginSignature))).statusCode, 400);
 
-  const issued = await post("/auth/challenge", {
-    purpose: "wallet-register",
-    address: wallet.address,
-  });
+  const issued = await walletChallenge(wallet.address);
   assert.equal(issued.statusCode, 200, issued.body);
-  assert.match(issued.json().message, /Create a DFund account with this wallet/);
+  assert.equal(
+    parseSiweMessage(issued.json().message).statement,
+    "Create DFund account mai_anh with this wallet",
+  );
   // It cannot be spent as a sign-in either: it matches no open login challenge.
   const signature = await wallet.signMessage({ message: issued.json().message });
   assert.equal(
@@ -501,10 +515,7 @@ test("MetaMask-only accounts (A6): refused without a fresh challenge signed by t
     401,
   );
 
-  const again = await post("/auth/challenge", {
-    purpose: "wallet-register",
-    address: wallet.address,
-  });
+  const again = await walletChallenge(wallet.address);
   const stranger = privateKeyToAccount(generatePrivateKey());
   const forged = await stranger.signMessage({ message: again.json().message });
   assert.equal((await post("/auth/register-wallet", body(forged))).statusCode, 401);
@@ -515,7 +526,7 @@ test("MetaMask-only accounts (A6): refused without a fresh challenge signed by t
     "nothing is written for a bad signature",
   );
 
-  await post("/auth/challenge", { purpose: "wallet-register", address: wallet.address });
+  await walletChallenge(wallet.address);
   assert.equal((await post("/auth/register-wallet", body(signature, "x"))).statusCode, 400);
   assert.equal(
     (await post("/auth/register-wallet", { ...body(signature), password: "x" })).statusCode,
@@ -523,24 +534,107 @@ test("MetaMask-only accounts (A6): refused without a fresh challenge signed by t
   );
 });
 
-test("MetaMask-only accounts (A6): created with a session, no password row, no key box", async () => {
+test("MetaMask sign-up (A6): the username follows the password rules and no account of either kind has it", async () => {
+  const wallet = privateKeyToAccount(generatePrivateKey());
+  const challenge = (username: unknown, address: string = wallet.address) =>
+    post("/auth/challenge", { purpose: "wallet-register", address, username });
+  const rule = { error: "Username must be 3–30 letters, numbers or underscores." };
+  const taken = { error: "This username is already taken." };
+  for (const username of [undefined, "", "ab", "a b", "x".repeat(31), "tên_tôi", 123]) {
+    const refused = await challenge(username);
+    assert.equal(refused.statusCode, 400, String(username));
+    assert.deepEqual(refused.json(), rule);
+  }
+  // A password account's username, in any case and with spaces around it, is taken.
+  const held = await challenge(" LONG_123 ");
+  assert.equal(held.statusCode, 409);
+  assert.deepEqual(held.json(), taken);
+
+  // The signed message names the username, and the sign-up must send that same username.
+  const issued = await challenge("Wallet_Name");
+  assert.equal(issued.statusCode, 200, issued.body);
+  assert.equal(
+    parseSiweMessage(issued.json().message).statement,
+    "Create DFund account wallet_name with this wallet",
+  );
+  const signature = await wallet.signMessage({ message: issued.json().message });
+  const register = (username: unknown) =>
+    post("/auth/register-wallet", {
+      address: wallet.address,
+      username,
+      displayName: "Wallet Name",
+      signature,
+    });
+  assert.equal((await register("other_name")).statusCode, 400, "signed for another username");
+  const malformed = await register("a b");
+  assert.equal(malformed.statusCode, 400);
+  assert.deepEqual(malformed.json(), rule);
+  // A password account takes the name between the challenge and the sign-up: 409, nothing written.
+  await registerInBrowser(app, "wallet_name", password);
+  const late = await register("WALLET_NAME");
+  assert.equal(late.statusCode, 409);
+  assert.deepEqual(late.json(), taken);
+  assert.equal(
+    (await db.query("SELECT 1 FROM users WHERE address=$1", [wallet.address.toLowerCase()])).rows
+      .length,
+    0,
+  );
+
+  // The other way round: a MetaMask account's username is taken for a password sign-up.
+  const prepared = await registrationBody(app, "mm_first", password);
+  assert.ok(prepared.body);
+  const owner = privateKeyToAccount(generatePrivateKey());
+  const ownerChallenge = await challenge("mm_first", owner.address);
+  assert.equal(ownerChallenge.statusCode, 200, ownerChallenge.body);
+  const created = await post("/auth/register-wallet", {
+    address: owner.address,
+    username: "mm_first",
+    displayName: "First",
+    signature: await owner.signMessage({ message: ownerChallenge.json().message }),
+  });
+  assert.equal(created.statusCode, 200, created.body);
+  const raced = await post("/auth/register", prepared.body);
+  assert.equal(raced.statusCode, 409, "the password sign-up lost the name after its challenge");
+  assert.deepEqual(raced.json(), taken);
+  assert.equal(
+    (
+      await db.query("SELECT 1 FROM users WHERE address=$1", [
+        prepared.account.address.toLowerCase(),
+      ])
+    ).rows.length,
+    0,
+  );
+  const refused = await registrationBody(app, "MM_First", password);
+  assert.equal(refused.challenge.statusCode, 409);
+  assert.deepEqual(refused.challenge.json(), taken);
+  const another = privateKeyToAccount(generatePrivateKey());
+  assert.equal((await challenge("mm_first", another.address)).statusCode, 409);
+  // A MetaMask username never opens a password sign-in.
+  const { authKey } = await authKeyFor(app, "mm_first", password);
+  assert.equal((await post("/auth/login", { username: "mm_first", authKey })).statusCode, 401);
+});
+
+test("MetaMask-only accounts (A6): created with a username and a session, no password row, no key box", async () => {
   const wallet = privateKeyToAccount(generatePrivateKey());
   const issued = await post("/auth/challenge", {
     purpose: "wallet-register",
     address: wallet.address,
+    username: "Mai_Anh_2",
   });
   const signature = await wallet.signMessage({ message: issued.json().message });
   const created = await post("/auth/register-wallet", {
     address: wallet.address.toLowerCase(),
+    username: " Mai_Anh_2 ",
     displayName: "  Mai Anh  ",
     signature,
   });
   assert.equal(created.statusCode, 200, created.body);
   const expected = {
     address: wallet.address,
-    username: null,
+    username: "mai_anh_2",
     displayName: "Mai Anh",
     keySeenByServer: false,
+    hasPassword: false,
   };
   assert.deepEqual(created.json().user, expected);
   const session = created.cookies[0];
@@ -563,6 +657,14 @@ test("MetaMask-only accounts (A6): created with a session, no password row, no k
     ).rows.length,
     0,
   );
+  assert.deepEqual(
+    (
+      await db.query("SELECT username, address FROM wallet_usernames WHERE address=$1", [
+        wallet.address.toLowerCase(),
+      ])
+    ).rows,
+    [{ username: "mai_anh_2", address: wallet.address.toLowerCase() }],
+  );
   // No box to hand out, whatever is sent.
   assert.equal((await post("/auth/unlock", { authKey: "00".repeat(32) }, cookie)).statusCode, 401);
   // Used challenge: 400. Same wallet again: 409 at the challenge.
@@ -570,6 +672,7 @@ test("MetaMask-only accounts (A6): created with a session, no password row, no k
     (
       await post("/auth/register-wallet", {
         address: wallet.address,
+        username: "mai_anh_2",
         displayName: "Again",
         signature,
       })
@@ -577,8 +680,13 @@ test("MetaMask-only accounts (A6): created with a session, no password row, no k
     400,
   );
   assert.equal(
-    (await post("/auth/challenge", { purpose: "wallet-register", address: wallet.address }))
-      .statusCode,
+    (
+      await post("/auth/challenge", {
+        purpose: "wallet-register",
+        address: wallet.address,
+        username: "mai_anh_3",
+      })
+    ).statusCode,
     409,
   );
   // Later visits sign in with the wallet (A3).
@@ -590,6 +698,92 @@ test("MetaMask-only accounts (A6): created with a session, no password row, no k
   });
   assert.equal(signedIn.statusCode, 200, signedIn.body);
   assert.deepEqual(signedIn.json().user, expected);
+});
+
+test("a MetaMask account made before usernames chooses one once; password accounts cannot", async () => {
+  // Such an account has a users row and a wallet session, nothing else.
+  const legacy = async (name: string) => {
+    const address = privateKeyToAccount(generatePrivateKey()).address;
+    const token = `legacy-${name}`;
+    await db.query("INSERT INTO users(address,display_name) VALUES($1,$2)", [
+      address.toLowerCase(),
+      name,
+    ]);
+    await db.query(
+      "INSERT INTO sessions(token_hash,address,expires_at,auth_provider) VALUES($1,$2,now()+interval '1 hour','wallet')",
+      [hash(token), address.toLowerCase()],
+    );
+    return { address, cookie: `dfund_session=${token}` };
+  };
+  const old = await legacy("Old Wallet");
+  const choose = (username: unknown, cookieHeader?: string) =>
+    post("/account/username", { username }, cookieHeader);
+  const me = async (cookieHeader: string) =>
+    (await app.inject({ url: "/me", headers: { cookie: cookieHeader } })).json().user;
+  assert.deepEqual(await me(old.cookie), {
+    address: old.address,
+    username: null,
+    displayName: "Old Wallet",
+    keySeenByServer: false,
+    hasPassword: false,
+  });
+
+  assert.equal((await choose("old_wallet")).statusCode, 401, "no session");
+  assert.equal((await choose("old_wallet", "dfund_session=unknown")).statusCode, 401);
+  for (const username of [undefined, "ab", "a b", "x".repeat(31)])
+    assert.equal((await choose(username, old.cookie)).statusCode, 400, String(username));
+  for (const username of ["LONG_123", "mm_first"]) {
+    const held = await choose(username, old.cookie);
+    assert.equal(held.statusCode, 409, username);
+    assert.deepEqual(held.json(), { error: "This username is already taken." });
+  }
+  // A password account already has its username.
+  const named = await registerInBrowser(app, "has_name", password);
+  const renamed = await choose("new_name", named.cookie);
+  assert.equal(renamed.statusCode, 409);
+  assert.deepEqual(renamed.json(), { error: "This account already has a username." });
+  assert.equal((await me(named.cookie)).username, "has_name");
+  assert.equal(
+    (await db.query("SELECT 1 FROM account_usernames WHERE username='new_name'")).rows.length,
+    0,
+  );
+  assert.equal((await me(old.cookie)).username, null, "failed attempts change nothing");
+
+  const chosen = await choose(" Old_Wallet ", old.cookie);
+  assert.equal(chosen.statusCode, 200, chosen.body);
+  const expected = {
+    address: old.address,
+    username: "old_wallet",
+    displayName: "Old Wallet",
+    keySeenByServer: false,
+    hasPassword: false,
+  };
+  assert.deepEqual(chosen.json().user, expected);
+  assert.deepEqual(await me(old.cookie), expected);
+  // Once only, and the name is now taken for every kind of sign-up.
+  const twice = await choose("newer_name", old.cookie);
+  assert.equal(twice.statusCode, 409);
+  assert.deepEqual(twice.json(), { error: "This account already has a username." });
+  assert.equal((await registrationBody(app, "OLD_WALLET", password)).challenge.statusCode, 409);
+  assert.equal(
+    (
+      await post("/auth/challenge", {
+        purpose: "wallet-register",
+        address: privateKeyToAccount(generatePrivateKey()).address,
+        username: "old_wallet",
+      })
+    ).statusCode,
+    409,
+  );
+  // Two accounts racing for one name: exactly one gets it.
+  const [a, b] = [await legacy("Racer A"), await legacy("Racer B")];
+  const race = await Promise.all([choose("race_name", a.cookie), choose("race_name", b.cookie)]);
+  assert.deepEqual(race.map((response) => response.statusCode).sort(), [200, 409]);
+  assert.equal(
+    (await db.query("SELECT count(*)::int AS n FROM account_usernames WHERE username='race_name'"))
+      .rows[0]?.n,
+    1,
+  );
 });
 
 test("logout revokes the session; another user gets a different wallet", async () => {

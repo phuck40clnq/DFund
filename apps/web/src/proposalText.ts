@@ -1,4 +1,4 @@
-import { describePolicy, formatDuration, unpackPolicy } from "@dfund/shared";
+import { counted, describePolicy, formatDuration, unpackPolicy } from "@dfund/shared";
 import { Kind, money } from "./chain";
 
 type ProposalFields = { kind: number; recipient: string; amount: bigint };
@@ -11,7 +11,7 @@ export function proposalSummary(proposal: ProposalFields, nameOf: (address: stri
     case Kind.RemoveMember:
       return `Remove ${nameOf(proposal.recipient)} as an approver`;
     case Kind.SetThreshold:
-      return `Set required approvals to ${proposal.amount.toString()} votes`;
+      return `Set required approvals to ${counted(proposal.amount, "vote")}`;
     case Kind.SetPolicy:
       return `Update the approval policy: ${policyHeadline(proposal.amount)}`;
     case Kind.ReplaceMember:
@@ -42,10 +42,10 @@ export function policyHeadline(packed: bigint) {
   const policy = unpackPolicy(packed);
   const parts = [
     policy.largeSpendBps
-      ? `payments over ${policy.largeSpendBps / 100}% of the balance require ${policy.largeThreshold} votes`
+      ? `payments over ${policy.largeSpendBps / 100}% of the balance require ${counted(policy.largeThreshold, "vote")}`
       : "one approval threshold for all payments",
     policy.timelock ? `wait ${formatDuration(policy.timelock)}` : "no waiting period",
-    policy.vetoThreshold ? `${policy.vetoThreshold} vetoes` : "vetoes disabled",
+    policy.vetoThreshold ? counted(policy.vetoThreshold, "veto", "vetoes") : "vetoes disabled",
   ];
   return parts.join(" · ");
 }

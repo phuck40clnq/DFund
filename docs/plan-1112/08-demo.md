@@ -5,7 +5,7 @@
 | Trạng thái | O1–O16 **ĐÃ CHỐT** ngày 8/12/2026 ([README](README.md) §5). Cảnh nào dựa vào điểm nào thì ghi mã O ở cột "Chứng minh" |
 | Đọc | 10 phút. Người tập demo đọc hết; người code đọc §2 (dữ liệu chuẩn bị sẵn) |
 | Liên quan | [README](README.md) §4 (chế độ phao), §6 (phạm vi); [02 Luật](02-rules.md) (mã `R-`), §9 (giới hạn), §10 (ví dụ có số); [05 App](05-app.md) (loại quỹ, dữ liệu mẫu); [07 Kế hoạch](07-plan.md) §6 (luật dừng, quyết định phao) |
-| Thay cho | `docs/DEMO_SCRIPT.md` trên `demo`. Kịch bản cũ có câu không còn đúng ([06](06-gap.md) F22, GAP-23), và dùng `/audit` mà quỹ kiểu mới chưa có (R-75) |
+| Thay cho | `docs/DEMO_SCRIPT.md` trên `demo`. Kịch bản cũ có câu không còn đúng ([06](06-gap.md) F22, GAP-23). Kịch bản cũ dùng `/audit`; từ ngày 12/12/2026 trang này chạy được cả cho quỹ `SharedFund` (24 phép kiểm, R-75), nên kịch bản này dùng lại nó cho QD1–QD3 (§4 cảnh 5, §7 H12) |
 
 Buổi demo dài **6 phút 45 giây**, cộng phần hỏi đáp. Mục tiêu: người xem nhớ được ba điều.
 
@@ -62,7 +62,7 @@ A là thành viên của **8 quỹ** `SharedFund`: QD1, QD2, QD3 và 5 quỹ m�
 Ba điều kiện PHẢI đúng, vì kịch bản dựa vào chúng:
 
 1. **QD1 chỉ có đúng một đề xuất mở là khoản chi 900.** Ở cảnh 4, C rời QD1. Rời quỹ làm mọi đề xuất đang mở của QD1 bị thay thế (R-12). Lúc đó khoản 900 đã thực thi xong, nên không mất gì.
-2. **Khoản chi 900 của QD1 đã qua thời gian chờ** khi bắt đầu demo. Hạn thực thi là 7 ngày sau đó (R-44), nên tạo QD1 trong vòng 6 ngày trước demo. Tạo **tối thứ Hai 14/12, ngay sau Mốc 5** (khóa code 21:00, [07](07-plan.md) §1). Từ đó tới giờ demo thứ Ba 15/12 chưa tới 1 ngày, trong hạn 7 ngày.
+2. **Khoản chi 900 của QD1 đã qua thời gian chờ** khi bắt đầu demo. Hạn thực thi là 7 ngày sau đó (R-44), nên tạo QD1 trong vòng 6 ngày trước demo. Tạo **tối Chủ Nhật 13/12, ngay sau Mốc 5** (khóa code 18:00, sửa ngày 12/12 bởi người điều phối; [07](07-plan.md) §1). Từ đó tới giờ demo thứ Ba 15/12 chưa tới 2 ngày, trong hạn 7 ngày.
 3. **QD2 không có đề xuất nào đang mở**, để đề xuất tạo ở cảnh 3 là đề xuất duy nhất.
 
 Số của QD1 lấy đúng từ ví dụ [02](02-rules.md) §10.1, để người xem đối chiếu được với tài liệu.
@@ -80,7 +80,7 @@ Số của QD1 lấy đúng từ ví dụ [02](02-rules.md) §10.1, để ngư�
 
 Mỗi lần tập, và trước buổi demo thật: dừng demo, chép nội dung bản "đầu demo" đè lại `.demo/`, giữ nguyên thư mục `.demo/backups/`, rồi `pnpm demo`. Như vậy không phải tạo lại dữ liệu bằng tay. Lần nào cũng đăng ký lại `khach_1512` ở cảnh 1, vì bản "đầu demo" chưa có tài khoản này.
 
-**Đồng hồ chuỗi sau khi chép lại bản "đầu demo".** Từ commit `545b5c3`, mỗi lần khởi động, `pnpm demo` đặt đồng hồ chuỗi về giờ thật (`scripts/demo.mjs:184–199`). Hệ quả: chép lại bản "đầu demo" **sau hơn 1 giờ** kể từ lúc tạo nó thì đề xuất đang bỏ phiếu trong bản đó có thể đã hết hạn, vì hạn bỏ phiếu ngắn nhất là 3.600 giây ([03](03-contract.md) §2.1). Bản "đầu demo" tạo sau 21:00 thứ Hai 14/12 và dùng ở buổi demo thứ Ba 15/12, nên lần khôi phục trước buổi demo thật luôn cách lúc tạo hơn 1 giờ. Buổi tập PHẢI thử bước khôi phục này (§8 mục 6).
+**Đồng hồ chuỗi sau khi chép lại bản "đầu demo".** Từ commit `545b5c3`, mỗi lần khởi động, `pnpm demo` đặt đồng hồ chuỗi về giờ thật (`scripts/demo.mjs:184–199`). Hệ quả: chép lại bản "đầu demo" **sau hơn 1 giờ** kể từ lúc tạo nó thì đề xuất đang bỏ phiếu trong bản đó có thể đã hết hạn, vì hạn bỏ phiếu ngắn nhất là 3.600 giây ([03](03-contract.md) §2.1). Bản "đầu demo" tạo sau 18:00 Chủ Nhật 13/12 và dùng ở buổi demo thứ Ba 15/12, nên lần khôi phục trước buổi demo thật luôn cách lúc tạo hơn 1 giờ. Buổi tập PHẢI thử bước khôi phục này (§8 mục 6).
 
 
 ---
@@ -101,6 +101,7 @@ Mỗi lần tập, và trước buổi demo thật: dừng demo, chép nội dun
 
 8. QD1: đề xuất chi 900 hiện **Sẵn sàng thực thi**; cửa sổ C hiện "Phần của bạn" là 200.
 9. QD2: không có đề xuất mở; ngăn chung 5.000.
+   - Thêm ngày 13/12/2026: mở `/audit` của QD1, QD2, QD3; cả ba qua hết 24 phép kiểm (R-75). Phép nào hỏng thì ghi lại và không dùng `/audit` trong buổi demo.
 10. Quỹ phao QD4 mở sẵn trong cửa sổ A′ và C′.
 11. Nếu đã bật `FALLBACK_MODE=1` ở Mốc 5 ([07](07-plan.md) §6), dùng kịch bản phao §5 thay cho §4.
 
@@ -168,6 +169,7 @@ Chữ giao diện là tiếng Anh ([05](05-app.md) §6). Câu tiếng Việt tro
 |---|---|---|---|
 | A | Mở QD3. Giao diện theo loại Môi trường (bộ màu, hình minh họa). Mở tab yêu cầu chi, mở một khoản đã thực thi kèm chứng từ | "Loại quỹ chỉ là chủ đề và giao diện. Luật tiền vẫn do mẫu quyết: QD3 và QD2 cùng là mẫu CLB nên cùng luật." | R-77, R-76; O13 |
 | A | Nếu M1 xong: chỉ vào thanh mục tiêu góp | "Tiến độ đọc từ két. Không đạt mục tiêu thì không tự hoàn tiền." | R-70 |
+| A | Nếu còn giờ: bấm "Run verification" ở QD3. Trang `/audit` chạy 24 phép kiểm, hiện "All 24 checks passed across … events and … token transfers" | "Trang này dựng lại lịch sử quỹ thẳng từ chuỗi, không hỏi máy chủ DFund. Qua hết phép kiểm không có nghĩa là đã kiểm toán." | R-75, B6 |
 
 Cảnh 5 dùng cửa sổ A vì A là người duyệt của QD3: người ngoài không thấy tab yêu cầu chi ([05](05-app.md) SC-03).
 
@@ -209,7 +211,7 @@ Nếu ví A2 hỏng ở Mốc 3 hoặc sau đó: quay về tag gần nhất theo
 1. **Một đa số đủ phiếu vẫn chi được tiền của quỹ, kể cả cho chính họ.** DFund cho người không đồng ý thời gian để rời quỹ mang phần mình đi. DFund không bảo đảm đa số luôn tốt (R-L1).
 2. **DFund chứng minh tiền đi đâu, không chứng minh người đứng sau là ai.** Một người có thể tự lập cả ban duyệt bằng nhiều tài khoản. Nhãn "Từ thiện", "Môi trường" do người lập tự chọn (R-L2, R-78).
 3. **Két chưa được kiểm toán độc lập.** Đã chạy: `[…]` test, `[…]` test bất biến; Slither: `[…]` phát hiện mức cao, `[…]` mức trung bình; `forge lint`: `[…]` mục mức `high`, `[…]` mức `med`; độ phủ dòng `[…]`%. Slither và `forge lint` là công cụ soi lỗi tự động, **không** thay được kiểm toán (B3).
-4. **Chạy trên máy với tiền thử.** Base Sepolia: `[Đã triển khai: địa chỉ xưởng …, link explorer đã verify …]` hoặc `[Chưa làm]` (B1).
+4. **Chạy trên máy với tiền thử.** Base Sepolia: `[Đã triển khai: địa chỉ SharedFundFactory …, link Basescan đã verify …]` hoặc `[Chưa làm]` (B1). Nếu có bản công khai (ADR-014, PR #24): máy chủ gói free ngủ sau 15 phút không có lượt truy cập, lần gọi đầu chờ khoảng 1 phút; mở `/health` trước khi trình bày 2 phút.
 5. **Máy chủ không có quyền với két kiểu mới, nhưng máy chủ gửi mã trang web.** Máy chủ bị chiếm thì có thể sửa trang để lấy chìa lúc bạn gõ mật khẩu (R-L3). Quỹ CLB cũ vẫn dùng relayer của máy chủ để gửi hộ phiếu ([06](06-gap.md) F12, R-74).
 6. **Quên mật khẩu là mất ví** nếu chưa xuất chìa sang MetaMask ([04](04-wallet-auth.md) §12).
 7. **Mọi thứ trên chuỗi là công khai**: địa chỉ, số tiền, phiếu, mô tả đề xuất (R-L5).
@@ -233,7 +235,7 @@ Trả lời ngắn, tối đa 3 câu, rồi trỏ mã. Không biết thì nói "
 | H9 | Sao không dùng MetaMask luôn? | Nhiều người dùng chưa có ví. Tên + mật khẩu cho ai cũng bắt đầu được. Ai muốn thì xuất chìa sang MetaMask và thấy đúng địa chỉ cũ | A4; [04](04-wallet-auth.md) |
 | H10 | Phí gas ai trả? | Trên máy demo, máy chủ nạp ETH thử cho tài khoản mới. Thiết kế dài hạn: tài trợ gas qua nhà cung cấp, đang ở mức đề xuất | [06](06-gap.md) GAP-07 |
 | H11 | Két có lỗi thì sao? Sửa thế nào? | Két không nâng cấp được, vì có nút nâng cấp nghĩa là có người sửa được luật. Lỗi tìm ra sau thì tạo két mới; thành viên rời két cũ mang phần mình đi, ngăn chung chuyển qua bằng đề xuất giải thể. Đã kiểm: số test trên slide giới hạn | [README](README.md) §6; R-50, R-53 |
-| H12 | Nếu máy chủ sửa dữ liệu thì sao? | Máy chủ không đổi được tiền trong két, nhưng có thể làm trang hiển thị sai. Số tiền dùng để ký, ví dụ phần rút khi rời quỹ, app đọc thẳng từ két ngay trước khi ký. Với quỹ CLB cũ, trang `/audit` dựng lại lịch sử từ chuỗi và tự báo chỗ lệch; quỹ kiểu mới chưa có trang này | B5, INV-28; R-75 |
+| H12 | Nếu máy chủ sửa dữ liệu thì sao? | Máy chủ không đổi được tiền trong két, nhưng có thể làm trang hiển thị sai. Số tiền dùng để ký, ví dụ phần rút khi rời quỹ, app đọc thẳng từ két ngay trước khi ký. Trang `/audit` dựng lại lịch sử từ chuỗi và tự báo chỗ lệch, cho cả quỹ CLB cũ và quỹ kiểu mới (QD1–QD3: 24 phép kiểm, có từ ngày 12/12/2026) | B5, INV-28; R-75 |
 | H13 | Khác gì ví nhiều chữ ký? | Cùng ý: cần nhiều người đồng ý. DFund thêm: thời gian chờ bắt buộc, rời quỹ mang phần mình đi tính theo đơn vị sở hữu, hai ngăn cho tiền góp và tiền ủng hộ | K1, K2, K3 |
 | H14 | Sao không cho rút một phần mà vẫn ở lại? | Để luật đơn giản và công bằng: muốn lấy tiền mà vẫn ở lại thì tạo đề xuất chi cho chính mình, phải đủ phiếu và chờ như mọi khoản chi | R-52; D13 |
 | H15 | Có lên mạng thật chưa? | Chưa. Chỉ máy cục bộ và testnet. Mạng thật chỉ sau khi qua cổng kiểm, đang ở mức đề xuất | `main:docs/operations/72-mainnet-gate.md` (ADR-009, PROPOSED) |

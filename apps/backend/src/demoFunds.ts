@@ -142,7 +142,7 @@ export async function applyPendingDemoFunds(
       throw new Error("Token issuer is not the local fixture issuer");
     const member = (
       await db.query<{ address: string }>(
-        "SELECT address FROM password_accounts WHERE username=$1",
+        "SELECT address FROM account_usernames WHERE username=$1",
         [username],
       )
     ).rows[0]?.address;

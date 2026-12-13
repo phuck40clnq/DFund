@@ -18,10 +18,12 @@ export function Workspace({
   user,
   wallet,
   onLogout,
+  onUserChange,
 }: {
   user: User;
   wallet: EvmWallet;
   onLogout: () => void;
+  onUserChange: (user: User) => void;
 }) {
   const { search } = useLocation();
   return (
@@ -50,7 +52,7 @@ export function Workspace({
         <Route path="/fund/:address" element={<FundPage wallet={wallet} />} />
         <Route path="/fund/:address/proposal/:id" element={<ProposalPage wallet={wallet} />} />
         <Route path="/notifications" element={<NotificationsPage />} />
-        <Route path="/account" element={<AccountPage user={user} />} />
+        <Route path="/account" element={<AccountPage user={user} onUserChange={onUserChange} />} />
         <Route
           path="*"
           element={
