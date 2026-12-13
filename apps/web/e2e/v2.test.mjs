@@ -285,6 +285,14 @@ try {
   await confirm(page, "Sign and submit", true);
   await page.waitForFunction(() => location.pathname.includes("/proposal/"), { timeout: 60000 });
   const proposalPath = new URL(page.url()).pathname;
+  // The workspace card shows the open proposal inside the card, not cut off at its edge.
+  await open(page, "/", fundName);
+  await page.waitForSelector(".fund-card .pill.amber", { timeout: 30000 });
+  for (const width of [1366, 390]) {
+    await page.setViewport({ width, height: 900 });
+    await assertLayout(page);
+  }
+  await page.setViewport({ width: 1366, height: 900 });
   // Only on-chain members vote (plan 05-app SC-08): the organization member sees the proposal and
   // its votes, but no vote buttons.
   await open(member.page, proposalPath, "Votes");
@@ -305,9 +313,14 @@ try {
   await clickText(page, ".attention-bar a", "Open →");
   await waitText(page, "Votes");
   assert.equal(new URL(page.url()).pathname, proposalPath);
+  // A confirmation opened during the route fade must still cover the sidebar.
+  await page.evaluate(() => {
+    document.querySelector("main.page").animate([{ opacity: 0.36 }, { opacity: 1 }], 60000);
+  });
   await clickText(page, "button", "Approve");
   // The page was reloaded above, so the wallet asks for the password again.
   await confirm(page, "Sign and approve", true);
+  await page.evaluate(() => document.getAnimations().forEach((animation) => animation.cancel()));
   await waitText(page, "Your approval was recorded.");
   await open(approver.page, proposalPath, "Votes");
   await clickText(approver.page, "button", "Approve");
