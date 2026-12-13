@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { explorer, localDemo, type TxStage } from "./chain";
 import { copyText } from "./clipboard";
 import { currentConfirm, settleConfirm, subscribeConfirm, type ConfirmRequest } from "./confirm";
@@ -18,7 +19,8 @@ export function ConfirmHost() {
     return () => document.removeEventListener("keydown", onKey);
   }, [request]);
   if (!request) return null;
-  return (
+  // Rendered on <body> so the route fade on <main> cannot put it under the sidebar.
+  return createPortal(
     <div className="modal-backdrop" onMouseDown={() => settleConfirm(false)}>
       <div
         className="modal card"
@@ -64,7 +66,8 @@ export function ConfirmHost() {
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
