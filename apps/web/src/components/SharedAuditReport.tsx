@@ -3,7 +3,7 @@ import { localDemo, money, shortAddress } from "../chain";
 import { useNow } from "../hooks";
 import { stateView } from "../sharedState";
 import { sharedProposalSummary } from "../sharedText";
-import { CopyButton, ExplorerLink, Notice } from "../ui";
+import { CopyButton, ExplorerLink, Notice, ShowMore } from "../ui";
 
 // SC-13 for a SharedFund (plan-1112 B6): every value below comes from `auditSharedFund`, read from the chain.
 
@@ -104,17 +104,23 @@ export function SharedAuditReportView({ report }: { report: SharedAuditReport })
       <section className="card form-card">
         <h2>Checks</h2>
         <div className="audit-checks">
-          {report.checks.map((check) => (
-            <div className={`audit-check ${check.ok ? "ok" : "bad"}`} key={check.id}>
-              <span role="img" aria-label={check.ok ? "Passed" : "Failed"}>
-                {check.ok ? "✔" : "✖"}
-              </span>
-              <div>
-                <strong>{check.label}</strong>
-                <small>{check.detail}</small>
+          <ShowMore
+            items={[...report.checks].sort((x, y) => Number(x.ok) - Number(y.ok))}
+            limit={Math.max(4, report.checks.filter((check) => !check.ok).length)}
+            noun="checks"
+          >
+            {(check) => (
+              <div className={`audit-check ${check.ok ? "ok" : "bad"}`} key={check.id}>
+                <span role="img" aria-label={check.ok ? "Passed" : "Failed"}>
+                  {check.ok ? "✔" : "✖"}
+                </span>
+                <div>
+                  <strong>{check.label}</strong>
+                  <small>{check.detail}</small>
+                </div>
               </div>
-            </div>
-          ))}
+            )}
+          </ShowMore>
         </div>
       </section>
       <section className="card form-card">
@@ -144,19 +150,21 @@ export function SharedAuditReportView({ report }: { report: SharedAuditReport })
         <h2>Members</h2>
         {report.members.length ? (
           <div className="member-list">
-            {report.members.map((member) => (
-              <div className="member-row" key={member.address}>
-                <div>
-                  <strong title={member.address}>{member.address}</strong>
+            <ShowMore items={report.members} limit={5} noun="members">
+              {(member) => (
+                <div className="member-row" key={member.address}>
+                  <div>
+                    <strong title={member.address}>{member.address}</strong>
+                  </div>
+                  <div>
+                    <span className="pill">Contributed {money(member.contributed)}</span>
+                    <span className="pill">
+                      {report.closed ? "Can claim" : "Leaves with"} {money(member.exitValue)}
+                    </span>
+                  </div>
                 </div>
-                <div>
-                  <span className="pill">Contributed {money(member.contributed)}</span>
-                  <span className="pill">
-                    {report.closed ? "Can claim" : "Leaves with"} {money(member.exitValue)}
-                  </span>
-                </div>
-              </div>
-            ))}
+              )}
+            </ShowMore>
           </div>
         ) : (
           <p>Every member has claimed their share.</p>
@@ -165,34 +173,34 @@ export function SharedAuditReportView({ report }: { report: SharedAuditReport })
       <section className="card form-card">
         <h2>Proposals</h2>
         {report.proposals.length ? (
-          [...report.proposals].reverse().map((proposal) => {
-            const view = stateView(proposal.state, proposal, now);
-            return (
-              <div className="proposal-row static" key={proposal.id.toString()}>
-                <div>
-                  <strong>
-                    #{proposal.id.toString()} · {proposal.description}
-                  </strong>
-                  <small>
-                    {sharedProposalSummary(proposal, shortAddress)} · {proposal.approvals} approvals
-                    / {proposal.rejections} rejections · requires {proposal.required}
-                    {proposal.vetoes > 0 && ` · ${proposal.vetoes} vetoes`}
-                  </small>
+          <ShowMore items={[...report.proposals].reverse()} limit={5} noun="proposals">
+            {(proposal) => {
+              const view = stateView(proposal.state, proposal, now);
+              return (
+                <div className="proposal-row static" key={proposal.id.toString()}>
+                  <div>
+                    <strong>
+                      #{proposal.id.toString()} · {proposal.description}
+                    </strong>
+                    <small>
+                      {sharedProposalSummary(proposal, shortAddress)} · {proposal.approvals}{" "}
+                      approvals / {proposal.rejections} rejections · requires {proposal.required}
+                      {proposal.vetoes > 0 && ` · ${proposal.vetoes} vetoes`}
+                    </small>
+                  </div>
+                  <span className={`pill ${view.tone}`}>{view.label}</span>
                 </div>
-                <span className={`pill ${view.tone}`}>{view.label}</span>
-              </div>
-            );
-          })
+              );
+            }}
+          </ShowMore>
         ) : (
           <p>No proposals yet.</p>
         )}
       </section>
       <section className="card form-card">
         <h2>On-chain activity</h2>
-        {[...report.events]
-          .reverse()
-          .slice(0, 200)
-          .map((event) => (
+        <ShowMore items={[...report.events].reverse().slice(0, 200)} limit={5} noun="events">
+          {(event) => (
             <div className="history-row" key={`${event.transactionHash}-${event.logIndex}`}>
               <span className="history-dot" />
               <div>
@@ -204,7 +212,8 @@ export function SharedAuditReportView({ report }: { report: SharedAuditReport })
                 {localDemo ? undefined : "View transaction"}
               </ExplorerLink>
             </div>
-          ))}
+          )}
+        </ShowMore>
       </section>
     </>
   );

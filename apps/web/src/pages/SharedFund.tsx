@@ -32,7 +32,7 @@ import type { EvmWallet, TxStage } from "../chain";
 import { askConfirm } from "../confirm";
 import { useAutoRefresh, useNow } from "../hooks";
 import { fundDisplayDescription, fundDisplayName } from "../fundDisplayName";
-import { AddressDetails, Notice, TxProgress } from "../ui";
+import { AddressDetails, Notice, ShowMore, TxProgress } from "../ui";
 import { FundArt } from "../components/FundArt";
 import { ThemePill } from "../components/ThemePill";
 import { TestFunding } from "../components/TestFunding";
@@ -599,35 +599,37 @@ export function SharedFundPage({ address, wallet }: { address: Address; wallet: 
               />
             )}
             {proposals.length ? (
-              proposals.map(({ id, value }) => {
-                const view = stateView(value.state, value.proposal, now);
-                return (
-                  <Link
-                    className="proposal-row"
-                    key={id.toString()}
-                    to={`/fund/${address}/proposal/${id}`}
-                  >
-                    <div>
-                      <strong>
-                        #{id.toString()} {sharedProposalSummary(value.proposal, nameOf)}
-                      </strong>
-                      <small>
-                        {value.proposal.description}
-                        {view.until !== undefined && view.until > now && (
-                          <>
-                            {" · "}
-                            <span className="countdown">
-                              {formatRemaining(view.until - now)}
-                            </span>{" "}
-                            {view.untilLabel}
-                          </>
-                        )}
-                      </small>
-                    </div>
-                    <span className={`pill ${view.tone}`}>{view.label}</span>
-                  </Link>
-                );
-              })
+              <ShowMore items={proposals} limit={5} noun="proposals">
+                {({ id, value }) => {
+                  const view = stateView(value.state, value.proposal, now);
+                  return (
+                    <Link
+                      className="proposal-row"
+                      key={id.toString()}
+                      to={`/fund/${address}/proposal/${id}`}
+                    >
+                      <div>
+                        <strong>
+                          #{id.toString()} {sharedProposalSummary(value.proposal, nameOf)}
+                        </strong>
+                        <small>
+                          {value.proposal.description}
+                          {view.until !== undefined && view.until > now && (
+                            <>
+                              {" · "}
+                              <span className="countdown">
+                                {formatRemaining(view.until - now)}
+                              </span>{" "}
+                              {view.untilLabel}
+                            </>
+                          )}
+                        </small>
+                      </div>
+                      <span className={`pill ${view.tone}`}>{view.label}</span>
+                    </Link>
+                  );
+                }}
+              </ShowMore>
             ) : (
               <p>No proposals yet.</p>
             )}
@@ -636,49 +638,51 @@ export function SharedFundPage({ address, wallet }: { address: Address; wallet: 
           {isMember && (
             <section className="card form-card">
               <h2>Members</h2>
-              {info.members.map((member) => {
-                const contributed = info.contributedBy.get(member.toLowerCase()) ?? 0n;
-                const next = reminders.get(member.toLowerCase());
-                const waiting = next !== undefined && Date.parse(next) / 1000 > now;
-                return (
-                  <div className="member-row" key={member}>
-                    <div>
-                      <strong>{nameOf(member)}</strong>
-                      <AddressDetails value={member} />
-                    </div>
-                    {/* A club's board does not contribute, so it has nothing to show or remind. */}
-                    {template !== "club" && (
+              <ShowMore items={info.members} limit={6} noun="members">
+                {(member) => {
+                  const contributed = info.contributedBy.get(member.toLowerCase()) ?? 0n;
+                  const next = reminders.get(member.toLowerCase());
+                  const waiting = next !== undefined && Date.parse(next) / 1000 > now;
+                  return (
+                    <div className="member-row" key={member}>
                       <div>
-                        <span className={`pill ${contributed > 0n ? "green" : "gray"}`}>
-                          {contributed > 0n
-                            ? `Contributed ${money(contributed)}`
-                            : "Not contributed yet"}
-                        </span>
-                        {contributed === 0n && member.toLowerCase() !== me.toLowerCase() && (
-                          <div className="member-actions">
-                            <button
-                              className="text-button"
-                              disabled={waiting}
-                              onClick={() => void remind(member)}
-                            >
-                              Remind
-                            </button>
-                            {waiting && (
-                              <small>
-                                Can remind again after{" "}
-                                {new Date(next).toLocaleTimeString("en-GB", {
-                                  hour: "2-digit",
-                                  minute: "2-digit",
-                                })}
-                              </small>
-                            )}
-                          </div>
-                        )}
+                        <strong>{nameOf(member)}</strong>
+                        <AddressDetails value={member} />
                       </div>
-                    )}
-                  </div>
-                );
-              })}
+                      {/* A club's board does not contribute, so it has nothing to show or remind. */}
+                      {template !== "club" && (
+                        <div>
+                          <span className={`pill ${contributed > 0n ? "green" : "gray"}`}>
+                            {contributed > 0n
+                              ? `Contributed ${money(contributed)}`
+                              : "Not contributed yet"}
+                          </span>
+                          {contributed === 0n && member.toLowerCase() !== me.toLowerCase() && (
+                            <div className="member-actions">
+                              <button
+                                className="text-button"
+                                disabled={waiting}
+                                onClick={() => void remind(member)}
+                              >
+                                Remind
+                              </button>
+                              {waiting && (
+                                <small>
+                                  Can remind again after{" "}
+                                  {new Date(next).toLocaleTimeString("en-GB", {
+                                    hour: "2-digit",
+                                    minute: "2-digit",
+                                  })}
+                                </small>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  );
+                }}
+              </ShowMore>
             </section>
           )}
         </>
