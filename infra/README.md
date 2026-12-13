@@ -133,11 +133,11 @@ Quyết định, mọi khóa, mọi giới hạn và rủi ro: [ADR-014](../docs
 
 ### P0. Bạn cần tạo (miễn phí)
 
-| Thứ                     | Ở đâu                             | Ghi chú                                                                                                         |
-| ----------------------- | --------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| Tài khoản Cloudflare    | dash.cloudflare.com               | Bật 2FA. Giữ trang web (K-09)                                                                                   |
-| Tài khoản Supabase      | supabase.com                      | Bật 2FA. Giữ CSDL (K-06)                                                                                        |
-| Tài khoản Render        | render.com, đăng nhập bằng GitHub | Bật 2FA. Cho Render đọc repo DFund                                                                              |
+| Thứ                     | Ở đâu                             | Ghi chú                                                                                                                                                      |
+| ----------------------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Tài khoản Cloudflare    | dash.cloudflare.com               | Bật 2FA. Giữ trang web (K-09)                                                                                                                                |
+| Tài khoản Supabase      | supabase.com                      | Bật 2FA. Giữ CSDL (K-06)                                                                                                                                     |
+| Tài khoản Render        | render.com, đăng nhập bằng GitHub | Bật 2FA. Cho Render đọc repo DFund                                                                                                                           |
 | Ví faucet đã có ETH thử | Ví tạo ở B1.2                     | Xin ít nhất **0,002 ETH** Base Sepolia vào **địa chỉ** ví faucet: máy chủ giữ lại 0,001 ETH, phần dư nhỏ giọt khoảng 10 tài khoản (0,0001 ETH mỗi tài khoản) |
 
 Đã có từ B1: `deployments/base-sepolia.json` (`"status": "complete"`) và khóa ví faucet.
