@@ -1,0 +1,39 @@
+{
+  "chainId": 84532,
+  "network": "base-sepolia",
+  "status": "complete",
+  "sourceHash": "0x86028b8eb52a0a2faf5bf60777677e1ab584a5387c0e1fa1c67e7085af34773c",
+  "deployer": "0x304B09B0Cbcd4f48B09248dF2bB5A8B503b78167",
+  "faucet": "0x10F8F6326BeD86c04B74B0C1b37ee4F88f15C310",
+  "tokenAddress": "0xf6345C561db2B42D935fc98c7C677C58CB51D73e",
+  "tokenHash": "0xd581cbe916889e563ff587ad6bad92e1de4ef483b5915a14435940ea54d79784",
+  "startBlock": "71152963",
+  "factoryAddress": "0x3A673A8284b3FBc7115Ef6a6b85b67A19CFfD1fd",
+  "factoryHash": "0x2b269e17c584cd6d0e7918428e0cf89c7e77811ac89202568079f16bb5e6812f",
+  "sharedFactoryAddress": "0x9CA57939a7503Ddf6b72aBDcc7cb2E35fD7c9B2E",
+  "sharedFactoryHash": "0x0df84e772ba42c260bde84ed84135a4ec99c81b425179dae75f254fefab9af2e",
+  "sampleFund": {
+    "address": "0xE1FFA992372FA2f5138781C541a129d7402E4533",
+    "hash": "0xd3177864b008232d3392ffffbd347ff7e7778189ff6b0134356982ea8c38a76b",
+    "name": "Quỹ mẫu DFund (Base Sepolia)",
+    "members": [
+      "0x304B09B0Cbcd4f48B09248dF2bB5A8B503b78167",
+      "0x65301D60E137a8Dc5835884262a1C602A261E499"
+    ],
+    "threshold": 2,
+    "votingDuration": 3600,
+    "policy": {
+      "largeSpendBps": 0,
+      "largeThreshold": 0,
+      "timelock": 120,
+      "vetoThreshold": 0
+    }
+  },
+  "completedAt": "2026-12-13T09:01:12.351Z",
+  "verified": {
+    "TreasuryTestUSD": "https://sepolia.basescan.org/address/0xf6345C561db2B42D935fc98c7C677C58CB51D73e#code",
+    "TreasuryFactory": "https://sepolia.basescan.org/address/0x3A673A8284b3FBc7115Ef6a6b85b67A19CFfD1fd#code",
+    "SharedFundFactory": "https://sepolia.basescan.org/address/0x9CA57939a7503Ddf6b72aBDcc7cb2E35fD7c9B2E#code",
+    "SharedFund (sample)": "https://sepolia.basescan.org/address/0xE1FFA992372FA2f5138781C541a129d7402E4533#code"
+  }
+}
