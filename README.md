@@ -6,7 +6,7 @@
 
 | Mục | Giá trị |
 |---|---|
-| Bản công khai trên Base Sepolia | [PUBLIC_URL] |
+| Bản công khai trên Base Sepolia | <https://dfund.pages.dev> |
 | Xưởng `SharedFundFactory` đã verify trên Basescan | [0x9CA5…9B2E](https://sepolia.basescan.org/address/0x9CA57939a7503Ddf6b72aBDcc7cb2E35fD7c9B2E#code) |
 | Mạng | Chuỗi Anvil chạy trên máy (chain `31337`) và mạng thử Base Sepolia (chain `84532`). Chỉ có tiền thử |
 
