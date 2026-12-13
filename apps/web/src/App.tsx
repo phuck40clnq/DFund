@@ -176,6 +176,7 @@ function App() {
           onLogout={() => {
             void signOut();
           }}
+          onUserChange={(user) => setSession((current) => current && { ...current, user })}
         />
         {unlockRequest && (
           <UnlockWallet

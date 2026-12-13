@@ -88,7 +88,8 @@ export async function signInWithGoogle(idToken: string): Promise<User> {
 
 /** Links Google to the signed-in password account; needs the password again, like unlocking. */
 export async function linkGoogle(user: User, password: string, idToken: string) {
-  if (!user.username) throw new Error("Only accounts with a password can link Google.");
+  if (!user.hasPassword || !user.username)
+    throw new Error("Only accounts with a password can link Google.");
   noteKeyUse();
   const { salt } = await api<{ salt: string }>("/auth/salt", {
     method: "POST",

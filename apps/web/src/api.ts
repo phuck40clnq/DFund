@@ -15,6 +15,8 @@ export interface User {
   username?: string | null;
   /** The server once held this account's key (seed accounts, R-66). */
   keySeenByServer?: boolean;
+  /** False for a MetaMask-only account (A6): it has a username but no password or key box. */
+  hasPassword?: boolean;
 }
 export interface Draft {
   id: string;

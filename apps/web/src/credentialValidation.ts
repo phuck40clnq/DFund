@@ -20,3 +20,15 @@ export function confirmationIssue(password: string, confirmation: string): strin
   if (!confirmation) return "Confirm your password.";
   return password === confirmation ? "" : "Passwords do not match.";
 }
+
+export const usernameTakenMessage = "This username is already taken. Choose another username.";
+
+/** A 409 for the username itself; a MetaMask sign-up also gets 409 when the wallet already has an account. */
+export function isUsernameTaken(cause: unknown): boolean {
+  return (
+    cause instanceof Error &&
+    "status" in cause &&
+    cause.status === 409 &&
+    /username/i.test(cause.message)
+  );
+}

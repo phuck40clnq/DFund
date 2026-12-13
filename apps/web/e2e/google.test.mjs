@@ -135,6 +135,7 @@ try {
     username,
     displayName: username,
     keySeenByServer: false,
+    hasPassword: true,
   };
   await page.click(".account-menu > summary");
   await clickText(page, ".account-menu-panel button", "Sign out");

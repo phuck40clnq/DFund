@@ -12,6 +12,7 @@ import {
   type TargetChain,
 } from "./injectedWallet.ts";
 import { stringToHex } from "viem";
+import { isUsernameTaken, usernameTakenMessage } from "./credentialValidation";
 
 // Sign-in with a MetaMask signature (A3, 04-wallet-auth.md §7.3). The server opens a session only for an
 // address that already has a DFund account (R-69); the key stays in MetaMask.
@@ -29,6 +30,7 @@ export const target: TargetChain = {
 };
 
 export function walletProblem(cause: unknown): string {
+  if (isUsernameTaken(cause)) return usernameTakenMessage;
   if (cause instanceof ApiError && cause.status === 404)
     return "This MetaMask account has no DFund account yet. Choose Create an account to make one.";
   if (cause instanceof ApiError && cause.status === 409)
@@ -45,11 +47,12 @@ async function signChallenge(
   provider: Eip1193Provider,
   purpose: "login" | "wallet-register",
   declined: string,
+  username?: string,
 ) {
   const address = await requestAccount(provider);
   const { message } = await api<{ message: string }>("/auth/challenge", {
     method: "POST",
-    body: json({ purpose, address }),
+    body: json({ purpose, address, username }),
   });
   checkChallenge(message, { address, domain: window.location.host, chainId: target.id });
   const signature = await provider
@@ -80,16 +83,18 @@ export async function signInWithWallet(provider: Eip1193Provider): Promise<User>
 /** A6 (O12): an account without a password; MetaMask keeps the key, the server keeps no key box. */
 export async function createWalletAccount(
   provider: Eip1193Provider,
+  username: string,
   displayName: string,
 ): Promise<User> {
   const signed = await signChallenge(
     provider,
     "wallet-register",
     "You declined the signature in MetaMask. No account was created.",
+    username,
   );
   const { user } = await api<{ user: User }>("/auth/register-wallet", {
     method: "POST",
-    body: json({ ...signed, displayName }),
+    body: json({ ...signed, username, displayName }),
   });
   connectSigner(injectedWallet(provider, signed.address, target), provider);
   return user;

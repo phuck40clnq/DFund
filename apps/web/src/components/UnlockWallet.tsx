@@ -27,7 +27,7 @@ export function UnlockWallet({
   const passwordError = (touched ? passwordIssue(password, false) : "") || incorrectPassword;
   const extension = Boolean(injectedProvider());
   const notice = useSyncExternalStore(subscribeSigner, () => signerNotice(user.address));
-  const hasPassword = Boolean(user.username);
+  const hasPassword = Boolean(user.hasPassword);
   // A5: switch this account to MetaMask; the pending action fails once and the retry signs there.
   async function switchToExtension() {
     if (busy) return;

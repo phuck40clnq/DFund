@@ -74,7 +74,8 @@ export async function signIn(
 /** §5: the password again, for a session restored from its cookie. */
 export async function unlockKey(user: User, password: string): Promise<Hex> {
   noteKeyUse();
-  if (!user.username) throw new Error("This account has no password. Sign in again.");
+  if (!user.hasPassword || !user.username)
+    throw new Error("This account has no password. Sign in again.");
   const keys = await keysFor(user.username, password);
   const { wallet } = await api<{ wallet: WalletBox }>("/auth/unlock", {
     method: "POST",
