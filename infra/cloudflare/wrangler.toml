@@ -5,5 +5,5 @@ pages_build_output_dir = "../../apps/web/dist"
 compatibility_date = "2026-12-01"
 
 [vars]
-# The Render backend's https address, no path. Not a secret. Replace before the first deploy.
-BACKEND_ORIGIN = "https://replace-me.onrender.com"
+# The Render backend's https address, no path. Not a secret.
+BACKEND_ORIGIN = "https://dfund-api.onrender.com"
